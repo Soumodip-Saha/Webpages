@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AVL Tree Formation Visualizer</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .font-mono-code {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    @keyframes pulseRing {
+      0%, 100% {
+        transform: scale(1);
+        opacity: 0.75;
+      }
+      50% {
+        transform: scale(1.18);
+        opacity: 0.25;
+      }
+    }
+    .pulse-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: pulseRing 1.5s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+  <!-- Header & Controls -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-lg bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <circle cx="12" cy="5" r="2.5" />
+              <circle cx="6" cy="17" r="2.5" />
+              <circle cx="18" cy="17" r="2.5" />
+              <path d="M10.5 7L7.5 14.5M13.5 7L16.5 14.5" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">AVL Tree Formation</h1>
+            <p class="text-xs text-slate-500">Enter values one by one and step through each balance &amp; rotation</p>
+          </div>
+        </div>
+        <button id="btnResetMobile" type="button" class="lg:hidden px-2.5 py-1.5 text-xs font-medium text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg border border-rose-200 transition">
+          Reset
+        </button>
+      </div>
+
+      <!-- Input & Step Controls -->
+      <div class="flex flex-wrap items-center gap-2">
+        <form id="insertForm" class="flex items-center gap-1.5">
+          <label for="nodeInput" class="sr-only">Enter integer value</label>
+          <input
+            id="nodeInput"
+            type="number"
+            step="1"
+            placeholder="Enter value (e.g. 25)"
+            class="w-36 sm:w-44 px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-mono-code"
+          />
+          <button
+            id="btnInsert"
+            type="submit"
+            class="px-3.5 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 rounded-lg shadow-sm transition flex items-center gap-1.5"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            Insert
+          </button>
+        </form>
+
+        <div class="h-6 w-px bg-slate-200 hidden sm:block mx-0.5"></div>
+
+        <!-- Backward / Play / Forward -->
+        <div class="flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200">
+          <button
+            id="btnBackward"
+            type="button"
+            title="Previous Step (Left Arrow)"
+            class="px-2.5 py-1.5 text-xs sm:text-sm font-medium text-slate-700 hover:bg-white hover:text-indigo-700 hover:shadow-sm rounded-md transition disabled:opacity-40 disabled:pointer-events-none flex items-center gap-1"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+            </svg>
+            <span>Backward</span>
+          </button>
+
+          <button
+            id="btnPlayPause"
+            type="button"
+            title="Auto-play steps"
+            class="px-2.5 py-1.5 text-xs sm:text-sm font-medium text-slate-700 hover:bg-white hover:text-indigo-700 hover:shadow-sm rounded-md transition disabled:opacity-40 disabled:pointer-events-none flex items-center gap-1"
+          >
+            <svg id="iconPlay" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M8 5v14l11-7z" />
+            </svg>
+            <svg id="iconPause" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+            </svg>
+          </button>
+
+          <button
+            id="btnForward"
+            type="button"
+            title="Next Step (Right Arrow)"
+            class="px-2.5 py-1.5 text-xs sm:text-sm font-medium text-slate-700 hover:bg-white hover:text-indigo-700 hover:shadow-sm rounded-md transition disabled:opacity-40 disabled:pointer-events-none flex items-center gap-1"
+          >
+            <span>Forward</span>
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+            </svg>
+          </button>
+        </div>
+
+        <button
+          id="btnReset"
+          type="button"
+          class="hidden lg:inline-flex px-3 py-2 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg border border-rose-200 transition"
+        >
+          Reset Tree
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Inline Toast Notification -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 pointer-events-none flex flex-col gap-2"></div>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+    <!-- Left / Center: Tree Canvas + Step Banner -->
+    <section class="lg:col-span-8 flex flex-col gap-3">
+      <!-- Current Step Status Banner -->
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div class="flex items-start sm:items-center gap-3">
+          <span id="stepBadge" class="shrink-0 inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">
+            Ready
+          </span>
+          <p id="stepMessage" class="text-sm text-slate-700 font-medium leading-snug">
+            Enter a number above or try a sample sequence below to watch the AVL tree form step by step.
+          </p>
+        </div>
+        <div class="shrink-0 text-xs font-mono-code text-slate-500 bg-slate-50 px-2.5 py-1 rounded-md border border-slate-200 self-start sm:self-center">
+          Step <span id="stepCounter" class="font-semibold text-slate-800">0 / 0</span>
+        </div>
+      </div>
+
+      <!-- SVG Visualization Canvas -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm relative flex-1 min-h-[380px] sm:min-h-[460px] flex flex-col overflow-hidden">
+        <!-- Legend -->
+        <div class="px-4 py-2.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 bg-slate-50/60">
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-3 h-3 rounded-full bg-indigo-600 inline-block"></span> Node
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span> Newly Inserted
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-3 h-3 rounded-full bg-rose-500 inline-block"></span> Imbalance (|BF| &gt; 1)
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-3 h-3 rounded-full bg-amber-500 inline-block"></span> Pivot / Rotated
+            </span>
+          </div>
+          <span class="font-mono-code text-[11px] text-slate-400">BF = height(L) &minus; height(R)</span>
+        </div>
+
+        <!-- Empty State Overlay -->
+        <div id="emptyState" class="absolute inset-0 top-10 flex flex-col items-center justify-center p-6 text-center z-10">
+          <div class="w-14 h-14 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-3">
+            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <circle cx="12" cy="5" r="2.5" />
+              <circle cx="6" cy="17" r="2.5" />
+              <circle cx="18" cy="17" r="2.5" />
+              <path d="M10.5 7L7.5 14.5M13.5 7L16.5 14.5" />
+            </svg>
+          </div>
+          <h2 class="text-base font-semibold text-slate-800 mb-1">Tree is currently empty</h2>
+          <p class="text-sm text-slate-500 max-w-md mb-4">
+            Type an integer and click <strong>Insert</strong> to add nodes one at a time, or load a preset sequence to see rotations in action.
+          </p>
+          <div class="flex flex-wrap items-center justify-center gap-2">
+            <button type="button" data-preset="10,20,30" class="preset-btn px-3 py-1.5 text-xs font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-lg border border-indigo-200 transition">
+              RR Case: 10, 20, 30
+            </button>
+            <button type="button" data-preset="30,20,10" class="preset-btn px-3 py-1.5 text-xs font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-lg border border-indigo-200 transition">
+              LL Case: 30, 20, 10
+            </button>
+            <button type="button" data-preset="30,10,20" class="preset-btn px-3 py-1.5 text-xs font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-lg border border-indigo-200 transition">
+              LR Case: 30, 10, 20
+            </button>
+            <button type="button" data-preset="10,30,20" class="preset-btn px-3 py-1.5 text-xs font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-lg border border-indigo-200 transition">
+              RL Case: 10, 30, 20
+            </button>
+            <button type="button" data-preset="30,20,40,10,25,35,50,5,15,27" class="preset-btn px-3 py-1.5 text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-lg border border-slate-200 transition">
+              Full Demo (10 nodes)
+            </button>
+          </div>
+        </div>
+
+        <!-- SVG Stage -->
+        <div class="flex-1 w-full h-full flex items-center justify-center overflow-auto p-2">
+          <svg id="treeSvg" class="w-full h-full min-h-[340px]" viewBox="0 0 800 420" preserveAspectRatio="xMidYMid meet">
+            <g id="edgesLayer"></g>
+            <g id="nodesLayer"></g>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Sidebar: Metrics, Entered Values & Step History -->
+    <aside class="lg:col-span-4 flex flex-col gap-3">
+      <!-- Quick Stats -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm grid grid-cols-3 gap-2 text-center">
+        <div class="bg-slate-50 rounded-lg p-2.5 border border-slate-100">
+          <div class="text-[11px] uppercase tracking-wider text-slate-500 font-semibold">Nodes</div>
+          <div id="statNodes" class="text-lg font-bold text-slate-900 font-mono-code mt-0.5">0</div>
+        </div>
+        <div class="bg-slate-50 rounded-lg p-2.5 border border-slate-100">
+          <div class="text-[11px] uppercase tracking-wider text-slate-500 font-semibold">Height</div>
+          <div id="statHeight" class="text-lg font-bold text-slate-900 font-mono-code mt-0.5">0</div>
+        </div>
+        <div class="bg-slate-50 rounded-lg p-2.5 border border-slate-100">
+          <div class="text-[11px] uppercase tracking-wider text-slate-500 font-semibold">Rotations</div>
+          <div id="statRotations" class="text-lg font-bold text-indigo-600 font-mono-code mt-0.5">0</div>
+        </div>
+      </div>
+
+      <!-- Insertion Order & In-Order Traversal -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col gap-3">
+        <div>
+          <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Insertion Sequence</div>
+          <div id="insertionOrder" class="flex flex-wrap gap-1.5 min-h-[26px] items-center text-xs text-slate-400">
+            None yet
+          </div>
+        </div>
+        <div class="border-t border-slate-100 pt-2.5">
+          <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">In-Order Traversal (Sorted)</div>
+          <div id="inorderText" class="font-mono-code text-xs text-slate-700 bg-slate-50 px-2.5 py-2 rounded-lg border border-slate-100 break-words">
+            &mdash;
+          </div>
+        </div>
+      </div>
+
+      <!-- Step-by-Step History Log -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm flex flex-col flex-1 min-h-[240px] max-h-[420px]">
+        <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+          <h3 class="text-xs font-semibold text-slate-700 uppercase tracking-wider">Formation Steps</h3>
+          <span class="text-[11px] text-slate-400">Click any step to jump</span>
+        </div>
+        <div id="historyList" class="flex-1 overflow-y-auto p-2.5 space-y-1.5">
+          <p class="text-xs text-slate-400 text-center py-8">No steps recorded yet.</p>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ==========================================
+      // Data Structures & AVL Tree Step Generator
+      // ==========================================
+      class AVLNode {
+        constructor(key) {
+          this.key = key;
+          this.left = null;
+          this.right = null;
+          this.height = 1;
+        }
+      }
+
+      function cloneTree(node) {
+        if (!node) return null;
+        const copy = new AVLNode(node.key);
+        copy.height = node.height;
+        copy.left = cloneTree(node.left);
+        copy.right = cloneTree(node.right);
+        return copy;
+      }
+
+      function getHeight(node) {
+        return node ? node.height : 0;
+      }
+
+      function getBalanceFactor(node) {
+        return node ? getHeight(node.left) - getHeight(node.right) : 0;
+      }
+
+      function recomputeHeights(node) {
+        if (!node) return 0;
+        const lh = recomputeHeights(node.left);
+        const rh = recomputeHeights(node.right);
+        node.height = 1 + Math.max(lh, rh);
+        return node.height;
+      }
+
+      function containsKey(node, key) {
+        let curr = node;
+        while (curr) {
+          if (key === curr.key) return true;
+          curr = key < curr.key ? curr.left : curr.right;
+        }
+        return false;
+      }
+
+      function getInorder(node, res = []) {
+        if (!node) return res;
+        getInorder(node.left, res);
+        res.push(node.key);
+        getInorder(node.right, res);
+        return res;
+      }
+
+      function countNodes(node) {
+        if (!node) return 0;
+        return 1 + countNodes(node.left) + countNodes(node.right);
+      }
+
+      function rightRotate(y) {
+        const x = y.left;
+        const T2 = x.right;
+        x.right = y;
+        y.left = T2;
+        recomputeHeights(y);
+        recomputeHeights(x);
+        return x;
+      }
+
+      function leftRotate(x) {
+        const y = x.right;
+        const T2 = y.left;
+        y.left = x;
+        x.right = T2;
+        recomputeHeights(x);
+        recomputeHeights(y);
+        return y;
+      }
+
+      // Finds the lowest unbalanced node along the insertion path
+      function findFirstImbalance(root, insertedKey) {
+        const path = [];
+        let curr = root;
+        while (curr) {
+          path.push(curr);
+          if (insertedKey < curr.key) curr = curr.left;
+          else if (insertedKey > curr.key) curr = curr.right;
+          else break;
+        }
+        for (let i = path.length - 1; i >= 0; i--) {
+          const node = path[i];
+          const bf = getBalanceFactor(node);
+          if (bf > 1 || bf < -1) {
+            return { node, bf, parent: i > 0 ? path[i - 1] : null };
+          }
+        }
+        return null;
+      }
+
+      function replaceChild(root, parent, oldChild, newChild) {
+        if (!parent) return newChild;
+        if (parent.left === oldChild) parent.left = newChild;
+        else if (parent.right === oldChild) parent.right = newChild;
+        return root;
+      }
+
+      // App state
+      let currentTree = null;
+      let insertedValues = [];
+      let totalRotations = 0;
+      let steps = [];
+      let currentStepIndex = -1;
+      let autoPlayTimer = null;
+
+      // Animation state: map of key -> { x, y }
+      let renderedPositions = new Map();
+      let animFrameId = null;
+
+      // DOM elements
+      const insertForm = document.getElementById('insertForm');
+      const nodeInput = document.getElementById('nodeInput');
+      const btnBackward = document.getElementById('btnBackward');
+      const btnForward = document.getElementById('btnForward');
+      const btnPlayPause = document.getElementById('btnPlayPause');
+      const iconPlay = document.getElementById('iconPlay');
+      const iconPause = document.getElementById('iconPause');
+      const btnReset = document.getElementById('btnReset');
+      const btnResetMobile = document.getElementById('btnResetMobile');
+      const stepBadge = document.getElementById('stepBadge');
+      const stepMessage = document.getElementById('stepMessage');
+      const stepCounter = document.getElementById('stepCounter');
+      const emptyState = document.getElementById('emptyState');
+      const treeSvg = document.getElementById('treeSvg');
+      const edgesLayer = document.getElementById('edgesLayer');
+      const nodesLayer = document.getElementById('nodesLayer');
+      const statNodes = document.getElementById('statNodes');
+      const statHeight = document.getElementById('statHeight');
+      const statRotations = document.getElementById('statRotations');
+      const insertionOrder = document.getElementById('insertionOrder');
+      const inorderText = document.getElementById('inorderText');
+      const historyList = document.getElementById('historyList');
+      const toastContainer = document.getElementById('toastContainer');
+
+      function showToast(msg, type = 'warning') {
+        const el = document.createElement('div');
+        const colors =
+          type === 'error'
+            ? 'bg-rose-600 text-white'
+            : type === 'info'
+            ? 'bg-indigo-600 text-white'
+            : 'bg-amber-500 text-white';
+        el.className = `pointer-events-auto px-4 py-2.5 rounded-lg shadow-lg text-xs sm:text-sm font-medium ${colors} transition-opacity duration-300`;
+        el.textContent = msg;
+        toastContainer.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          setTimeout(() => el.remove(), 300);
+        }, 2600);
+      }
+
+      function recordStep({
+        tree,
+        type,
+        badgeText,
+        badgeClass,
+        message,
+        newKey = null,
+        imbalanceKey = null,
+        pivotKeys = [],
+        rotationsSoFar = totalRotations
+      }) {
+        steps.push({
+          tree: cloneTree(tree),
+          type,
+          badgeText,
+          badgeClass,
+          message,
+          newKey,
+          imbalanceKey,
+          pivotKeys: [...pivotKeys],
+          insertedValues: [...insertedValues],
+          rotationsSoFar
+        });
+      }
+
+      function insertValueWithSteps(key) {
+        if (containsKey(currentTree, key)) {
+          showToast(`Value ${key} is already in the AVL tree.`);
+          return false;
+        }
+
+        // If user stepped backward and then inserts a new value, truncate future steps?
+        // Actually, currentTree always represents the latest tree state; let's jump to latest before inserting
+        // so the tree remains consistent with insertedValues.
+        if (steps.length > 0 && currentStepIndex < steps.length - 1) {
+          currentStepIndex = steps.length - 1;
+        }
+
+        insertedValues.push(key);
+
+        // 1. Standard BST Insertion
+        let parentDesc = 'as the root node';
+        if (!currentTree) {
+          currentTree = new AVLNode(key);
+        } else {
+          let curr = currentTree;
+          while (true) {
+            if (key < curr.key) {
+              if (!curr.left) {
+                curr.left = new AVLNode(key);
+                parentDesc = `as left child of ${curr.key}`;
+                break;
+              }
+              curr = curr.left;
+            } else {
+              if (!curr.right) {
+                curr.right = new AVLNode(key);
+                parentDesc = `as right child of ${curr.key}`;
+                break;
+              }
+              curr = curr.right;
+            }
+          }
+        }
+        recomputeHeights(currentTree);
+
+        recordStep({
+          tree: currentTree,
+          type: 'insert',
+          badgeText: 'BST Insert',
+          badgeClass: 'bg-emerald-100 text-emerald-800',
+          message: `Inserted ${key} ${parentDesc}. Updated node heights and balance factors.`,
+          newKey: key
+        });
+
+        // 2. Check for AVL imbalance
+        const imbalance = findFirstImbalance(currentTree, key);
+        if (!imbalance) {
+          if (insertedValues.length > 1) {
+            recordStep({
+              tree: currentTree,
+              type: 'balanced',
+              badgeText: 'Balanced',
+              badgeClass: 'bg-indigo-100 text-indigo-800',
+              message: `All nodes satisfy |BF| <= 1. Tree remains balanced after inserting ${key}.`,
+              newKey: key
+            });
+          }
+        } else {
+          const { node: z, bf, parent } = imbalance;
+
+          if (bf > 1 && key < z.left.key) {
+            // LL Case -> Single Right Rotation
+            recordStep({
+              tree: currentTree,
+              type: 'imbalance',
+              badgeText: 'LL Imbalance',
+              badgeClass: 'bg-rose-100 text-rose-800',
+              message: `Imbalance at node ${z.key} (BF = +${bf}). Left-Left (LL) case detected; performing Right Rotation on ${z.key}.`,
+              imbalanceKey: z.key,
+              pivotKeys: [z.left.key]
+            });
+
+            const newSubRoot = rightRotate(z);
+            currentTree = replaceChild(currentTree, parent, z, newSubRoot);
+            recomputeHeights(currentTree);
+            totalRotations += 1;
+
+            recordStep({
+              tree: currentTree,
+              type: 'rotate',
+              badgeText: 'Right Rotate (LL)',
+              badgeClass: 'bg-amber-100 text-amber-800',
+              message: `Right Rotation complete: ${newSubRoot.key} shifted up, ${z.key} became its right child. Tree is balanced.`,
+              pivotKeys: [newSubRoot.key, z.key],
+              rotationsSoFar: totalRotations
+            });
+          } else if (bf < -1 && key > z.right.key) {
+            // RR Case -> Single Left Rotation
+            recordStep({
+              tree: currentTree,
+              type: 'imbalance',
+              badgeText: 'RR Imbalance',
+              badgeClass: 'bg-rose-100 text-rose-800',
+              message: `Imbalance at node ${z.key} (BF = ${bf}). Right-Right (RR) case detected; performing Left Rotation on ${z.key}.`,
+              imbalanceKey: z.key,
+              pivotKeys: [z.right.key]
+            });
+
+            const newSubRoot = leftRotate(z);
+            currentTree = replaceChild(currentTree, parent, z, newSubRoot);
+            recomputeHeights(currentTree);
+            totalRotations += 1;
+
+            recordStep({
+              tree: currentTree,
+              type: 'rotate',
+              badgeText: 'Left Rotate (RR)',
+              badgeClass: 'bg-amber-100 text-amber-800',
+              message: `Left Rotation complete: ${newSubRoot.key} shifted up, ${z.key} became its left child. Tree is balanced.`,
+              pivotKeys: [newSubRoot.key, z.key],
+              rotationsSoFar: totalRotations
+            });
+          } else if (bf > 1 && key > z.left.key) {
+            // LR Case -> Left Rotate z.left, then Right Rotate z
+            const y = z.left;
+            recordStep({
+              tree: currentTree,
+              type: 'imbalance',
+              badgeText: 'LR Imbalance',
+              badgeClass: 'bg-rose-100 text-rose-800',
+              message: `Imbalance at node ${z.key} (BF = +${bf}). Left-Right (LR) case detected. Step 1: Left Rotate child ${y.key}.`,
+              imbalanceKey: z.key,
+              pivotKeys: [y.key]
+            });
+
+            z.left = leftRotate(y);
+            recomputeHeights(currentTree);
+            totalRotations += 1;
+
+            recordStep({
+              tree: currentTree,
+              type: 'rotate',
+              badgeText: 'LR Step 1: Left Rotate',
+              badgeClass: 'bg-amber-100 text-amber-800',
+              message: `Left Rotation on ${y.key} complete, converting LR into an LL case. Step 2: Right Rotate ${z.key}.`,
+              imbalanceKey: z.key,
+              pivotKeys: [z.left.key, y.key],
+              rotationsSoFar: totalRotations
+            });
+
+            const newSubRoot = rightRotate(z);
+            currentTree = replaceChild(currentTree, parent, z, newSubRoot);
+            recomputeHeights(currentTree);
+            totalRotations += 1;
+
+            recordStep({
+              tree: currentTree,
+              type: 'rotate',
+              badgeText: 'LR Step 2: Right Rotate',
+              badgeClass: 'bg-amber-100 text-amber-800',
+              message: `Right Rotation on ${z.key} complete: ${newSubRoot.key} is now the subtree root. Tree is balanced.`,
+              pivotKeys: [newSubRoot.key, z.key],
+              rotationsSoFar: totalRotations
+            });
+          } else if (bf < -1 && key < z.right.key) {
+            // RL Case -> Right Rotate z.right, then Left Rotate z
+            const y = z.right;
+            recordStep({
+              tree: currentTree,
+              type: 'imbalance',
+              badgeText: 'RL Imbalance',
+              badgeClass: 'bg-rose-100 text-rose-800',
+              message: `Imbalance at node ${z.key} (BF = ${bf}). Right-Left (RL) case detected. Step 1: Right Rotate child ${y.key}.`,
+              imbalanceKey: z.key,
+              pivotKeys: [y.key]
+            });
+
+            z.right = rightRotate(y);
+            recomputeHeights(currentTree);
+            totalRotations += 1;
+
+            recordStep({
+              tree: currentTree,
+              type: 'rotate',
+              badgeText: 'RL Step 1: Right Rotate',
+              badgeClass: 'bg-amber-100 text-amber-800',
+              message: `Right Rotation on ${y.key} complete, converting RL into an RR case. Step 2: Left Rotate ${z.key}.`,
+              imbalanceKey: z.key,
+              pivotKeys: [z.right.key, y.key],
+              rotationsSoFar: totalRotations
+            });
+
+            const newSubRoot = leftRotate(z);
+            currentTree = replaceChild(currentTree, parent, z, newSubRoot);
+            recomputeHeights(currentTree);
+            totalRotations += 1;
+
+            recordStep({
+              tree: currentTree,
+              type: 'rotate',
+              badgeText: 'RL Step 2: Left Rotate',
+              badgeClass: 'bg-amber-100 text-amber-800',
+              message: `Left Rotation on ${z.key} complete: ${newSubRoot.key} is now the subtree root. Tree is balanced.`,
+              pivotKeys: [newSubRoot.key, z.key],
+              rotationsSoFar: totalRotations
+            });
+          }
+        }
+
+        return true;
+      }
+
+      // ==========================================
+      // Tree Layout & Smooth SVG Animation
+      // ==========================================
+      function computeLayout(root) {
+        const positions = new Map();
+        const edges = [];
+        const nodes = [];
+        if (!root) return { positions, edges, nodes, width: 800, height: 420 };
+
+        // Assign x via in-order index so nodes never overlap horizontally
+        let inorderIdx = 0;
+        const depthMap = new Map();
+        let maxDepth = 0;
+
+        function traverse(node, depth) {
+          if (!node) return;
+          maxDepth = Math.max(maxDepth, depth);
+          traverse(node.left, depth + 1);
+          depthMap.set(node.key, { order: inorderIdx++, depth, node });
+          traverse(node.right, depth + 1);
+        }
+        traverse(root, 0);
+
+        const total = inorderIdx;
+        const hSpacing = Math.max(58, Math.min(92, 680 / Math.max(total, 1)));
+        const vSpacing = 82;
+        const paddingX = 70;
+        const paddingY = 58;
+
+        const contentWidth = Math.max(800, (total - 1) * hSpacing + paddingX * 2);
+        const contentHeight = Math.max(400, maxDepth * vSpacing + paddingY * 2);
+        const offsetX = (contentWidth - (total - 1) * hSpacing) / 2;
+
+        depthMap.forEach(({ order, depth, node }) => {
+          const x = offsetX + order * hSpacing;
+          const y = paddingY + depth * vSpacing;
+          positions.set(node.key, { x, y });
+          nodes.push({
+            key: node.key,
+            height: node.height,
+            bf: getBalanceFactor(node),
+            x,
+            y
+          });
+        });
+
+        function collectEdges(node) {
+          if (!node) return;
+          if (node.left) {
+            edges.push({ from: node.key, to: node.left.key });
+            collectEdges(node.left);
+          }
+          if (node.right) {
+            edges.push({ from: node.key, to: node.right.key });
+            collectEdges(node.right);
+          }
+        }
+        collectEdges(root);
+
+        return { positions, edges, nodes, width: contentWidth, height: contentHeight };
+      }
+
+      function drawFrame(step, posMap, layout) {
+        treeSvg.setAttribute('viewBox', `0 0 ${layout.width} ${layout.height}`);
+
+        // Draw Edges
+        edgesLayer.innerHTML = '';
+        layout.edges.forEach(({ from, to }) => {
+          const p1 = posMap.get(from);
+          const p2 = posMap.get(to);
+          if (!p1 || !p2) return;
+          const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+          line.setAttribute('x1', p1.x);
+          line.setAttribute('y1', p1.y);
+          line.setAttribute('x2', p2.x);
+          line.setAttribute('y2', p2.y);
+          line.setAttribute('stroke', '#94a3b8');
+          line.setAttribute('stroke-width', '2.5');
+          line.setAttribute('stroke-linecap', 'round');
+          edgesLayer.appendChild(line);
+        });
+
+        // Draw Nodes
+        nodesLayer.innerHTML = '';
+        layout.nodes.forEach(({ key, height, bf }) => {
+          const pos = posMap.get(key) || { x: 0, y: 0 };
+          const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+          g.setAttribute('transform', `translate(${pos.x}, ${pos.y})`);
+
+          const isImbalanced = step.imbalanceKey === key;
+          const isNew = step.newKey === key;
+          const isPivot = step.pivotKeys.includes(key);
+
+          let fill = '#4f46e5'; // indigo-600
+          let stroke = '#3730a3';
+          if (isImbalanced) {
+            fill = '#e11d48'; // rose-600
+            stroke = '#9f1239';
+          } else if (isPivot) {
+            fill = '#d97706'; // amber-600
+            stroke = '#92400e';
+          } else if (isNew) {
+            fill = '#10b981'; // emerald-500
+            stroke = '#047857';
+          }
+
+          if (isImbalanced) {
+            const ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+            ring.setAttribute('r', '26');
+            ring.setAttribute('fill', 'none');
+            ring.setAttribute('stroke', '#f43f5e');
+            ring.setAttribute('stroke-width', '3');
+            ring.setAttribute('class', 'pulse-ring');
+            g.appendChild(ring);
+          }
+
+          const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          circle.setAttribute('r', '21');
+          circle.setAttribute('fill', fill);
+          circle.setAttribute('stroke', stroke);
+          circle.setAttribute('stroke-width', '2.5');
+          g.appendChild(circle);
+
+          const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          text.setAttribute('text-anchor', 'middle');
+          text.setAttribute('dy', '0.35em');
+          text.setAttribute('fill', '#ffffff');
+          text.setAttribute('font-size', '13');
+          text.setAttribute('font-weight', '700');
+          text.setAttribute('font-family', 'JetBrains Mono, monospace');
+          text.textContent = key;
+          g.appendChild(text);
+
+          // Balance Factor & Height badge
+          const bfStr = bf > 0 ? `+${bf}` : `${bf}`;
+          const badgeBg = Math.abs(bf) > 1 ? '#ffe4e6' : '#f1f5f9';
+          const badgeBorder = Math.abs(bf) > 1 ? '#fda4af' : '#cbd5e1';
+          const badgeText = Math.abs(bf) > 1 ? '#be123c' : '#475569';
+
+          const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+          rect.setAttribute('x', '16');
+          rect.setAttribute('y', '-28');
+          rect.setAttribute('width', '44');
+          rect.setAttribute('height', '18');
+          rect.setAttribute('rx', '5');
+          rect.setAttribute('fill', badgeBg);
+          rect.setAttribute('stroke', badgeBorder);
+          rect.setAttribute('stroke-width', '1');
+          g.appendChild(rect);
+
+          const bfLabel = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          bfLabel.setAttribute('x', '38');
+          bfLabel.setAttribute('y', '-16');
+          bfLabel.setAttribute('text-anchor', 'middle');
+          bfLabel.setAttribute('fill', badgeText);
+          bfLabel.setAttribute('font-size', '10');
+          bfLabel.setAttribute('font-weight', '600');
+          bfLabel.setAttribute('font-family', 'JetBrains Mono, monospace');
+          bfLabel.textContent = `bf:${bfStr}`;
+          g.appendChild(bfLabel);
+
+          nodesLayer.appendChild(g);
+        });
+      }
+
+      function animateToStep(step) {
+        if (animFrameId) {
+          cancelAnimationFrame(animFrameId);
+          animFrameId = null;
+        }
+
+        const layout = computeLayout(step.tree);
+        const startPositions = new Map();
+
+        layout.nodes.forEach(({ key, x, y }) => {
+          if (renderedPositions.has(key)) {
+            startPositions.set(key, { ...renderedPositions.get(key) });
+          } else {
+            // New node starts slightly above its target
+            startPositions.set(key, { x, y: Math.max(20, y - 35) });
+          }
+        });
+
+        const duration = 450;
+        const startTime = performance.now();
+
+        function easeOutCubic(t) {
+          return 1 - Math.pow(1 - t, 3);
+        }
+
+        function tick(now) {
+          const elapsed = now - startTime;
+          const progress = Math.min(1, elapsed / duration);
+          const eased = easeOutCubic(progress);
+
+          const interp = new Map();
+          layout.positions.forEach((target, key) => {
+            const start = startPositions.get(key) || target;
+            interp.set(key, {
+              x: start.x + (target.x - start.x) * eased,
+              y: start.y + (target.y - start.y) * eased
+            });
+          });
+
+          renderedPositions = interp;
+          drawFrame(step, interp, layout);
+
+          if (progress < 1) {
+            animFrameId = requestAnimationFrame(tick);
+          } else {
+            renderedPositions = new Map(layout.positions);
+            animFrameId = null;
+          }
+        }
+
+        animFrameId = requestAnimationFrame(tick);
+      }
+
+      // ==========================================
+      // UI Rendering & Navigation
+      // ==========================================
+      function renderCurrentStep() {
+        const hasSteps = steps.length > 0 && currentStepIndex >= 0;
+
+        btnBackward.disabled = !hasSteps || currentStepIndex <= 0;
+        btnForward.disabled = !hasSteps || currentStepIndex >= steps.length - 1;
+        btnPlayPause.disabled = !hasSteps || steps.length <= 1;
+
+        if (!hasSteps) {
+          emptyState.classList.remove('hidden');
+          edgesLayer.innerHTML = '';
+          nodesLayer.innerHTML = '';
+          stepBadge.textContent = 'Ready';
+          stepBadge.className = 'shrink-0 inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700';
+          stepMessage.textContent = 'Enter a number above or try a sample sequence below to watch the AVL tree form step by step.';
+          stepCounter.textContent = '0 / 0';
+          statNodes.textContent = '0';
+          statHeight.textContent = '0';
+          statRotations.textContent = '0';
+          insertionOrder.innerHTML = '<span class="text-xs text-slate-400">None yet</span>';
+          inorderText.textContent = '—';
+          historyList.innerHTML = '<p class="text-xs text-slate-400 text-center py-8">No steps recorded yet.</p>';
+          return;
+        }
+
+        emptyState.classList.add('hidden');
+        const step = steps[currentStepIndex];
+
+        stepBadge.textContent = step.badgeText;
+        stepBadge.className = `shrink-0 inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${step.badgeClass}`;
+        stepMessage.textContent = step.message;
+        stepCounter.textContent = `${currentStepIndex + 1} / ${steps.length}`;
+
+        // Metrics
+        statNodes.textContent = countNodes(step.tree);
+        statHeight.textContent = getHeight(step.tree);
+        statRotations.textContent = step.rotationsSoFar;
+
+        // Insertion sequence pills
+        insertionOrder.innerHTML = '';
+        step.insertedValues.forEach((val, idx) => {
+          const pill = document.createElement('span');
+          const isLatest = idx === step.insertedValues.length - 1;
+          pill.className = `px-2 py-0.5 rounded-md font-mono-code text-xs font-medium ${
+            isLatest ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700 border border-slate-200'
+          }`;
+          pill.textContent = val;
+          insertionOrder.appendChild(pill);
+        });
+
+        // In-order traversal
+        const inorder = getInorder(step.tree);
+        inorderText.textContent = inorder.length ? inorder.join('  →  ') : '—';
+
+        // History list
+        historyList.innerHTML = '';
+        steps.forEach((s, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const isActive = idx === currentStepIndex;
+          btn.className = `w-full text-left p-2.5 rounded-lg border text-xs transition flex items-start gap-2 ${
+            isActive
+              ? 'bg-indigo-50 border-indigo-300 text-slate-900 shadow-sm'
+              : 'bg-white border-slate-100 hover:bg-slate-50 text-slate-600'
+          }`;
+          btn.innerHTML = `
+            <span class="font-mono-code text-[11px] font-bold ${isActive ? 'text-indigo-700' : 'text-slate-400'} shrink-0 mt-0.5">#${idx + 1}</span>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-1.5 mb-0.5">
+                <span class="inline-block px-1.5 py-0.2 rounded text-[10px] font-semibold ${s.badgeClass}">${s.badgeText}</span>
+              </div>
+              <p class="leading-snug line-clamp-2">${s.message}</p>
+            </div>
+          `;
+          btn.addEventListener('click', () => {
+            stopAutoPlay();
+            currentStepIndex = idx;
+            renderCurrentStep();
+          });
+          historyList.appendChild(btn);
+
+          if (isActive) {
+            btn.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+          }
+        });
+
+        // Animate SVG tree
+        animateToStep(step);
+      }
+
+      function stopAutoPlay() {
+        if (autoPlayTimer) {
+          clearInterval(autoPlayTimer);
+          autoPlayTimer = null;
+        }
+        iconPlay.classList.remove('hidden');
+        iconPause.classList.add('hidden');
+      }
+
+      function toggleAutoPlay() {
+        if (autoPlayTimer) {
+          stopAutoPlay();
+          return;
+        }
+        if (steps.length === 0) return;
+        if (currentStepIndex >= steps.length - 1) {
+          currentStepIndex = 0;
+          renderCurrentStep();
+        }
+        iconPlay.classList.add('hidden');
+        iconPause.classList.remove('hidden');
+
+        autoPlayTimer = setInterval(() => {
+          if (currentStepIndex < steps.length - 1) {
+            currentStepIndex++;
+            renderCurrentStep();
+          } else {
+            stopAutoPlay();
+          }
+        }, 1200);
+      }
+
+      function resetAll() {
+        stopAutoPlay();
+        if (animFrameId) {
+          cancelAnimationFrame(animFrameId);
+          animFrameId = null;
+        }
+        currentTree = null;
+        insertedValues = [];
+        totalRotations = 0;
+        steps = [];
+        currentStepIndex = -1;
+        renderedPositions = new Map();
+        renderCurrentStep();
+      }
+
+      // ==========================================
+      // Event Listeners
+      // ==========================================
+      insertForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        stopAutoPlay();
+        const raw = nodeInput.value.trim();
+        if (raw === '') {
+          showToast('Please enter an integer value.');
+          nodeInput.focus();
+          return;
+        }
+        const val = Number(raw);
+        if (!Number.isInteger(val)) {
+          showToast('Please enter a valid whole integer.');
+          nodeInput.focus();
+          return;
+        }
+
+        const prevStepCount = steps.length;
+        const ok = insertValueWithSteps(val);
+        if (ok) {
+          // Jump to the first newly generated step for this insertion so the user sees the insert, then can step Forward!
+          // Wait: if there's only 1 step (first node or no rotation), it shows it; if multiple steps (insert -> imbalance -> rotate),
+          // showing the first new step lets them click Forward to watch the imbalance & rotation, or if they keep inserting it advances cleanly.
+          currentStepIndex = prevStepCount;
+          renderCurrentStep();
+          nodeInput.value = '';
+          nodeInput.focus();
+        }
+      });
+
+      btnBackward.addEventListener('click', () => {
+        stopAutoPlay();
+        if (currentStepIndex > 0) {
+          currentStepIndex--;
+          renderCurrentStep();
+        }
+      });
+
+      btnForward.addEventListener('click', () => {
+        stopAutoPlay();
+        if (currentStepIndex < steps.length - 1) {
+          currentStepIndex++;
+          renderCurrentStep();
+        }
+      });
+
+      btnPlayPause.addEventListener('click', toggleAutoPlay);
+      btnReset.addEventListener('click', resetAll);
+      btnResetMobile.addEventListener('click', resetAll);
+
+      document.querySelectorAll('.preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          resetAll();
+          const nums = btn.dataset.preset.split(',').map((n) => parseInt(n.trim(), 10));
+          nums.forEach((n) => insertValueWithSteps(n));
+          currentStepIndex = 0;
+          renderCurrentStep();
+          showToast(`Loaded ${nums.length} values. Use Forward / Backward or Play to step through!`, 'info');
+        });
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (document.activeElement === nodeInput) return;
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          btnBackward.click();
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          btnForward.click();
+        }
+      });
+
+      // Initial render
+      renderCurrentStep();
+    })();
+  </script>
+</body>
+</html>
