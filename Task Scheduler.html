@@ -1,0 +1,2119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DayGrid — Offline Task Scheduler & Calendar</title>
+  <meta name="theme-color" content="#4f46e5" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="DayGrid" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Crect x='14' y='16' width='36' height='34' rx='5' fill='none' stroke='%23fff' stroke-width='4'/%3E%3Cline x1='24' y1='11' x2='24' y2='21' stroke='%23fff' stroke-width='4' stroke-linecap='round'/%3E%3Cline x1='40' y1='11' x2='40' y2='21' stroke='%23fff' stroke-width='4' stroke-linecap='round'/%3E%3Cline x1='14' y1='27' x2='50' y2='27' stroke='%23fff' stroke-width='4'/%3E%3Cpath d='M25 39l5 5 10-10' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --text-soft: #94a3b8;
+      --primary: #4f46e5;
+      --primary-hover: #4338ca;
+      --primary-soft: #eef2ff;
+      --primary-text: #3730a3;
+      --done: #10b981;
+      --done-soft: #ecfdf5;
+      --done-text: #065f46;
+      --pending: #f59e0b;
+      --pending-soft: #fffbeb;
+      --pending-text: #92400e;
+      --danger: #ef4444;
+      --danger-hover: #dc2626;
+      --danger-soft: #fef2f2;
+      --danger-text: #991b1b;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+      --radius: 12px;
+      --radius-sm: 8px;
+      --font: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-alt: #1e293b;
+      --border: #1f2937;
+      --border-strong: #334155;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --text-soft: #64748b;
+      --primary: #6366f1;
+      --primary-hover: #818cf8;
+      --primary-soft: rgba(99, 102, 241, 0.16);
+      --primary-text: #c7d2fe;
+      --done: #34d399;
+      --done-soft: rgba(16, 185, 129, 0.14);
+      --done-text: #6ee7b7;
+      --pending: #fbbf24;
+      --pending-soft: rgba(245, 158, 11, 0.14);
+      --pending-text: #fcd34d;
+      --danger: #f87171;
+      --danger-hover: #ef4444;
+      --danger-soft: rgba(239, 68, 68, 0.15);
+      --danger-text: #fca5a5;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.45);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+      padding: 0;
+    }
+
+    /* Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .topbar-inner {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 0.75rem 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--primary);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 1.08rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin: 0;
+    }
+
+    .brand-sub {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .tab-group {
+      display: inline-flex;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.42rem 0.75rem;
+      border-radius: 7px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      transition: background 0.15s, color 0.15s;
+      min-height: 36px;
+    }
+
+    .tab-btn.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .badge-count {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 0.08rem 0.42rem;
+      border-radius: 999px;
+      background: var(--border);
+      color: var(--text);
+    }
+
+    .tab-btn.active .badge-count {
+      background: var(--primary-soft);
+      color: var(--primary-text);
+    }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      min-width: 38px;
+      min-height: 38px;
+      padding: 0 0.65rem;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      font-size: 0.82rem;
+      font-weight: 600;
+      transition: border-color 0.15s, color 0.15s, background 0.15s;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--border-strong);
+      color: var(--text);
+      background: var(--surface-alt);
+    }
+
+    /* Main layout */
+    .container {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 1.25rem 1rem 3rem;
+    }
+
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: 350px minmax(0, 1fr);
+      gap: 1.25rem;
+      align-items: start;
+    }
+
+    @media (max-width: 900px) {
+      .workspace-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .card-pad {
+      padding: 1rem;
+    }
+
+    /* Calendar */
+    .cal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .cal-month-title {
+      font-size: 1rem;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .cal-nav {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+    }
+
+    .cal-nav-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      display: grid;
+      place-items: center;
+      color: var(--text-muted);
+      background: var(--surface);
+    }
+
+    .cal-nav-btn:hover {
+      background: var(--surface-alt);
+      color: var(--text);
+    }
+
+    .today-btn {
+      height: 32px;
+      padding: 0 0.6rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    .cal-weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      text-align: center;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      margin-bottom: 0.35rem;
+    }
+
+    .cal-days {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+    }
+
+    .cal-day {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      min-height: 40px;
+      border-radius: 9px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text);
+      border: 1px solid transparent;
+      transition: background 0.12s, border-color 0.12s;
+    }
+
+    .cal-day:hover {
+      background: var(--surface-alt);
+      border-color: var(--border);
+    }
+
+    .cal-day.other-month {
+      color: var(--text-soft);
+      font-weight: 500;
+    }
+
+    .cal-day.is-today {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .cal-day.selected {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+
+    .cal-day.selected.is-today {
+      color: #ffffff;
+    }
+
+    .cal-dots {
+      display: flex;
+      gap: 2px;
+      height: 6px;
+      align-items: center;
+    }
+
+    .dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+    }
+
+    .dot-pending { background: var(--pending); }
+    .dot-done { background: var(--done); }
+    .cal-day.selected .dot-pending { background: #fde68a; }
+    .cal-day.selected .dot-done { background: #a7f3d0; }
+
+    .cal-footer {
+      margin-top: 0.75rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .date-scope-btn {
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 0.35rem 0.65rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      background: var(--surface-alt);
+    }
+
+    .date-scope-btn.active {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      color: var(--primary-text);
+    }
+
+    /* Stats */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.6rem;
+      margin-top: 1rem;
+    }
+
+    .stat-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.65rem 0.5rem;
+      text-align: center;
+    }
+
+    .stat-val {
+      font-size: 1.2rem;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+
+    .stat-lbl {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* Add Task Form */
+    .add-task-card {
+      padding: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .form-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      margin: 0 0 0.75rem 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 150px 160px;
+      gap: 0.6rem;
+    }
+
+    @media (max-width: 680px) {
+      .form-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .field-label {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .input {
+      width: 100%;
+      min-height: 40px;
+      padding: 0.5rem 0.72rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .input:focus {
+      border-color: var(--primary);
+      background: var(--surface);
+    }
+
+    .form-row-2 {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 0.6rem;
+      margin-top: 0.6rem;
+      flex-wrap: wrap;
+    }
+
+    .notes-wrap {
+      flex: 1;
+      min-width: 200px;
+    }
+
+    .btn-primary {
+      min-height: 40px;
+      padding: 0 1.1rem;
+      border-radius: var(--radius-sm);
+      background: var(--primary);
+      color: #ffffff;
+      font-weight: 600;
+      font-size: 0.88rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      transition: background 0.15s;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-secondary {
+      min-height: 36px;
+      padding: 0 0.85rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 0.82rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .btn-secondary:hover {
+      background: var(--surface-alt);
+    }
+
+    .btn-danger {
+      min-height: 36px;
+      padding: 0 0.85rem;
+      border-radius: var(--radius-sm);
+      background: var(--danger);
+      color: #ffffff;
+      font-weight: 600;
+      font-size: 0.82rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .btn-danger:hover {
+      background: var(--danger-hover);
+    }
+
+    /* Filter & View Toolbar */
+    .toolbar {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      padding: 0.9rem 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .toolbar-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .search-box {
+      flex: 1;
+      min-width: 190px;
+      position: relative;
+    }
+
+    .search-box svg {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-soft);
+      pointer-events: none;
+    }
+
+    .search-input {
+      padding-left: 2.1rem;
+      min-height: 36px;
+    }
+
+    .filter-pills {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      padding: 0.32rem 0.72rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text-muted);
+      transition: all 0.14s;
+      min-height: 32px;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .pill:hover {
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+
+    .pill.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+
+    .category-bar {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+      padding-top: 0.55rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .cat-label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-right: 0.2rem;
+    }
+
+    /* Task List & Category Groups */
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin: 0 0 0.65rem 0;
+    }
+
+    .section-title {
+      font-size: 1rem;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .section-meta {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .task-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+    }
+
+    .category-group {
+      margin-bottom: 1.15rem;
+    }
+
+    .category-group-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.45rem 0.75rem;
+      border-radius: 9px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      margin-bottom: 0.5rem;
+    }
+
+    .category-group-name {
+      font-size: 0.86rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .cat-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--primary);
+    }
+
+    .task-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.75rem;
+      padding: 0.85rem 1rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+      transition: border-color 0.15s, opacity 0.15s;
+    }
+
+    .task-item:hover {
+      border-color: var(--border-strong);
+    }
+
+    .task-item.is-done {
+      opacity: 0.78;
+      background: var(--surface-alt);
+    }
+
+    .check-btn {
+      width: 24px;
+      height: 24px;
+      min-width: 24px;
+      border-radius: 7px;
+      border: 2px solid var(--border-strong);
+      display: grid;
+      place-items: center;
+      margin-top: 2px;
+      transition: all 0.15s;
+      background: var(--surface);
+      color: #ffffff;
+    }
+
+    .check-btn.checked {
+      background: var(--done);
+      border-color: var(--done);
+    }
+
+    .task-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .task-title-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .task-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+      word-break: break-word;
+    }
+
+    .task-item.is-done .task-title {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+
+    .task-notes {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-top: 0.25rem;
+      word-break: break-word;
+    }
+
+    .task-meta {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+      margin-top: 0.45rem;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.28rem;
+      font-size: 0.73rem;
+      font-weight: 600;
+      padding: 0.16rem 0.52rem;
+      border-radius: 6px;
+    }
+
+    .tag-date {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .tag-cat {
+      background: var(--primary-soft);
+      color: var(--primary-text);
+    }
+
+    .tag-pending {
+      background: var(--pending-soft);
+      color: var(--pending-text);
+    }
+
+    .tag-done {
+      background: var(--done-soft);
+      color: var(--done-text);
+    }
+
+    .tag-expiry {
+      background: var(--danger-soft);
+      color: var(--danger-text);
+    }
+
+    .task-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      flex-shrink: 0;
+    }
+
+    .action-icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      color: var(--text-muted);
+      border: 1px solid transparent;
+    }
+
+    .action-icon-btn:hover {
+      background: var(--surface-alt);
+      border-color: var(--border);
+      color: var(--text);
+    }
+
+    .action-icon-btn.del:hover {
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    /* Empty State */
+    .empty-state {
+      text-align: center;
+      padding: 2.5rem 1.25rem;
+      background: var(--surface);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius);
+      color: var(--text-muted);
+    }
+
+    .empty-state h3 {
+      margin: 0.6rem 0 0.25rem;
+      font-size: 1rem;
+      color: var(--text);
+    }
+
+    .empty-state p {
+      margin: 0 0 1rem;
+      font-size: 0.86rem;
+    }
+
+    /* Recycle Bin */
+    .bin-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+      padding: 1rem;
+      margin-bottom: 1rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    .bin-info h2 {
+      margin: 0 0 0.2rem;
+      font-size: 1.05rem;
+    }
+
+    .bin-info p {
+      margin: 0;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 460px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-md);
+      padding: 1.25rem;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 0.9rem;
+    }
+
+    .modal-title {
+      font-size: 1.02rem;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .modal-body {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.5rem;
+      margin-top: 1.1rem;
+      flex-wrap: wrap;
+    }
+
+    /* Toast */
+    .toast-wrap {
+      position: fixed;
+      bottom: 1.1rem;
+      right: 1.1rem;
+      z-index: 70;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      max-width: calc(100vw - 2.2rem);
+    }
+
+    .toast {
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 0.7rem 0.95rem;
+      border-radius: 10px;
+      box-shadow: var(--shadow-md);
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-size: 0.85rem;
+      font-weight: 500;
+    }
+
+    [data-theme="dark"] .toast {
+      background: #1e293b;
+      border: 1px solid var(--border-strong);
+    }
+
+    .toast-undo {
+      color: #818cf8;
+      font-weight: 700;
+      padding: 0.2rem 0.45rem;
+      border-radius: 6px;
+    }
+
+    .toast-undo:hover {
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+            <line x1="16" y1="2" x2="16" y2="6"></line>
+            <line x1="8" y1="2" x2="8" y2="6"></line>
+            <line x1="3" y1="10" x2="21" y2="10"></line>
+            <path d="m9 16 2 2 4-4"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">DayGrid</h1>
+          <p class="brand-sub" id="storageStatusText">Offline Task Scheduler &bull; Saved on device</p>
+        </div>
+      </div>
+
+      <div class="nav-actions">
+        <div class="tab-group" role="tablist" aria-label="Main sections">
+          <button type="button" class="tab-btn active" id="tabTasksBtn" role="tab" aria-selected="true">
+            <span>Tasks</span>
+            <span class="badge-count" id="activeCountBadge">0</span>
+          </button>
+          <button type="button" class="tab-btn" id="tabBinBtn" role="tab" aria-selected="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+            </svg>
+            <span>Recycle Bin</span>
+            <span class="badge-count" id="binCountBadge">0</span>
+          </button>
+        </div>
+
+        <button type="button" class="icon-btn" id="backupBtn" title="Backup or restore data">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span>Backup</span>
+        </button>
+
+        <button type="button" class="icon-btn" id="themeToggleBtn" title="Toggle light or dark theme" aria-label="Toggle theme">
+          <svg id="themeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- TASKS VIEW -->
+    <section id="tasksView">
+      <div class="workspace-grid">
+        <!-- Left Column: Calendar & Summary -->
+        <aside>
+          <div class="card card-pad">
+            <div class="cal-header">
+              <h2 class="cal-month-title" id="calMonthTitle">Month Year</h2>
+              <div class="cal-nav">
+                <button type="button" class="today-btn" id="calTodayBtn">Today</button>
+                <button type="button" class="cal-nav-btn" id="calPrevBtn" aria-label="Previous month">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                </button>
+                <button type="button" class="cal-nav-btn" id="calNextBtn" aria-label="Next month">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="cal-weekdays" aria-hidden="true">
+              <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+            </div>
+            <div class="cal-days" id="calDaysGrid"></div>
+
+            <div class="cal-footer">
+              <button type="button" class="date-scope-btn active" id="scopeSelectedBtn">Selected Date</button>
+              <button type="button" class="date-scope-btn" id="scopeAllBtn">All Dates</button>
+            </div>
+
+            <div class="stats-row">
+              <div class="stat-box">
+                <div class="stat-val" id="statPending">0</div>
+                <div class="stat-lbl">Pending</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-val" id="statDone">0</div>
+                <div class="stat-lbl">Done</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-val" id="statTotal">0</div>
+                <div class="stat-lbl">Total</div>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Right Column: Add Task + Filters + Task Display -->
+        <div>
+          <form class="card add-task-card" id="addTaskForm">
+            <div class="form-title">
+              <span>Schedule a Task</span>
+              <span class="section-meta" id="selectedDateLabel"></span>
+            </div>
+            <div class="form-grid">
+              <div class="field-group">
+                <label class="field-label" for="taskTitleInput">Task Title *</label>
+                <input class="input" id="taskTitleInput" type="text" placeholder="e.g. Finish OS lab report" maxlength="160" required />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="taskDateInput">Date *</label>
+                <input class="input" id="taskDateInput" type="date" required />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="taskCategoryInput">Category (optional)</label>
+                <input class="input" id="taskCategoryInput" type="text" list="categorySuggestions" placeholder="e.g. Study, Work" maxlength="40" />
+                <datalist id="categorySuggestions"></datalist>
+              </div>
+            </div>
+            <div class="form-row-2">
+              <div class="field-group notes-wrap">
+                <label class="field-label" for="taskNotesInput">Notes (optional)</label>
+                <input class="input" id="taskNotesInput" type="text" placeholder="Add details, links, or reminders..." maxlength="300" />
+              </div>
+              <button type="submit" class="btn-primary">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                <span>Add Task</span>
+              </button>
+            </div>
+          </form>
+
+          <div class="card toolbar">
+            <div class="toolbar-top">
+              <div class="search-box">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input class="input search-input" id="searchInput" type="search" placeholder="Search tasks or categories..." />
+              </div>
+
+              <div class="filter-pills" role="group" aria-label="Filter by status">
+                <button type="button" class="pill active" data-status="all">All</button>
+                <button type="button" class="pill" data-status="pending">Pending</button>
+                <button type="button" class="pill" data-status="done">Done</button>
+              </div>
+
+              <div class="tab-group" role="group" aria-label="Display mode">
+                <button type="button" class="tab-btn active" id="viewListBtn">List</button>
+                <button type="button" class="tab-btn" id="viewCategoryBtn">By Category</button>
+              </div>
+            </div>
+
+            <div class="category-bar" id="categoryFilterBar"></div>
+          </div>
+
+          <div class="section-header">
+            <h2 class="section-title" id="taskListHeading">Tasks</h2>
+            <span class="section-meta" id="taskListCount">0 items</span>
+          </div>
+
+          <div id="taskContainer"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RECYCLE BIN VIEW -->
+    <section id="binView" class="hidden">
+      <div class="bin-banner">
+        <div class="bin-info">
+          <h2>Recycle Bin</h2>
+          <p>Deleted tasks stay here for <strong>30 days</strong> before being permanently removed. Restore any item before it expires.</p>
+        </div>
+        <button type="button" class="btn-danger" id="emptyBinBtn">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+          </svg>
+          <span>Empty Recycle Bin</span>
+        </button>
+      </div>
+      <div id="binContainer" class="task-list"></div>
+    </section>
+  </main>
+
+  <!-- EDIT TASK MODAL -->
+  <div class="modal-backdrop" id="editModal" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="modal-title" id="editModalTitle">Edit Task</h3>
+        <button type="button" class="action-icon-btn" id="closeEditModalBtn" aria-label="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <form id="editTaskForm" class="modal-body">
+        <input type="hidden" id="editTaskId" />
+        <div class="field-group">
+          <label class="field-label" for="editTitleInput">Task Title *</label>
+          <input class="input" id="editTitleInput" type="text" maxlength="160" required />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="editDateInput">Date *</label>
+          <input class="input" id="editDateInput" type="date" required />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="editCategoryInput">Category (optional)</label>
+          <input class="input" id="editCategoryInput" type="text" list="categorySuggestions" maxlength="40" placeholder="Leave blank for uncategorized" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="editStatusSelect">Status</label>
+          <select class="input" id="editStatusSelect">
+            <option value="pending">Pending</option>
+            <option value="done">Done</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="editNotesInput">Notes</label>
+          <input class="input" id="editNotesInput" type="text" maxlength="300" />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" id="cancelEditBtn">Cancel</button>
+          <button type="submit" class="btn-primary">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- BACKUP / RESTORE MODAL -->
+  <div class="modal-backdrop" id="backupModal" role="dialog" aria-modal="true" aria-labelledby="backupModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="modal-title" id="backupModalTitle">Device Data &amp; Backup</h3>
+        <button type="button" class="action-icon-btn" id="closeBackupModalBtn" aria-label="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p style="margin:0;font-size:0.86rem;color:var(--text-muted);">
+          Your tasks and Recycle Bin are stored locally in this browser on your device until you delete them. Export a JSON backup to transfer or safeguard your schedule.
+        </p>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.25rem;">
+          <button type="button" class="btn-primary" id="exportJsonBtn">Export Backup (.json)</button>
+          <label class="btn-secondary" for="importJsonInput" style="cursor:pointer;">
+            <span>Import Backup (.json)</span>
+            <input type="file" id="importJsonInput" accept=".json,application/json" class="hidden" />
+          </label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" id="doneBackupBtn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONFIRMATION MODAL -->
+  <div class="modal-backdrop" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="modal-title" id="confirmModalTitle">Confirm Action</h3>
+      </div>
+      <p id="confirmModalMessage" style="margin:0;font-size:0.9rem;color:var(--text-muted);"></p>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" id="confirmCancelBtn">Cancel</button>
+        <button type="button" class="btn-danger" id="confirmProceedBtn">Delete Permanently</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var STORAGE_KEY = "daygrid_scheduler_v1";
+      var THEME_KEY = "daygrid_theme_v1";
+      var THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+
+      function toDateStr(date) {
+        var y = date.getFullYear();
+        var m = String(date.getMonth() + 1).padStart(2, "0");
+        var d = String(date.getDate()).padStart(2, "0");
+        return y + "-" + m + "-" + d;
+      }
+
+      function parseDateStr(str) {
+        var parts = (str || "").split("-");
+        if (parts.length !== 3) return new Date();
+        return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      }
+
+      function formatDisplayDate(str) {
+        var d = parseDateStr(str);
+        return d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function makeId() {
+        return "t_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
+      }
+
+      var todayStr = toDateStr(new Date());
+      var state = {
+        tasks: [],
+        bin: [],
+        activeTab: "tasks",
+        selectedDate: todayStr,
+        dateScope: "selected", // "selected" | "all"
+        calYear: new Date().getFullYear(),
+        calMonth: new Date().getMonth(),
+        statusFilter: "all", // "all" | "pending" | "done"
+        categoryFilter: "__all__", // "__all__" | "__none__" | category string
+        viewMode: "list", // "list" | "category"
+        searchQuery: "",
+        storageAvailable: true
+      };
+
+      var confirmCallback = null;
+
+      function loadState() {
+        try {
+          var raw = window.localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            var parsed = JSON.parse(raw);
+            if (Array.isArray(parsed.tasks)) state.tasks = parsed.tasks;
+            if (Array.isArray(parsed.bin)) state.bin = parsed.bin;
+          }
+          var savedTheme = window.localStorage.getItem(THEME_KEY);
+          if (savedTheme === "dark") {
+            document.documentElement.setAttribute("data-theme", "dark");
+          }
+        } catch (err) {
+          state.storageAvailable = false;
+          var statusEl = document.getElementById("storageStatusText");
+          if (statusEl) statusEl.textContent = "Preview mode (storage restricted)";
+        }
+        purgeExpiredBinItems();
+      }
+
+      function saveState() {
+        if (!state.storageAvailable) return;
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            tasks: state.tasks,
+            bin: state.bin
+          }));
+        } catch (err) {
+          state.storageAvailable = false;
+        }
+      }
+
+      function purgeExpiredBinItems() {
+        var now = Date.now();
+        var before = state.bin.length;
+        state.bin = state.bin.filter(function (item) {
+          return typeof item.deletedAt === "number" && (now - item.deletedAt) < THIRTY_DAYS_MS;
+        });
+        if (state.bin.length !== before) {
+          saveState();
+        }
+      }
+
+      function daysRemainingInBin(deletedAt) {
+        var elapsed = Date.now() - deletedAt;
+        var remaining = Math.ceil((THIRTY_DAYS_MS - elapsed) / (24 * 60 * 60 * 1000));
+        return Math.max(0, remaining);
+      }
+
+      function showToast(message, undoAction) {
+        var wrap = document.getElementById("toastWrap");
+        var toast = document.createElement("div");
+        toast.className = "toast";
+
+        var text = document.createElement("span");
+        text.textContent = message;
+        toast.appendChild(text);
+
+        if (typeof undoAction === "function") {
+          var undoBtn = document.createElement("button");
+          undoBtn.type = "button";
+          undoBtn.className = "toast-undo";
+          undoBtn.textContent = "Undo";
+          undoBtn.addEventListener("click", function () {
+            undoAction();
+            if (toast.parentNode) toast.parentNode.removeChild(toast);
+          });
+          toast.appendChild(undoBtn);
+        }
+
+        wrap.appendChild(toast);
+        setTimeout(function () {
+          if (toast.parentNode) toast.parentNode.removeChild(toast);
+        }, 4200);
+      }
+
+      function openConfirm(title, message, proceedLabel, onProceed) {
+        document.getElementById("confirmModalTitle").textContent = title;
+        document.getElementById("confirmModalMessage").textContent = message;
+        document.getElementById("confirmProceedBtn").textContent = proceedLabel || "Confirm";
+        confirmCallback = onProceed;
+        document.getElementById("confirmModal").classList.add("open");
+      }
+
+      function closeConfirm() {
+        document.getElementById("confirmModal").classList.remove("open");
+        confirmCallback = null;
+      }
+
+      function getAllCategories() {
+        var map = Object.create(null);
+        state.tasks.forEach(function (t) {
+          var c = (t.category || "").trim();
+          if (c) map[c] = (map[c] || 0) + 1;
+        });
+        return Object.keys(map).sort(function (a, b) {
+          return a.toLowerCase().localeCompare(b.toLowerCase());
+        }).map(function (name) {
+          return { name: name, count: map[name] };
+        });
+      }
+
+      function getFilteredTasks() {
+        var q = state.searchQuery.trim().toLowerCase();
+        return state.tasks.filter(function (t) {
+          if (state.dateScope === "selected" && t.date !== state.selectedDate) return false;
+          if (state.statusFilter !== "all" && t.status !== state.statusFilter) return false;
+          var cat = (t.category || "").trim();
+          if (state.categoryFilter === "__none__" && cat !== "") return false;
+          if (state.categoryFilter !== "__all__" && state.categoryFilter !== "__none__" && cat !== state.categoryFilter) return false;
+          if (q) {
+            var hay = (t.title + " " + (t.notes || "") + " " + cat).toLowerCase();
+            if (hay.indexOf(q) === -1) return false;
+          }
+          return true;
+        }).sort(function (a, b) {
+          if (a.status !== b.status) return a.status === "pending" ? -1 : 1;
+          if (a.date !== b.date) return a.date.localeCompare(b.date);
+          return b.createdAt - a.createdAt;
+        });
+      }
+
+      function renderCalendar() {
+        var monthDate = new Date(state.calYear, state.calMonth, 1);
+        document.getElementById("calMonthTitle").textContent = monthDate.toLocaleDateString(undefined, {
+          month: "long",
+          year: "numeric"
+        });
+
+        var dayMap = Object.create(null);
+        state.tasks.forEach(function (t) {
+          if (!dayMap[t.date]) dayMap[t.date] = { pending: 0, done: 0 };
+          if (t.status === "done") dayMap[t.date].done += 1;
+          else dayMap[t.date].pending += 1;
+        });
+
+        var firstDayIndex = monthDate.getDay();
+        var daysInMonth = new Date(state.calYear, state.calMonth + 1, 0).getDate();
+        var prevMonthDays = new Date(state.calYear, state.calMonth, 0).getDate();
+
+        var grid = document.getElementById("calDaysGrid");
+        grid.innerHTML = "";
+
+        var totalCells = Math.ceil((firstDayIndex + daysInMonth) / 7) * 7;
+        for (var i = 0; i < totalCells; i++) {
+          var cellDate;
+          var isOther = false;
+          if (i < firstDayIndex) {
+            cellDate = new Date(state.calYear, state.calMonth - 1, prevMonthDays - firstDayIndex + i + 1);
+            isOther = true;
+          } else if (i >= firstDayIndex + daysInMonth) {
+            cellDate = new Date(state.calYear, state.calMonth + 1, i - (firstDayIndex + daysInMonth) + 1);
+            isOther = true;
+          } else {
+            cellDate = new Date(state.calYear, state.calMonth, i - firstDayIndex + 1);
+          }
+
+          var dStr = toDateStr(cellDate);
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "cal-day";
+          if (isOther) btn.classList.add("other-month");
+          if (dStr === todayStr) btn.classList.add("is-today");
+          if (dStr === state.selectedDate) btn.classList.add("selected");
+          btn.setAttribute("aria-label", formatDisplayDate(dStr));
+          btn.dataset.date = dStr;
+
+          var numSpan = document.createElement("span");
+          numSpan.textContent = String(cellDate.getDate());
+          btn.appendChild(numSpan);
+
+          var dots = document.createElement("div");
+          dots.className = "cal-dots";
+          var counts = dayMap[dStr];
+          if (counts) {
+            if (counts.pending > 0) {
+              var dp = document.createElement("span");
+              dp.className = "dot dot-pending";
+              dp.title = counts.pending + " pending";
+              dots.appendChild(dp);
+            }
+            if (counts.done > 0) {
+              var dd = document.createElement("span");
+              dd.className = "dot dot-done";
+              dd.title = counts.done + " done";
+              dots.appendChild(dd);
+            }
+          }
+          btn.appendChild(dots);
+
+          btn.addEventListener("click", function () {
+            var clicked = this.dataset.date;
+            state.selectedDate = clicked;
+            state.dateScope = "selected";
+            var parsed = parseDateStr(clicked);
+            state.calYear = parsed.getFullYear();
+            state.calMonth = parsed.getMonth();
+            document.getElementById("taskDateInput").value = clicked;
+            renderAll();
+          });
+
+          grid.appendChild(btn);
+        }
+
+        document.getElementById("scopeSelectedBtn").classList.toggle("active", state.dateScope === "selected");
+        document.getElementById("scopeAllBtn").classList.toggle("active", state.dateScope === "all");
+        document.getElementById("selectedDateLabel").textContent =
+          state.dateScope === "selected" ? formatDisplayDate(state.selectedDate) : "Viewing all dates";
+      }
+
+      function renderStatsAndCategories() {
+        var scoped = state.dateScope === "selected"
+          ? state.tasks.filter(function (t) { return t.date === state.selectedDate; })
+          : state.tasks;
+
+        var pending = scoped.filter(function (t) { return t.status === "pending"; }).length;
+        var done = scoped.filter(function (t) { return t.status === "done"; }).length;
+        document.getElementById("statPending").textContent = String(pending);
+        document.getElementById("statDone").textContent = String(done);
+        document.getElementById("statTotal").textContent = String(scoped.length);
+
+        document.getElementById("activeCountBadge").textContent = String(state.tasks.length);
+        document.getElementById("binCountBadge").textContent = String(state.bin.length);
+
+        var cats = getAllCategories();
+        var datalist = document.getElementById("categorySuggestions");
+        datalist.innerHTML = cats.map(function (c) {
+          return '<option value="' + escapeHtml(c.name) + '"></option>';
+        }).join("");
+
+        var uncatCount = state.tasks.filter(function (t) { return !(t.category || "").trim(); }).length;
+        var bar = document.getElementById("categoryFilterBar");
+        bar.innerHTML = '<span class="cat-label">Category:</span>';
+
+        function addCatPill(label, key, count) {
+          var b = document.createElement("button");
+          b.type = "button";
+          b.className = "pill" + (state.categoryFilter === key ? " active" : "");
+          b.innerHTML = '<span>' + escapeHtml(label) + '</span>' +
+            (typeof count === "number" ? '<span style="opacity:0.75;">(' + count + ')</span>' : "");
+          b.addEventListener("click", function () {
+            state.categoryFilter = key;
+            renderAll();
+          });
+          bar.appendChild(b);
+        }
+
+        addCatPill("All", "__all__", state.tasks.length);
+        cats.forEach(function (c) {
+          addCatPill(c.name, c.name, c.count);
+        });
+        if (uncatCount > 0) {
+          addCatPill("Uncategorized", "__none__", uncatCount);
+        }
+      }
+
+      function createTaskElement(task) {
+        var item = document.createElement("div");
+        item.className = "task-item" + (task.status === "done" ? " is-done" : "");
+
+        var checkBtn = document.createElement("button");
+        checkBtn.type = "button";
+        checkBtn.className = "check-btn" + (task.status === "done" ? " checked" : "");
+        checkBtn.setAttribute("aria-label", task.status === "done" ? "Mark as pending" : "Mark as done");
+        checkBtn.title = task.status === "done" ? "Mark as Pending" : "Mark as Done";
+        if (task.status === "done") {
+          checkBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+        }
+        checkBtn.addEventListener("click", function () {
+          task.status = task.status === "done" ? "pending" : "done";
+          saveState();
+          renderAll();
+        });
+
+        var body = document.createElement("div");
+        body.className = "task-body";
+
+        var titleRow = document.createElement("div");
+        titleRow.className = "task-title-row";
+        var titleSpan = document.createElement("span");
+        titleSpan.className = "task-title";
+        titleSpan.textContent = task.title;
+        titleRow.appendChild(titleSpan);
+        body.appendChild(titleRow);
+
+        if (task.notes) {
+          var notesDiv = document.createElement("div");
+          notesDiv.className = "task-notes";
+          notesDiv.textContent = task.notes;
+          body.appendChild(notesDiv);
+        }
+
+        var meta = document.createElement("div");
+        meta.className = "task-meta";
+        var statusTag = task.status === "done"
+          ? '<span class="tag tag-done">Done</span>'
+          : '<span class="tag tag-pending">Pending</span>';
+        var dateTag = '<span class="tag tag-date">' + escapeHtml(formatDisplayDate(task.date)) + '</span>';
+        var catTag = (task.category || "").trim()
+          ? '<span class="tag tag-cat">' + escapeHtml(task.category.trim()) + '</span>'
+          : "";
+        meta.innerHTML = statusTag + dateTag + catTag;
+        body.appendChild(meta);
+
+        var actions = document.createElement("div");
+        actions.className = "task-actions";
+
+        var editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "action-icon-btn";
+        editBtn.title = "Edit task";
+        editBtn.setAttribute("aria-label", "Edit task");
+        editBtn.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>';
+        editBtn.addEventListener("click", function () {
+          openEditModal(task);
+        });
+
+        var delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "action-icon-btn del";
+        delBtn.title = "Move to Recycle Bin";
+        delBtn.setAttribute("aria-label", "Move to Recycle Bin");
+        delBtn.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>';
+        delBtn.addEventListener("click", function () {
+          moveToBin(task.id);
+        });
+
+        actions.appendChild(editBtn);
+        actions.appendChild(delBtn);
+
+        item.appendChild(checkBtn);
+        item.appendChild(body);
+        item.appendChild(actions);
+        return item;
+      }
+
+      function renderTasks() {
+        var list = getFilteredTasks();
+        var heading = state.dateScope === "selected"
+          ? "Tasks for " + formatDisplayDate(state.selectedDate)
+          : "All Scheduled Tasks";
+        document.getElementById("taskListHeading").textContent = heading;
+        document.getElementById("taskListCount").textContent = list.length + (list.length === 1 ? " task" : " tasks");
+
+        var container = document.getElementById("taskContainer");
+        container.innerHTML = "";
+
+        if (list.length === 0) {
+          var empty = document.createElement("div");
+          empty.className = "empty-state";
+          empty.innerHTML =
+            '<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' +
+            '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>' +
+            '<line x1="16" y1="2" x2="16" y2="6"></line>' +
+            '<line x1="8" y1="2" x2="8" y2="6"></line>' +
+            '<line x1="3" y1="10" x2="21" y2="10"></line></svg>' +
+            '<h3>No tasks match this view</h3>' +
+            '<p>Add a task above, pick another calendar date, or switch to All Dates.</p>';
+
+          if (state.tasks.length === 0) {
+            var sampleBtn = document.createElement("button");
+            sampleBtn.type = "button";
+            sampleBtn.className = "btn-secondary";
+            sampleBtn.textContent = "Load 3 Sample Tasks";
+            sampleBtn.addEventListener("click", loadSampleTasks);
+            empty.appendChild(sampleBtn);
+          }
+          container.appendChild(empty);
+          return;
+        }
+
+        if (state.viewMode === "category") {
+          var groups = Object.create(null);
+          list.forEach(function (t) {
+            var key = (t.category || "").trim() || "Uncategorized";
+            if (!groups[key]) groups[key] = [];
+            groups[key].push(t);
+          });
+
+          var keys = Object.keys(groups).sort(function (a, b) {
+            if (a === "Uncategorized") return 1;
+            if (b === "Uncategorized") return -1;
+            return a.toLowerCase().localeCompare(b.toLowerCase());
+          });
+
+          keys.forEach(function (catName) {
+            var groupTasks = groups[catName];
+            var pendingCnt = groupTasks.filter(function (t) { return t.status === "pending"; }).length;
+            var doneCnt = groupTasks.length - pendingCnt;
+
+            var sec = document.createElement("div");
+            sec.className = "category-group";
+
+            var hdr = document.createElement("div");
+            hdr.className = "category-group-header";
+            hdr.innerHTML =
+              '<div class="category-group-name"><span class="cat-dot"></span><span>' + escapeHtml(catName) + '</span></div>' +
+              '<span class="section-meta">' + pendingCnt + ' pending &bull; ' + doneCnt + ' done</span>';
+
+            var listEl = document.createElement("div");
+            listEl.className = "task-list";
+            groupTasks.forEach(function (t) {
+              listEl.appendChild(createTaskElement(t));
+            });
+
+            sec.appendChild(hdr);
+            sec.appendChild(listEl);
+            container.appendChild(sec);
+          });
+        } else {
+          var ul = document.createElement("div");
+          ul.className = "task-list";
+          list.forEach(function (t) {
+            ul.appendChild(createTaskElement(t));
+          });
+          container.appendChild(ul);
+        }
+      }
+
+      function renderBin() {
+        purgeExpiredBinItems();
+        var container = document.getElementById("binContainer");
+        container.innerHTML = "";
+        document.getElementById("emptyBinBtn").disabled = state.bin.length === 0;
+
+        if (state.bin.length === 0) {
+          var empty = document.createElement("div");
+          empty.className = "empty-state";
+          empty.innerHTML =
+            '<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' +
+            '<polyline points="3 6 5 6 21 6"></polyline>' +
+            '<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>' +
+            '<h3>Recycle Bin is empty</h3>' +
+            '<p>Deleted tasks appear here for 30 days so you can restore them anytime.</p>';
+          container.appendChild(empty);
+          return;
+        }
+
+        var sortedBin = state.bin.slice().sort(function (a, b) {
+          return b.deletedAt - a.deletedAt;
+        });
+
+        sortedBin.forEach(function (item) {
+          var daysLeft = daysRemainingInBin(item.deletedAt);
+          var row = document.createElement("div");
+          row.className = "task-item";
+
+          var body = document.createElement("div");
+          body.className = "task-body";
+
+          var title = document.createElement("div");
+          title.className = "task-title";
+          title.textContent = item.title;
+          body.appendChild(title);
+
+          if (item.notes) {
+            var notes = document.createElement("div");
+            notes.className = "task-notes";
+            notes.textContent = item.notes;
+            body.appendChild(notes);
+          }
+
+          var meta = document.createElement("div");
+          meta.className = "task-meta";
+          var catTag = (item.category || "").trim()
+            ? '<span class="tag tag-cat">' + escapeHtml(item.category.trim()) + '</span>'
+            : "";
+          var expLabel = daysLeft === 0 ? "Expires today" : daysLeft + (daysLeft === 1 ? " day left" : " days left");
+          meta.innerHTML =
+            '<span class="tag tag-date">' + escapeHtml(formatDisplayDate(item.date)) + '</span>' +
+            catTag +
+            '<span class="tag tag-expiry">' + escapeHtml(expLabel) + '</span>';
+          body.appendChild(meta);
+
+          var actions = document.createElement("div");
+          actions.className = "task-actions";
+
+          var restoreBtn = document.createElement("button");
+          restoreBtn.type = "button";
+          restoreBtn.className = "btn-secondary";
+          restoreBtn.textContent = "Restore";
+          restoreBtn.addEventListener("click", function () {
+            restoreFromBin(item.id);
+          });
+
+          var permBtn = document.createElement("button");
+          permBtn.type = "button";
+          permBtn.className = "action-icon-btn del";
+          permBtn.title = "Delete permanently";
+          permBtn.setAttribute("aria-label", "Delete permanently");
+          permBtn.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+          permBtn.addEventListener("click", function () {
+            openConfirm(
+              "Delete Permanently?",
+              'Remove "' + item.title + '" forever? This cannot be undone.',
+              "Delete Forever",
+              function () {
+                state.bin = state.bin.filter(function (b) { return b.id !== item.id; });
+                saveState();
+                renderAll();
+                showToast("Task permanently deleted");
+              }
+            );
+          });
+
+          actions.appendChild(restoreBtn);
+          actions.appendChild(permBtn);
+          row.appendChild(body);
+          row.appendChild(actions);
+          container.appendChild(row);
+        });
+      }
+
+      function moveToBin(taskId) {
+        var idx = state.tasks.findIndex(function (t) { return t.id === taskId; });
+        if (idx === -1) return;
+        var removed = state.tasks.splice(idx, 1)[0];
+        var binCopy = Object.assign({}, removed, { deletedAt: Date.now() });
+        state.bin.push(binCopy);
+        saveState();
+        renderAll();
+        showToast('Moved "' + removed.title + '" to Recycle Bin', function () {
+          restoreFromBin(binCopy.id);
+        });
+      }
+
+      function restoreFromBin(itemId) {
+        var idx = state.bin.findIndex(function (b) { return b.id === itemId; });
+        if (idx === -1) return;
+        var item = state.bin.splice(idx, 1)[0];
+        delete item.deletedAt;
+        state.tasks.push(item);
+        saveState();
+        renderAll();
+        showToast('Restored "' + item.title + '"');
+      }
+
+      function openEditModal(task) {
+        document.getElementById("editTaskId").value = task.id;
+        document.getElementById("editTitleInput").value = task.title;
+        document.getElementById("editDateInput").value = task.date;
+        document.getElementById("editCategoryInput").value = task.category || "";
+        document.getElementById("editStatusSelect").value = task.status;
+        document.getElementById("editNotesInput").value = task.notes || "";
+        document.getElementById("editModal").classList.add("open");
+      }
+
+      function closeEditModal() {
+        document.getElementById("editModal").classList.remove("open");
+      }
+
+      function loadSampleTasks() {
+        var d1 = todayStr;
+        var tomorrow = new Date();
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        var d2 = toDateStr(tomorrow);
+        state.tasks.push(
+          { id: makeId(), title: "Review DBMS normalization notes", date: d1, category: "Study", notes: "Chapters 4 & 5", status: "pending", createdAt: Date.now() },
+          { id: makeId(), title: "Buy groceries & coffee", date: d1, category: "Personal", notes: "", status: "done", createdAt: Date.now() - 1000 },
+          { id: makeId(), title: "Submit lab assignment", date: d2, category: "College", notes: "Upload PDF before 6 PM", status: "pending", createdAt: Date.now() - 2000 }
+        );
+        saveState();
+        renderAll();
+        showToast("Loaded 3 sample tasks");
+      }
+
+      function renderAll() {
+        document.getElementById("tasksView").classList.toggle("hidden", state.activeTab !== "tasks");
+        document.getElementById("binView").classList.toggle("hidden", state.activeTab !== "bin");
+        document.getElementById("tabTasksBtn").classList.toggle("active", state.activeTab === "tasks");
+        document.getElementById("tabBinBtn").classList.toggle("active", state.activeTab === "bin");
+        document.getElementById("tabTasksBtn").setAttribute("aria-selected", String(state.activeTab === "tasks"));
+        document.getElementById("tabBinBtn").setAttribute("aria-selected", String(state.activeTab === "bin"));
+
+        renderCalendar();
+        renderStatsAndCategories();
+        renderTasks();
+        renderBin();
+      }
+
+      // Event Listeners
+      document.getElementById("tabTasksBtn").addEventListener("click", function () {
+        state.activeTab = "tasks";
+        renderAll();
+      });
+
+      document.getElementById("tabBinBtn").addEventListener("click", function () {
+        state.activeTab = "bin";
+        renderAll();
+      });
+
+      document.getElementById("calPrevBtn").addEventListener("click", function () {
+        state.calMonth -= 1;
+        if (state.calMonth < 0) {
+          state.calMonth = 11;
+          state.calYear -= 1;
+        }
+        renderCalendar();
+      });
+
+      document.getElementById("calNextBtn").addEventListener("click", function () {
+        state.calMonth += 1;
+        if (state.calMonth > 11) {
+          state.calMonth = 0;
+          state.calYear += 1;
+        }
+        renderCalendar();
+      });
+
+      document.getElementById("calTodayBtn").addEventListener("click", function () {
+        var now = new Date();
+        todayStr = toDateStr(now);
+        state.selectedDate = todayStr;
+        state.dateScope = "selected";
+        state.calYear = now.getFullYear();
+        state.calMonth = now.getMonth();
+        document.getElementById("taskDateInput").value = todayStr;
+        renderAll();
+      });
+
+      document.getElementById("scopeSelectedBtn").addEventListener("click", function () {
+        state.dateScope = "selected";
+        renderAll();
+      });
+
+      document.getElementById("scopeAllBtn").addEventListener("click", function () {
+        state.dateScope = "all";
+        renderAll();
+      });
+
+      document.getElementById("addTaskForm").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var titleEl = document.getElementById("taskTitleInput");
+        var dateEl = document.getElementById("taskDateInput");
+        var catEl = document.getElementById("taskCategoryInput");
+        var notesEl = document.getElementById("taskNotesInput");
+
+        var title = titleEl.value.trim();
+        var dateVal = dateEl.value || state.selectedDate;
+        if (!title) return;
+
+        state.tasks.push({
+          id: makeId(),
+          title: title,
+          date: dateVal,
+          category: catEl.value.trim(),
+          notes: notesEl.value.trim(),
+          status: "pending",
+          createdAt: Date.now()
+        });
+
+        state.selectedDate = dateVal;
+        var parsed = parseDateStr(dateVal);
+        state.calYear = parsed.getFullYear();
+        state.calMonth = parsed.getMonth();
+
+        titleEl.value = "";
+        notesEl.value = "";
+        saveState();
+        renderAll();
+        showToast("Task scheduled for " + formatDisplayDate(dateVal));
+      });
+
+      document.querySelectorAll("[data-status]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          document.querySelectorAll("[data-status]").forEach(function (b) { b.classList.remove("active"); });
+          this.classList.add("active");
+          state.statusFilter = this.getAttribute("data-status");
+          renderTasks();
+        });
+      });
+
+      document.getElementById("viewListBtn").addEventListener("click", function () {
+        state.viewMode = "list";
+        this.classList.add("active");
+        document.getElementById("viewCategoryBtn").classList.remove("active");
+        renderTasks();
+      });
+
+      document.getElementById("viewCategoryBtn").addEventListener("click", function () {
+        state.viewMode = "category";
+        this.classList.add("active");
+        document.getElementById("viewListBtn").classList.remove("active");
+        renderTasks();
+      });
+
+      document.getElementById("searchInput").addEventListener("input", function () {
+        state.searchQuery = this.value;
+        renderTasks();
+      });
+
+      document.getElementById("editTaskForm").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var id = document.getElementById("editTaskId").value;
+        var task = state.tasks.find(function (t) { return t.id === id; });
+        if (!task) {
+          closeEditModal();
+          return;
+        }
+        var newTitle = document.getElementById("editTitleInput").value.trim();
+        if (!newTitle) return;
+        task.title = newTitle;
+        task.date = document.getElementById("editDateInput").value || task.date;
+        task.category = document.getElementById("editCategoryInput").value.trim();
+        task.status = document.getElementById("editStatusSelect").value;
+        task.notes = document.getElementById("editNotesInput").value.trim();
+        saveState();
+        closeEditModal();
+        renderAll();
+        showToast("Task updated");
+      });
+
+      document.getElementById("closeEditModalBtn").addEventListener("click", closeEditModal);
+      document.getElementById("cancelEditBtn").addEventListener("click", closeEditModal);
+
+      document.getElementById("emptyBinBtn").addEventListener("click", function () {
+        if (state.bin.length === 0) return;
+        openConfirm(
+          "Empty Recycle Bin?",
+          "Permanently delete all " + state.bin.length + " item(s) in the Recycle Bin? This cannot be undone.",
+          "Empty Bin",
+          function () {
+            state.bin = [];
+            saveState();
+            renderAll();
+            showToast("Recycle Bin emptied");
+          }
+        );
+      });
+
+      document.getElementById("confirmCancelBtn").addEventListener("click", closeConfirm);
+      document.getElementById("confirmProceedBtn").addEventListener("click", function () {
+        if (typeof confirmCallback === "function") confirmCallback();
+        closeConfirm();
+      });
+
+      document.getElementById("themeToggleBtn").addEventListener("click", function () {
+        var isDark = document.documentElement.getAttribute("data-theme") === "dark";
+        if (isDark) {
+          document.documentElement.removeAttribute("data-theme");
+        } else {
+          document.documentElement.setAttribute("data-theme", "dark");
+        }
+        try {
+          window.localStorage.setItem(THEME_KEY, isDark ? "light" : "dark");
+        } catch (err) {}
+      });
+
+      document.getElementById("backupBtn").addEventListener("click", function () {
+        document.getElementById("backupModal").classList.add("open");
+      });
+      document.getElementById("closeBackupModalBtn").addEventListener("click", function () {
+        document.getElementById("backupModal").classList.remove("open");
+      });
+      document.getElementById("doneBackupBtn").addEventListener("click", function () {
+        document.getElementById("backupModal").classList.remove("open");
+      });
+
+      document.getElementById("exportJsonBtn").addEventListener("click", function () {
+        var payload = JSON.stringify({ tasks: state.tasks, bin: state.bin, exportedAt: new Date().toISOString() }, null, 2);
+        var blob = new Blob([payload], { type: "application/json" });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = "daygrid-backup-" + todayStr + ".json";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        showToast("Backup downloaded");
+      });
+
+      document.getElementById("importJsonInput").addEventListener("change", function (e) {
+        var file = e.target.files && e.target.files[0];
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function () {
+          try {
+            var data = JSON.parse(String(reader.result));
+            if (Array.isArray(data.tasks)) state.tasks = data.tasks;
+            if (Array.isArray(data.bin)) state.bin = data.bin;
+            purgeExpiredBinItems();
+            saveState();
+            renderAll();
+            document.getElementById("backupModal").classList.remove("open");
+            showToast("Backup restored");
+          } catch (err) {
+            showToast("Invalid backup file");
+          }
+        };
+        reader.readAsText(file);
+        this.value = "";
+      });
+
+      // Initialize
+      loadState();
+      document.getElementById("taskDateInput").value = state.selectedDate;
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
