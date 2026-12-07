@@ -1,0 +1,12 @@
+{
+  "name": "odd-one-out-cloudflare",
+  "version": "1.0.0",
+  "description": "Odd One Out multiplayer game on Cloudflare Workers + Durable Objects (Free Plan)",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^3.99.0"
+  }
+}
