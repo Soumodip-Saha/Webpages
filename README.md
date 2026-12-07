@@ -5,3 +5,5 @@ FlowCraft : https://winter-bread-9574.soumodipsaha8e.workers.dev/
 AVL Tree Visualizer : https://sweet-sound-645d.soumodipsaha8e.workers.dev/
 
 OS Page Replacement Simulator (using FIFO & LRU) : https://polished-breeze-914a.soumodipsaha8e.workers.dev/
+
+Odd One Out (Game) : https://odd-one-out.soumodipsaha8e.workers.dev/
