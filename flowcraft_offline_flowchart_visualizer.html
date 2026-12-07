@@ -1,0 +1,3218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FlowCraft — Offline Flowchart Visualizer</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --surface-2: #f1f5f9;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --text-muted: #64748b;
+    --accent: #4f46e5;
+    --accent-hover: #4338ca;
+    --accent-soft: #eef2ff;
+    --danger: #ef4444;
+    --success: #10b981;
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+    --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.1);
+    --shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.16);
+    --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    font-family: var(--font-ui);
+    background: var(--bg); color: var(--text);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .app {
+    display: flex; flex-direction: column;
+    width: 100%; height: 100%;
+  }
+
+  /* Top Toolbar */
+  .toolbar {
+    display: flex; align-items: center; gap: 6px;
+    padding: 6px 10px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    box-shadow: var(--shadow-sm);
+    z-index: 30;
+    overflow-x: auto;
+    scrollbar-width: none;
+    flex-shrink: 0;
+  }
+  .toolbar::-webkit-scrollbar { display: none; }
+
+  .brand {
+    display: flex; align-items: center; gap: 7px;
+    font-weight: 700; font-size: 14px; letter-spacing: -0.02em;
+    color: var(--text); white-space: nowrap; margin-right: 2px;
+  }
+  .brand-icon {
+    width: 26px; height: 26px; border-radius: 7px;
+    background: var(--accent); color: #fff;
+    display: grid; place-items: center; flex-shrink: 0;
+  }
+
+  .flow-name-input {
+    height: 32px; width: 148px; min-width: 100px;
+    padding: 0 8px;
+    border: 1px solid var(--border); border-radius: 8px;
+    background: var(--surface-2); color: var(--text);
+    font-family: var(--font-ui); font-size: 13px; font-weight: 600;
+    outline: none; flex-shrink: 0;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .flow-name-input:focus {
+    border-color: var(--accent); background: var(--surface);
+  }
+
+  .sep {
+    width: 1px; height: 22px; background: var(--border); flex-shrink: 0;
+  }
+
+  .btn-group {
+    display: flex; align-items: center; gap: 4px; flex-shrink: 0;
+  }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    height: 32px; padding: 0 8px;
+    border: 1px solid var(--border); border-radius: 8px;
+    background: var(--surface); color: var(--text);
+    font-family: var(--font-ui); font-size: 12.5px; font-weight: 500;
+    cursor: pointer; white-space: nowrap;
+    transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.1s;
+    user-select: none;
+  }
+  .btn:hover { background: var(--surface-2); border-color: #cbd5e1; }
+  .btn:active { transform: scale(0.97); }
+  .btn.active {
+    background: var(--accent-soft); border-color: var(--accent); color: var(--accent);
+  }
+  .btn-primary {
+    background: var(--accent); border-color: var(--accent); color: #fff;
+  }
+  .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+  .btn-success {
+    background: var(--success); border-color: var(--success); color: #fff;
+  }
+  .btn-success:hover { background: #059669; border-color: #059669; }
+  .btn-danger { color: var(--danger); }
+  .btn-danger:hover { background: #fef2f2; border-color: #fecaca; }
+  .btn-icon { width: 32px; padding: 0; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+  .select-control {
+    height: 32px; padding: 0 6px;
+    border: 1px solid var(--border); border-radius: 8px;
+    background: var(--surface); color: var(--text);
+    font-family: var(--font-ui); font-size: 12.5px;
+    cursor: pointer; outline: none;
+  }
+  .select-control:focus { border-color: var(--accent); }
+
+  /* Color Swatches */
+  .color-bar {
+    display: flex; align-items: center; gap: 3px; flex-shrink: 0;
+  }
+  .swatch {
+    width: 19px; height: 19px; border-radius: 5px;
+    border: 2px solid rgba(15, 23, 42, 0.14);
+    cursor: pointer; transition: transform 0.12s, border-color 0.12s;
+    flex-shrink: 0;
+  }
+  .swatch:hover { transform: scale(1.12); }
+  .swatch.active { border-color: var(--text); box-shadow: 0 0 0 2px #fff inset; }
+  .color-picker-wrap {
+    position: relative; width: 21px; height: 21px;
+    border-radius: 5px; overflow: hidden;
+    border: 1px solid var(--border); cursor: pointer; flex-shrink: 0;
+    background: conic-gradient(red, yellow, lime, aqua, blue, magenta, red);
+  }
+  .color-picker-wrap input {
+    position: absolute; inset: -4px; width: 32px; height: 32px;
+    opacity: 0; cursor: pointer;
+  }
+
+  /* Main Workspace */
+  .workspace {
+    position: relative; flex: 1; display: flex; overflow: hidden;
+  }
+
+  /* Infinite Canvas */
+  .canvas-wrap {
+    position: relative; flex: 1; overflow: hidden;
+    background-color: var(--bg);
+    touch-action: none;
+    cursor: grab;
+  }
+  .canvas-wrap.panning { cursor: grabbing; }
+  .canvas-wrap.connect-mode { cursor: crosshair; }
+
+  .grid-bg {
+    position: absolute; inset: 0; pointer-events: none;
+    background-image: radial-gradient(#cbd5e1 1.25px, transparent 1.25px);
+    background-size: 24px 24px;
+  }
+
+  .viewport {
+    position: absolute; left: 0; top: 0;
+    width: 0; height: 0;
+    transform-origin: 0 0;
+  }
+
+  .edges-layer {
+    position: absolute; left: -50000px; top: -50000px;
+    width: 100000px; height: 100000px;
+    overflow: visible; pointer-events: none;
+  }
+  .edge-hit {
+    fill: none; stroke: transparent; stroke-width: 18px;
+    pointer-events: stroke; cursor: pointer;
+  }
+  .edge-path {
+    fill: none; stroke: #475569; stroke-width: 2.2px;
+    stroke-linecap: round; stroke-linejoin: round;
+    transition: stroke 0.15s, stroke-width 0.15s;
+    pointer-events: none;
+  }
+  .edge-group.selected .edge-path {
+    stroke: var(--accent); stroke-width: 3px;
+  }
+  .edge-group.anim-visited .edge-path {
+    stroke: #10b981; stroke-width: 2.8px;
+  }
+  .edge-group.anim-active .edge-path {
+    stroke: #f59e0b; stroke-width: 3.6px;
+    stroke-dasharray: 8 6;
+    animation: dashFlow 0.55s linear infinite;
+  }
+  @keyframes dashFlow {
+    to { stroke-dashoffset: -14; }
+  }
+  .edge-label-bg {
+    fill: #ffffff; stroke: #cbd5e1; stroke-width: 1px;
+    pointer-events: all; cursor: pointer;
+  }
+  .edge-label-text {
+    font-family: var(--font-ui); font-size: 12px; font-weight: 600;
+    fill: #334155; text-anchor: middle; dominant-baseline: central;
+    pointer-events: none; user-select: none;
+  }
+
+  .align-guide {
+    stroke: #6366f1; stroke-width: 1.2px; stroke-dasharray: 4 4;
+    pointer-events: none;
+  }
+  .marquee-box {
+    position: absolute; border: 1.5px dashed var(--accent);
+    background: rgba(79, 70, 229, 0.08);
+    pointer-events: none; z-index: 15; display: none;
+  }
+  .anim-pulse-dot {
+    fill: #f59e0b;
+    stroke: #ffffff;
+    stroke-width: 2.5px;
+    filter: drop-shadow(0 0 6px rgba(245, 158, 11, 0.9));
+    pointer-events: none;
+  }
+
+  .nodes-layer {
+    position: absolute; left: 0; top: 0;
+  }
+
+  .flow-node {
+    position: absolute;
+    user-select: none;
+    touch-action: none;
+    cursor: move;
+    transition: opacity 0.2s;
+  }
+  .flow-node svg.node-shape {
+    display: block; width: 100%; height: 100%;
+    overflow: visible;
+    filter: drop-shadow(0 2px 6px rgba(15, 23, 42, 0.08));
+    transition: filter 0.15s;
+  }
+  .flow-node.selected svg.node-shape {
+    filter: drop-shadow(0 0 0 2px var(--accent)) drop-shadow(0 4px 12px rgba(79, 70, 229, 0.25));
+  }
+  .flow-node.anim-dimmed { opacity: 0.45; }
+  .flow-node.anim-current { opacity: 1; }
+  .flow-node.anim-visited { opacity: 1; }
+  .flow-node.anim-current svg.node-shape {
+    filter: drop-shadow(0 0 14px rgba(245, 158, 11, 0.8));
+  }
+  .flow-node.anim-visited svg.node-shape path,
+  .flow-node.anim-visited svg.node-shape rect,
+  .flow-node.anim-visited svg.node-shape polygon,
+  .flow-node.anim-visited svg.node-shape ellipse,
+  .flow-node.anim-visited svg.node-shape circle {
+    stroke: #10b981 !important;
+    stroke-width: 2.8px !important;
+  }
+  .flow-node.anim-current svg.node-shape path,
+  .flow-node.anim-current svg.node-shape rect,
+  .flow-node.anim-current svg.node-shape polygon,
+  .flow-node.anim-current svg.node-shape ellipse,
+  .flow-node.anim-current svg.node-shape circle {
+    stroke: #f59e0b !important;
+    stroke-width: 3.5px !important;
+  }
+
+  .node-text-wrap {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    padding: 8px 14px;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .node-text {
+    width: 100%;
+    text-align: center;
+    word-break: normal;
+    overflow-wrap: break-word;
+    white-space: pre-wrap;
+    line-height: 1.3;
+    outline: none;
+    color: #0f172a;
+    pointer-events: none;
+  }
+  .flow-node.editing .node-text-wrap { pointer-events: auto; }
+  .flow-node.editing .node-text {
+    pointer-events: auto;
+    cursor: text;
+    background: rgba(255, 255, 255, 0.84);
+    border-radius: 4px;
+    padding: 2px 4px;
+    box-shadow: 0 0 0 1.5px var(--accent);
+  }
+
+  /* Connection Ports */
+  .port {
+    position: absolute; width: 14px; height: 14px;
+    margin: -7px 0 0 -7px;
+    border-radius: 50%;
+    background: #ffffff; border: 2.5px solid var(--accent);
+    opacity: 0; transform: scale(0.8);
+    transition: opacity 0.14s, transform 0.14s, background 0.14s;
+    cursor: crosshair; z-index: 10;
+    touch-action: none;
+  }
+  .flow-node:hover .port,
+  .flow-node.selected .port,
+  .canvas-wrap.connect-mode .port,
+  .port.snap-target {
+    opacity: 1; transform: scale(1);
+  }
+  .port:hover, .port.snap-target {
+    background: var(--accent); transform: scale(1.25);
+  }
+  .port[data-side="top"] { left: 50%; top: 0%; }
+  .port[data-side="right"] { left: 100%; top: 50%; }
+  .port[data-side="bottom"] { left: 50%; top: 100%; }
+  .port[data-side="left"] { left: 0%; top: 50%; }
+
+  /* Right-Edge Symbol Palette */
+  .palette {
+    width: 218px;
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    z-index: 25;
+    box-shadow: -4px 0 16px rgba(15, 23, 42, 0.05);
+    transition: transform 0.22s ease;
+    flex-shrink: 0;
+  }
+  .palette-header {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .palette-title { font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+  .palette-hint {
+    padding: 8px 14px; font-size: 11.5px; color: var(--text-muted);
+    background: var(--surface-2); border-bottom: 1px solid var(--border);
+    line-height: 1.35;
+  }
+  .palette-list {
+    flex: 1; overflow-y: auto; padding: 10px;
+    display: grid; grid-template-columns: 1fr; gap: 8px;
+  }
+  .palette-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 10px;
+    border: 1px solid var(--border); border-radius: 10px;
+    background: var(--surface);
+    cursor: grab; user-select: none; touch-action: none;
+    transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+  }
+  .palette-item:hover {
+    border-color: var(--accent); background: var(--accent-soft);
+    box-shadow: var(--shadow-sm);
+  }
+  .palette-item:active { cursor: grabbing; }
+  .palette-thumb {
+    width: 44px; height: 30px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .palette-info { min-width: 0; }
+  .palette-name { font-size: 13px; font-weight: 600; color: var(--text); }
+  .palette-sub { font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .palette-toggle-btn {
+    display: none;
+    position: absolute; right: 12px; top: 12px; z-index: 26;
+    box-shadow: var(--shadow-md);
+  }
+
+  /* Floating Controls */
+  .zoom-controls {
+    position: absolute; left: 14px; bottom: 14px; z-index: 20;
+    display: flex; align-items: center; gap: 4px;
+    background: var(--surface); padding: 4px;
+    border: 1px solid var(--border); border-radius: 10px;
+    box-shadow: var(--shadow-md);
+  }
+  .zoom-readout {
+    min-width: 46px; text-align: center; font-size: 12px; font-weight: 600; color: var(--text-muted);
+    cursor: pointer; padding: 0 4px;
+  }
+
+  /* Animation Bar */
+  .anim-bar {
+    position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
+    z-index: 24;
+    display: none; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px;
+    background: var(--surface); padding: 8px 12px;
+    border: 1px solid var(--border); border-radius: 12px;
+    box-shadow: var(--shadow-lg);
+    max-width: calc(100% - 28px);
+  }
+  .anim-bar.open { display: flex; }
+  .anim-status {
+    font-size: 12.5px; font-weight: 600; color: var(--accent);
+    max-width: 240px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .anim-branches {
+    display: none; align-items: center; gap: 6px;
+    padding-left: 6px; border-left: 1px solid var(--border);
+  }
+  .anim-branches.open { display: flex; }
+
+  /* Context Action Pill */
+  .selection-bar {
+    position: absolute; left: 14px; top: 14px; z-index: 20;
+    display: none; align-items: center; gap: 6px;
+    background: var(--surface); padding: 6px 10px;
+    border: 1px solid var(--border); border-radius: 10px;
+    box-shadow: var(--shadow-md);
+    font-size: 12.5px;
+  }
+  .selection-bar.open { display: flex; }
+
+  /* Drag Ghost */
+  .drag-ghost {
+    position: fixed; pointer-events: none; z-index: 100;
+    opacity: 0.85; transform: translate(-50%, -50%);
+    filter: drop-shadow(0 6px 16px rgba(15, 23, 42, 0.2));
+  }
+
+  /* Modals */
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 50;
+    background: rgba(15, 23, 42, 0.45);
+    display: none; align-items: center; justify-content: center;
+    padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--surface); border-radius: 14px;
+    box-shadow: var(--shadow-lg); border: 1px solid var(--border);
+    width: 100%; max-width: 720px; max-height: 88vh;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .modal.modal-sm { max-width: 460px; }
+  .modal-header {
+    padding: 14px 18px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .modal-title { font-size: 16px; font-weight: 700; }
+  .modal-body {
+    padding: 18px; overflow-y: auto; flex: 1;
+    font-size: 14px; line-height: 1.5;
+  }
+  .modal-footer {
+    padding: 12px 18px; border-top: 1px solid var(--border);
+    display: flex; justify-content: flex-end; gap: 8px;
+    background: var(--surface-2);
+  }
+
+  .guide-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 12px; margin-bottom: 18px;
+  }
+  .guide-card {
+    display: flex; gap: 12px; padding: 12px;
+    border: 1px solid var(--border); border-radius: 10px;
+    background: var(--surface-2);
+  }
+  .guide-thumb { width: 56px; height: 40px; flex-shrink: 0; display: grid; place-items: center; }
+  .guide-card h3 { font-size: 14px; margin-bottom: 2px; }
+  .guide-card p { font-size: 12.5px; color: var(--text-muted); line-height: 1.4; }
+
+  .tips-box {
+    background: var(--accent-soft); border: 1px solid #c7d2fe;
+    border-radius: 10px; padding: 12px 14px;
+  }
+  .tips-box h3 { font-size: 13.5px; color: var(--accent); margin-bottom: 6px; }
+  .tips-box ul { padding-left: 18px; font-size: 13px; color: #312e81; }
+  .tips-box li { margin-bottom: 4px; }
+
+  /* Saved Flows List */
+  .flows-list {
+    display: flex; flex-direction: column; gap: 8px; margin-top: 10px;
+  }
+  .flow-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--border); border-radius: 10px;
+    background: var(--surface-2);
+  }
+  .flow-item-meta h3 { font-size: 14px; font-weight: 600; }
+  .flow-item-meta span { font-size: 12px; color: var(--text-muted); }
+  .flow-item-actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+  /* Toast */
+  .toast {
+    position: fixed; left: 50%; top: 58px; transform: translateX(-50%) translateY(-10px);
+    background: #0f172a; color: #fff; padding: 8px 16px;
+    border-radius: 999px; font-size: 13px; font-weight: 500;
+    box-shadow: var(--shadow-lg); z-index: 80;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Responsive Mobile / Tablet */
+  @media (max-width: 768px) {
+    .btn .label-hide-sm { display: none; }
+    .flow-name-input { width: 112px; }
+    .palette {
+      position: absolute; right: 0; top: 0; bottom: 0;
+      transform: translateX(100%);
+    }
+    .palette.mobile-open { transform: translateX(0); }
+    .palette-toggle-btn { display: inline-flex; }
+    .zoom-controls { bottom: 10px; left: 10px; }
+    .anim-bar { bottom: 58px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Top Toolbar -->
+  <header class="toolbar">
+    <div class="brand">
+      <div class="brand-icon">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="5" rx="1.5"></rect>
+          <rect x="14" y="16" width="7" height="5" rx="1.5"></rect>
+          <path d="M6.5 8v5.5a2 2 0 0 0 2 2h5.5"></path>
+          <polyline points="12 13 14 15.5 12 18"></polyline>
+        </svg>
+      </div>
+      <h1 style="font-size:14px; font-weight:700; margin:0;">FlowCraft</h1>
+    </div>
+
+    <input id="flow-name" class="flow-name-input" type="text" value="Sample" title="Flowchart Name" placeholder="Flowchart Name">
+    <button id="btn-flows" class="btn" title="Save & Manage Flowcharts">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+      <span class="label-hide-sm">My Flows</span>
+    </button>
+
+    <div class="sep"></div>
+
+    <div class="btn-group">
+      <button id="btn-select-mode" class="btn active" title="Select, Move & Pan">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3l7 19 2.5-7.5L20 12z"/></svg>
+        <span class="label-hide-sm">Select</span>
+      </button>
+      <button id="btn-connect-mode" class="btn" title="Connect Blocks">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="5" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M7.5 5H13a2 2 0 0 1 2 2v10a2 2 0 0 0 2 2h-1"/></svg>
+        <span class="label-hide-sm">Connect</span>
+      </button>
+    </div>
+
+    <div class="sep"></div>
+
+    <div class="btn-group">
+      <button id="btn-undo" class="btn btn-icon" title="Undo (Ctrl+Z)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+      </button>
+      <button id="btn-redo" class="btn btn-icon" title="Redo (Ctrl+Y)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"/></svg>
+      </button>
+    </div>
+
+    <div class="sep"></div>
+
+    <!-- Block Color Swatches -->
+    <div class="color-bar" title="Block Fill Color">
+      <div class="swatch active" data-color="#ffffff" style="background:#ffffff" title="White"></div>
+      <div class="swatch" data-color="#dbeafe" style="background:#dbeafe" title="Sky Blue"></div>
+      <div class="swatch" data-color="#dcfce7" style="background:#dcfce7" title="Mint Green"></div>
+      <div class="swatch" data-color="#fef3c7" style="background:#fef3c7" title="Amber"></div>
+      <div class="swatch" data-color="#fce7f3" style="background:#fce7f3" title="Rose"></div>
+      <div class="swatch" data-color="#ede9fe" style="background:#ede9fe" title="Lavender"></div>
+      <div class="swatch" data-color="#fee2e2" style="background:#fee2e2" title="Coral"></div>
+      <div class="color-picker-wrap" title="Custom Block Color">
+        <input id="custom-color" type="color" value="#e0e7ff">
+      </div>
+    </div>
+
+    <div class="sep"></div>
+
+    <!-- Typography Controls -->
+    <div class="btn-group">
+      <select id="font-family" class="select-control" title="Font Family">
+        <option value='system-ui, -apple-system, "Segoe UI", sans-serif'>Sans</option>
+        <option value='Georgia, "Times New Roman", serif'>Serif</option>
+        <option value='"Courier New", Courier, monospace'>Mono</option>
+        <option value='"Trebuchet MS", Helvetica, sans-serif'>Rounded</option>
+        <option value='"Times New Roman", Times, serif'>Classic</option>
+        <option value='"Arial Black", Impact, sans-serif'>Display</option>
+      </select>
+      <select id="font-size" class="select-control" title="Font Size">
+        <option value="11">11px</option>
+        <option value="13">13px</option>
+        <option value="14" selected>14px</option>
+        <option value="16">16px</option>
+        <option value="18">18px</option>
+        <option value="22">22px</option>
+        <option value="26">26px</option>
+      </select>
+    </div>
+
+    <div class="sep"></div>
+
+    <!-- Actions -->
+    <div class="btn-group">
+      <button id="btn-animate" class="btn btn-success" title="Animate & Visualize Flowchart">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+        <span>Animate</span>
+      </button>
+
+      <button id="btn-auto-layout" class="btn" title="Auto-Layout / Tidy Flowchart">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="5" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="8.5" y="16" width="7" height="5" rx="1"/><path d="M6.5 8v4h11V8M12 12v4"/></svg>
+        <span class="label-hide-sm">Tidy</span>
+      </button>
+
+      <button id="btn-save-img" class="btn btn-primary" title="Save Flowchart Image (PNG)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span class="label-hide-sm">Save Image</span>
+      </button>
+      <button id="btn-save-svg" class="btn" title="Save Scalable Vector (SVG)">
+        <span class="label-hide-sm">SVG</span>
+      </button>
+
+      <button id="btn-clear" class="btn btn-danger btn-icon" title="Clear Canvas">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+      </button>
+
+      <button id="btn-guide" class="btn" title="Symbols Guide & Help">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        <span>Guide</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="workspace">
+    <!-- Infinite Flowchart Canvas -->
+    <div id="canvas-wrap" class="canvas-wrap">
+      <div id="grid-bg" class="grid-bg"></div>
+      <div id="viewport" class="viewport">
+        <svg id="edges-svg" class="edges-layer" viewBox="-50000 -50000 100000 100000">
+          <defs>
+            <marker id="arrow-default" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#475569"/>
+            </marker>
+            <marker id="arrow-selected" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#4f46e5"/>
+            </marker>
+            <marker id="arrow-visited" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#10b981"/>
+            </marker>
+            <marker id="arrow-anim" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#f59e0b"/>
+            </marker>
+          </defs>
+          <g id="edges-container"></g>
+          <g id="align-guides"></g>
+          <circle id="anim-pulse-dot" class="anim-pulse-dot" r="6" cx="0" cy="0" style="display:none;"/>
+          <path id="temp-edge" class="edge-path" style="stroke:#4f46e5; stroke-dasharray:5 4; display:none;" marker-end="url(#arrow-selected)"/>
+        </svg>
+        <div id="nodes-layer" class="nodes-layer"></div>
+        <div id="marquee-box" class="marquee-box"></div>
+      </div>
+
+      <!-- Selection Quick Bar -->
+      <div id="selection-bar" class="selection-bar">
+        <span id="selection-label" style="font-weight:600;">Block Selected</span>
+        <button id="btn-edit-text" class="btn" style="height:26px; padding:0 8px; font-size:12px;">Edit Text</button>
+        <button id="btn-duplicate" class="btn" style="height:26px; padding:0 8px; font-size:12px;" title="Duplicate (Ctrl+D)">Duplicate</button>
+        <button id="btn-delete-selected" class="btn btn-danger" style="height:26px; padding:0 8px; font-size:12px;">Delete</button>
+      </div>
+
+      <!-- Zoom Controls -->
+      <div class="zoom-controls">
+        <button id="btn-zoom-out" class="btn btn-icon" style="height:28px; width:28px;" title="Zoom Out">-</button>
+        <span id="zoom-readout" class="zoom-readout" title="Reset Zoom to 100%">100%</span>
+        <button id="btn-zoom-in" class="btn btn-icon" style="height:28px; width:28px;" title="Zoom In">+</button>
+        <button id="btn-fit" class="btn" style="height:28px; padding:0 8px; font-size:12px;" title="Fit Flowchart to Screen">Fit</button>
+      </div>
+
+      <!-- Animation Playback Bar -->
+      <div id="anim-bar" class="anim-bar">
+        <button id="btn-anim-play" class="btn btn-primary" style="height:30px; padding:0 10px;">Pause</button>
+        <button id="btn-anim-step" class="btn" style="height:30px; padding:0 10px;">Step</button>
+        <button id="btn-anim-reset" class="btn" style="height:30px; padding:0 10px;">Reset</button>
+        <select id="anim-speed" class="select-control" style="height:30px; font-size:12px;">
+          <option value="1400">0.5x</option>
+          <option value="850" selected>1x</option>
+          <option value="420">2x</option>
+        </select>
+        <span id="anim-status" class="anim-status">Ready</span>
+        <div id="anim-branches" class="anim-branches"></div>
+        <button id="btn-anim-close" class="btn btn-icon" style="height:28px; width:28px;" title="Close Animator">✕</button>
+      </div>
+
+      <!-- Mobile Right-Edge Toggle -->
+      <button id="btn-palette-toggle" class="btn btn-primary palette-toggle-btn">Symbols</button>
+    </div>
+
+    <!-- Right-Edge Symbols Panel -->
+    <aside id="palette" class="palette">
+      <div class="palette-header">
+        <span class="palette-title">Symbols</span>
+        <button id="btn-palette-close" class="btn btn-icon" style="height:26px; width:26px; display:none;">✕</button>
+      </div>
+      <div class="palette-hint">
+        Drag ("pull") any symbol onto the canvas or near a block's port to auto-connect.
+      </div>
+      <div id="palette-list" class="palette-list"></div>
+    </aside>
+  </div>
+</div>
+
+<!-- My Flows (Saved Flowcharts) Modal -->
+<div id="flows-modal" class="modal-backdrop">
+  <div class="modal modal-sm">
+    <div class="modal-header">
+      <h2 class="modal-title">Saved Flowcharts</h2>
+      <button id="btn-flows-close" class="btn btn-icon">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+        <button id="btn-flow-save-now" class="btn btn-primary">Save Current</button>
+        <button id="btn-flow-new" class="btn">New Blank</button>
+        <button id="btn-flow-export-json" class="btn">Export .json</button>
+        <button id="btn-flow-import-json" class="btn">Import .json</button>
+        <input id="file-import-json" type="file" accept=".json,application/json" hidden>
+      </div>
+      <div style="margin:10px 0 12px; padding:10px; background:var(--surface-2); border:1px solid var(--border); border-radius:10px;">
+        <div style="font-size:12px; font-weight:700; color:var(--text-muted); margin-bottom:6px; text-transform:uppercase;">Quick Starter Templates</div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button id="tpl-ifelse" class="btn" style="height:28px; font-size:12px;">If-Else Branch</button>
+          <button id="tpl-loop" class="btn" style="height:28px; font-size:12px;">While Loop</button>
+          <button id="tpl-func" class="btn" style="height:28px; font-size:12px;">Function Call</button>
+        </div>
+      </div>
+      <div id="flows-list" class="flows-list"></div>
+    </div>
+    <div class="modal-footer">
+      <button id="btn-flows-done" class="btn">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Guide Modal -->
+<div id="guide-modal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 class="modal-title">Flowchart Symbols &amp; Quick Guide</h2>
+      <button id="btn-guide-close" class="btn btn-icon">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="guide-grid" class="guide-grid"></div>
+      <div class="tips-box">
+        <h3>How to Use FlowCraft</h3>
+        <ul>
+          <li><strong>Pull &amp; Connect:</strong> Drag any symbol from the right edge onto the infinite canvas. Drop it near an existing block's connection dot to link them automatically.</li>
+          <li><strong>Auto-Edit &amp; Auto-Fit:</strong> New symbols open in text-editing mode automatically. Long text wraps neatly and the shape resizes to fit your text, font, and font size.</li>
+          <li><strong>Label Arrows:</strong> Double-click any connector arrow (or select it and click <em>Edit Label</em>) to add labels like <em>Yes</em> or <em>No</em>.</li>
+          <li><strong>Name &amp; Save Flows:</strong> Name your flowchart in the top bar and open <em>My Flows</em> to save multiple flowcharts for future use.</li>
+          <li><strong>Save Clean Image:</strong> Click <em>Save PNG</em> anytime to download an image containing only your flowchart and text.</li>
+          <li><strong>Interactive Animation:</strong> Click <em>Animate</em> to watch a pulse trace the flow and choose branches at Decision diamonds.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button id="btn-guide-ok" class="btn btn-primary">Got it</button>
+    </div>
+  </div>
+</div>
+
+<!-- Clear Confirmation Modal -->
+<div id="clear-modal" class="modal-backdrop">
+  <div class="modal modal-sm">
+    <div class="modal-header">
+      <h2 class="modal-title">Clear Flowchart?</h2>
+      <button id="btn-clear-close" class="btn btn-icon">✕</button>
+    </div>
+    <div class="modal-body">
+      <p>This will remove all blocks and connectors from the canvas. You can still undo this action with Ctrl+Z.</p>
+    </div>
+    <div class="modal-footer">
+      <button id="btn-clear-cancel" class="btn">Cancel</button>
+      <button id="btn-clear-confirm" class="btn btn-danger">Clear All</button>
+    </div>
+  </div>
+</div>
+
+<!-- Decision Input Modal (Animation) -->
+<div id="decision-modal" class="modal-backdrop">
+  <div class="modal modal-sm">
+    <div class="modal-header">
+      <h2 class="modal-title">Decision Input</h2>
+      <button id="btn-decision-close" class="btn btn-icon">✕</button>
+    </div>
+    <div class="modal-body">
+      <p id="decision-question" style="font-size:15px; font-weight:600; margin-bottom:14px; color:var(--text);"></p>
+      <div id="decision-options" style="display:flex; flex-wrap:wrap; gap:8px;"></div>
+    </div>
+    <div class="modal-footer">
+      <button id="btn-decision-cancel" class="btn">Pause Here</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edge Label Modal -->
+<div id="edge-label-modal" class="modal-backdrop">
+  <div class="modal modal-sm">
+    <div class="modal-header">
+      <h2 class="modal-title">Connector Label</h2>
+      <button id="btn-edge-label-close" class="btn btn-icon">✕</button>
+    </div>
+    <div class="modal-body">
+      <input id="edge-label-input" type="text" class="select-control" style="width:100%; height:38px;" placeholder="e.g. Yes, No, True, Next...">
+    </div>
+    <div class="modal-footer">
+      <button id="btn-edge-label-cancel" class="btn">Cancel</button>
+      <button id="btn-edge-label-save" class="btn btn-primary">Save</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =========================================================
+   * 1. SYMBOL DEFINITIONS & GEOMETRY
+   * ========================================================= */
+  const SYMBOLS = [
+    {
+      id: 'terminator',
+      name: 'Terminator',
+      sub: 'Start / End',
+      desc: 'Marks the starting or ending point of a flowchart.',
+      minW: 120, minH: 48, padX: 28, padY: 16, maxTextW: 240,
+      svgPath: (w, h) => {
+        const r = Math.min(h / 2, w / 2);
+        return `<rect x="1.5" y="1.5" width="${w - 3}" height="${h - 3}" rx="${r}" ry="${r}"`;
+      },
+      drawCanvas: (ctx, x, y, w, h) => {
+        const r = Math.min(h / 2, w / 2);
+        roundRectPath(ctx, x, y, w, h, r);
+      }
+    },
+    {
+      id: 'process',
+      name: 'Process',
+      sub: 'Action / Step',
+      desc: 'Represents an operation, calculation, or processing step.',
+      minW: 130, minH: 54, padX: 20, padY: 16, maxTextW: 260,
+      svgPath: (w, h) => `<rect x="1.5" y="1.5" width="${w - 3}" height="${h - 3}" rx="6" ry="6"`,
+      drawCanvas: (ctx, x, y, w, h) => roundRectPath(ctx, x, y, w, h, 6)
+    },
+    {
+      id: 'decision',
+      name: 'Decision',
+      sub: 'Yes / No Branch',
+      desc: 'Evaluates a condition (True/False, Yes/No) and branches the flow.',
+      minW: 140, minH: 82, padX: 50, padY: 34, maxTextW: 210,
+      svgPath: (w, h) => `<polygon points="${w / 2},1.5 ${w - 1.5},${h / 2} ${w / 2},${h - 1.5} 1.5,${h / 2}"`,
+      drawCanvas: (ctx, x, y, w, h) => {
+        ctx.beginPath();
+        ctx.moveTo(x + w / 2, y);
+        ctx.lineTo(x + w, y + h / 2);
+        ctx.lineTo(x + w / 2, y + h);
+        ctx.lineTo(x, y + h / 2);
+        ctx.closePath();
+      }
+    },
+    {
+      id: 'io',
+      name: 'Input / Output',
+      sub: 'Data Read / Print',
+      desc: 'Represents data entering or leaving the system (input/output).',
+      minW: 136, minH: 54, padX: 34, padY: 16, maxTextW: 240,
+      svgPath: (w, h) => {
+        const sk = Math.min(20, w * 0.16);
+        return `<polygon points="${sk},1.5 ${w - 1.5},1.5 ${w - sk},${h - 1.5} 1.5,${h - 1.5}"`;
+      },
+      drawCanvas: (ctx, x, y, w, h) => {
+        const sk = Math.min(20, w * 0.16);
+        ctx.beginPath();
+        ctx.moveTo(x + sk, y);
+        ctx.lineTo(x + w, y);
+        ctx.lineTo(x + w - sk, y + h);
+        ctx.lineTo(x, y + h);
+        ctx.closePath();
+      }
+    },
+    {
+      id: 'subroutine',
+      name: 'Subroutine',
+      sub: 'Predefined Process',
+      desc: 'Calls a reusable sub-process or function defined elsewhere.',
+      minW: 136, minH: 54, padX: 30, padY: 16, maxTextW: 240,
+      svgMulti: (w, h, fill, stroke) => `
+        <rect x="1.5" y="1.5" width="${w - 3}" height="${h - 3}" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="2"/>
+        <line x1="12" y1="1.5" x2="12" y2="${h - 1.5}" stroke="${stroke}" stroke-width="2"/>
+        <line x1="${w - 12}" y1="1.5" x2="${w - 12}" y2="${h - 1.5}" stroke="${stroke}" stroke-width="2"/>
+      `,
+      drawCanvas: (ctx, x, y, w, h, fill, stroke) => {
+        roundRectPath(ctx, x, y, w, h, 4);
+        ctx.fillStyle = fill; ctx.fill();
+        ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x + 12, y); ctx.lineTo(x + 12, y + h);
+        ctx.moveTo(x + w - 12, y); ctx.lineTo(x + w - 12, y + h);
+        ctx.stroke();
+      }
+    },
+    {
+      id: 'document',
+      name: 'Document',
+      sub: 'Report / Printout',
+      desc: 'Represents a generated document, report, or printed output.',
+      minW: 130, minH: 62, padX: 20, padY: 22, maxTextW: 250,
+      svgPath: (w, h) => {
+        const wave = 9;
+        return `<path d="M1.5,1.5 H${w - 1.5} V${h - wave} Q${w * 0.75},${h - wave * 2} ${w * 0.5},${h - wave} T1.5,${h - wave} Z"`;
+      },
+      drawCanvas: (ctx, x, y, w, h) => {
+        const wave = 9;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + w, y);
+        ctx.lineTo(x + w, y + h - wave);
+        ctx.quadraticCurveTo(x + w * 0.75, y + h - wave * 2, x + w * 0.5, y + h - wave);
+        ctx.quadraticCurveTo(x + w * 0.25, y + h, x, y + h - wave);
+        ctx.closePath();
+      }
+    },
+    {
+      id: 'database',
+      name: 'Database',
+      sub: 'Data Storage',
+      desc: 'Indicates a database or persistent data storage.',
+      minW: 120, minH: 68, padX: 20, padY: 26, maxTextW: 240,
+      svgMulti: (w, h, fill, stroke) => {
+        const rx = (w - 3) / 2;
+        const ry = 9;
+        return `
+          <path d="M1.5,${ry + 1.5} V${h - ry - 1.5} A${rx},${ry} 0 0,0 ${w - 1.5},${h - ry - 1.5} V${ry + 1.5} Z" fill="${fill}" stroke="${stroke}" stroke-width="2"/>
+          <ellipse cx="${w / 2}" cy="${ry + 1.5}" rx="${rx}" ry="${ry}" fill="${fill}" stroke="${stroke}" stroke-width="2"/>
+        `;
+      },
+      drawCanvas: (ctx, x, y, w, h, fill, stroke) => {
+        const rx = w / 2, ry = 9;
+        ctx.beginPath();
+        ctx.moveTo(x, y + ry);
+        ctx.lineTo(x, y + h - ry);
+        ctx.ellipse(x + rx, y + h - ry, rx, ry, 0, Math.PI, 0, true);
+        ctx.lineTo(x + w, y + ry);
+        ctx.closePath();
+        ctx.fillStyle = fill; ctx.fill();
+        ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(x + rx, y + ry, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fillStyle = fill; ctx.fill();
+        ctx.stroke();
+      }
+    },
+    {
+      id: 'connector',
+      name: 'Connector',
+      sub: 'Jump / Link',
+      desc: 'Connects separate sections of a flowchart on the same page.',
+      minW: 54, minH: 54, padX: 16, padY: 16, maxTextW: 140,
+      svgPath: (w, h) => `<ellipse cx="${w / 2}" cy="${h / 2}" rx="${w / 2 - 1.5}" ry="${h / 2 - 1.5}"`,
+      drawCanvas: (ctx, x, y, w, h) => {
+        ctx.beginPath();
+        ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
+      }
+    },
+    {
+      id: 'preparation',
+      name: 'Preparation',
+      sub: 'Setup / Loop Init',
+      desc: 'Initializes variables, counters, or prepares a routine.',
+      minW: 136, minH: 56, padX: 30, padY: 16, maxTextW: 240,
+      svgPath: (w, h) => {
+        const s = Math.min(18, w * 0.16);
+        return `<polygon points="${s},1.5 ${w - s},1.5 ${w - 1.5},${h / 2} ${w - s},${h - 1.5} ${s},${h - 1.5} 1.5,${h / 2}"`;
+      },
+      drawCanvas: (ctx, x, y, w, h) => {
+        const s = Math.min(18, w * 0.16);
+        ctx.beginPath();
+        ctx.moveTo(x + s, y);
+        ctx.lineTo(x + w - s, y);
+        ctx.lineTo(x + w, y + h / 2);
+        ctx.lineTo(x + w - s, y + h);
+        ctx.lineTo(x + s, y + h);
+        ctx.lineTo(x, y + h / 2);
+        ctx.closePath();
+      }
+    },
+    {
+      id: 'manual_input',
+      name: 'Manual Input',
+      sub: 'User Entry',
+      desc: 'Represents manual data entry by a user via keyboard or form.',
+      minW: 130, minH: 58, padX: 20, padY: 20, maxTextW: 250,
+      svgPath: (w, h) => `<polygon points="1.5,14 ${w - 1.5},1.5 ${w - 1.5},${h - 1.5} 1.5,${h - 1.5}"`,
+      drawCanvas: (ctx, x, y, w, h) => {
+        ctx.beginPath();
+        ctx.moveTo(x, y + 14);
+        ctx.lineTo(x + w, y);
+        ctx.lineTo(x + w, y + h);
+        ctx.lineTo(x, y + h);
+        ctx.closePath();
+      }
+    },
+    {
+      id: 'delay',
+      name: 'Delay',
+      sub: 'Wait / Pause',
+      desc: 'Indicates a waiting period or time delay in the process.',
+      minW: 126, minH: 54, padX: 24, padY: 16, maxTextW: 240,
+      svgPath: (w, h) => {
+        const r = (h - 3) / 2;
+        return `<path d="M1.5,1.5 H${w - r - 1.5} A${r},${r} 0 0,1 ${w - r - 1.5},${h - 1.5} H1.5 Z"`;
+      },
+      drawCanvas: (ctx, x, y, w, h) => {
+        const r = h / 2;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.arc(x + w - r, y + r, r, -Math.PI / 2, Math.PI / 2);
+        ctx.lineTo(x, y + h);
+        ctx.closePath();
+      }
+    },
+    {
+      id: 'display',
+      name: 'Display',
+      sub: 'Screen Output',
+      desc: 'Shows information on a screen or monitor.',
+      minW: 136, minH: 56, padX: 30, padY: 16, maxTextW: 240,
+      svgPath: (w, h) => {
+        const tip = 16;
+        return `<path d="M${tip},1.5 H${w - tip} Q${w - 1.5},${h / 2} ${w - tip},${h - 1.5} H${tip} L1.5,${h / 2} Z"`;
+      },
+      drawCanvas: (ctx, x, y, w, h) => {
+        const tip = 16;
+        ctx.beginPath();
+        ctx.moveTo(x + tip, y);
+        ctx.lineTo(x + w - tip, y);
+        ctx.quadraticCurveTo(x + w, y + h / 2, x + w - tip, y + h);
+        ctx.lineTo(x + tip, y + h);
+        ctx.lineTo(x, y + h / 2);
+        ctx.closePath();
+      }
+    }
+  ];
+
+  const SYMBOL_MAP = Object.fromEntries(SYMBOLS.map(s => [s.id, s]));
+
+  function roundRectPath(ctx, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function renderSymbolSVG(type, w, h, fill, stroke = '#334155') {
+    const sym = SYMBOL_MAP[type] || SYMBOL_MAP.process;
+    if (sym.svgMulti) {
+      return `<svg class="node-shape" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${sym.svgMulti(w, h, fill, stroke)}</svg>`;
+    }
+    return `<svg class="node-shape" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${sym.svgPath(w, h)} fill="${fill}" stroke="${stroke}" stroke-width="2"/></svg>`;
+  }
+
+  /* =========================================================
+   * 2. STATE, HISTORY & NAMED FLOWCHART LIBRARY
+   * ========================================================= */
+  const STORAGE_KEY = 'flowcraft_state_v1';
+  const LIBRARY_KEY = 'flowcraft_library_v1';
+
+  const state = {
+    flowId: 'flow_default',
+    flowName: 'Sample',
+    nodes: [],
+    edges: [],
+    panX: 80,
+    panY: 50,
+    zoom: 1,
+    mode: 'select',
+    selectedNodeId: null,
+    selectedNodeIds: new Set(),
+    selectedEdgeId: null,
+    editingNodeId: null,
+    defaultColor: '#ffffff',
+    defaultFont: 'system-ui, -apple-system, "Segoe UI", sans-serif',
+    defaultFontSize: 14,
+    nextId: 1
+  };
+
+  let undoStack = [];
+  let redoStack = [];
+  const flowNameInput = document.getElementById('flow-name');
+
+  function snapshot() {
+    undoStack.push(JSON.stringify({
+      nodes: state.nodes,
+      edges: state.edges,
+      nextId: state.nextId
+    }));
+    if (undoStack.length > 50) undoStack.shift();
+    redoStack = [];
+    updateHistoryButtons();
+  }
+
+  function undo() {
+    if (!undoStack.length) return;
+    redoStack.push(JSON.stringify({ nodes: state.nodes, edges: state.edges, nextId: state.nextId }));
+    const prev = JSON.parse(undoStack.pop());
+    state.nodes = prev.nodes;
+    state.edges = prev.edges;
+    state.nextId = prev.nextId;
+    state.selectedNodeId = null;
+    state.selectedNodeIds.clear();
+    state.selectedEdgeId = null;
+    state.editingNodeId = null;
+    renderAll();
+    saveToStorage();
+    updateHistoryButtons();
+  }
+
+  function redo() {
+    if (!redoStack.length) return;
+    undoStack.push(JSON.stringify({ nodes: state.nodes, edges: state.edges, nextId: state.nextId }));
+    const next = JSON.parse(redoStack.pop());
+    state.nodes = next.nodes;
+    state.edges = next.edges;
+    state.nextId = next.nextId;
+    state.selectedNodeId = null;
+    state.selectedNodeIds.clear();
+    state.selectedEdgeId = null;
+    state.editingNodeId = null;
+    renderAll();
+    saveToStorage();
+    updateHistoryButtons();
+  }
+
+  function updateHistoryButtons() {
+    document.getElementById('btn-undo').disabled = undoStack.length === 0;
+    document.getElementById('btn-redo').disabled = redoStack.length === 0;
+  }
+
+  function saveToStorage() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        flowId: state.flowId,
+        flowName: state.flowName,
+        nodes: state.nodes,
+        edges: state.edges,
+        nextId: state.nextId
+      }));
+    } catch (_) {}
+  }
+
+  function getLibrary() {
+    try {
+      return JSON.parse(localStorage.getItem(LIBRARY_KEY) || '[]');
+    } catch (_) { return []; }
+  }
+
+  function setLibrary(lib) {
+    try {
+      localStorage.setItem(LIBRARY_KEY, JSON.stringify(lib));
+    } catch (_) {}
+  }
+
+  function saveCurrentToLibrary(silent = false) {
+    const lib = getLibrary();
+    const name = (state.flowName || '').trim() || 'Untitled Flowchart';
+    state.flowName = name;
+    flowNameInput.value = name;
+    const entry = {
+      id: state.flowId,
+      name,
+      nodes: JSON.parse(JSON.stringify(state.nodes)),
+      edges: JSON.parse(JSON.stringify(state.edges)),
+      nextId: state.nextId,
+      updatedAt: new Date().toLocaleString()
+    };
+    const idx = lib.findIndex(f => f.id === state.flowId);
+    if (idx >= 0) lib[idx] = entry; else lib.unshift(entry);
+    setLibrary(lib);
+    saveToStorage();
+    if (!silent) showToast(`Saved "${name}"`);
+  }
+
+  function loadDefaultSample() {
+    state.flowId = 'flow_default';
+    state.flowName = 'Sample';
+    flowNameInput.value = state.flowName;
+    state.nodes = [
+      createNodeObj('terminator', 220, 40, 'Start', '#dcfce7'),
+      createNodeObj('io', 200, 130, 'Enter Username\n& Password', '#dbeafe'),
+      createNodeObj('decision', 195, 235, 'Valid\nCredentials?', '#fef3c7'),
+      createNodeObj('process', 430, 250, 'Show Error\nMessage', '#fee2e2'),
+      createNodeObj('process', 205, 385, 'Load User\nDashboard', '#ede9fe'),
+      createNodeObj('terminator', 220, 485, 'End', '#dcfce7')
+    ];
+    state.edges = [
+      { id: 'e1', from: state.nodes[0].id, fromSide: 'bottom', to: state.nodes[1].id, toSide: 'top', label: '' },
+      { id: 'e2', from: state.nodes[1].id, fromSide: 'bottom', to: state.nodes[2].id, toSide: 'top', label: '' },
+      { id: 'e3', from: state.nodes[2].id, fromSide: 'right', to: state.nodes[3].id, toSide: 'left', label: 'No' },
+      { id: 'e4', from: state.nodes[2].id, fromSide: 'bottom', to: state.nodes[4].id, toSide: 'top', label: 'Yes' },
+      { id: 'e5', from: state.nodes[4].id, fromSide: 'bottom', to: state.nodes[5].id, toSide: 'top', label: '' }
+    ];
+    state.nodes.forEach(autoSizeNode);
+  }
+
+  function loadFromStorage() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.nodes) && parsed.nodes.length > 0) {
+          state.flowId = parsed.flowId || 'flow_default';
+          state.flowName = parsed.flowName || 'Untitled Flowchart';
+          flowNameInput.value = state.flowName;
+          state.nodes = parsed.nodes;
+          state.edges = parsed.edges || [];
+          state.nextId = parsed.nextId || (state.nodes.length + 10);
+          state.nodes.forEach(autoSizeNode);
+          return;
+        }
+      }
+    } catch (_) {}
+    loadDefaultSample();
+  }
+
+  /* =========================================================
+   * 3. TEXT WRAPPING, MEASUREMENT & AUTO-RESIZE
+   * ========================================================= */
+  const measureDiv = document.createElement('div');
+  measureDiv.style.cssText = 'position:fixed;left:-9999px;top:-9999px;visibility:hidden;white-space:pre-wrap;word-break:normal;overflow-wrap:break-word;line-height:1.3;text-align:center;';
+  document.body.appendChild(measureDiv);
+
+  function autoSizeNode(node) {
+    const sym = SYMBOL_MAP[node.type] || SYMBOL_MAP.process;
+    const text = (node.text || '').trim() || ' ';
+    const maxTW = sym.maxTextW || 260;
+    measureDiv.style.maxWidth = maxTW + 'px';
+    measureDiv.style.fontFamily = node.font || state.defaultFont;
+    measureDiv.style.fontSize = (node.fontSize || state.defaultFontSize) + 'px';
+    measureDiv.textContent = text;
+    const rect = measureDiv.getBoundingClientRect();
+    const tw = Math.min(maxTW, Math.ceil(rect.width));
+    const th = Math.ceil(rect.height);
+
+    let newW = Math.max(sym.minW, tw + sym.padX * 2);
+    let newH = Math.max(sym.minH, th + sym.padY * 2);
+
+    if (node.type === 'decision') {
+      newW = Math.max(sym.minW, Math.ceil(tw * 1.55) + 64);
+      newH = Math.max(sym.minH, Math.ceil(th * 1.6) + 36);
+    } else if (node.type === 'connector') {
+      const side = Math.max(sym.minW, Math.max(tw, th) + 26);
+      newW = side;
+      newH = side;
+    }
+    node.w = newW;
+    node.h = newH;
+  }
+
+  function wrapCanvasText(ctx, text, maxWidth) {
+    const paragraphs = (text || '').split(/\r?\n/);
+    const lines = [];
+    for (const para of paragraphs) {
+      if (!para) { lines.push(''); continue; }
+      const words = para.split(/(\s+)/);
+      let current = '';
+      for (const token of words) {
+        const test = current + token;
+        if (ctx.measureText(test).width <= maxWidth) {
+          current = test;
+        } else {
+          if (current.trim()) lines.push(current.trim());
+          // Break oversized single word if needed
+          if (ctx.measureText(token.trim()).width > maxWidth) {
+            let chunk = '';
+            for (const ch of token.trim()) {
+              if (ctx.measureText(chunk + ch).width > maxWidth && chunk) {
+                lines.push(chunk);
+                chunk = ch;
+              } else {
+                chunk += ch;
+              }
+            }
+            current = chunk + ' ';
+          } else {
+            current = token.trimStart();
+          }
+        }
+      }
+      if (current.trim()) lines.push(current.trim());
+    }
+    return lines.length ? lines : [''];
+  }
+
+  function createNodeObj(type, x, y, text, color) {
+    const id = 'n' + (state.nextId++);
+    const sym = SYMBOL_MAP[type] || SYMBOL_MAP.process;
+    const node = {
+      id,
+      type,
+      x: Math.round(x),
+      y: Math.round(y),
+      w: sym.minW,
+      h: sym.minH,
+      text: text !== undefined ? text : sym.name,
+      color: color || state.defaultColor,
+      font: state.defaultFont,
+      fontSize: state.defaultFontSize
+    };
+    autoSizeNode(node);
+    return node;
+  }
+
+  /* =========================================================
+   * 4. OBSTACLE-AVOIDING & NON-CROSSING EDGE ROUTER
+   * ========================================================= */
+  const canvasWrap = document.getElementById('canvas-wrap');
+  const gridBg = document.getElementById('grid-bg');
+  const viewport = document.getElementById('viewport');
+  const nodesLayer = document.getElementById('nodes-layer');
+  const edgesContainer = document.getElementById('edges-container');
+  const tempEdge = document.getElementById('temp-edge');
+  const animPulseDot = document.getElementById('anim-pulse-dot');
+  const selectionBar = document.getElementById('selection-bar');
+  const selectionLabel = document.getElementById('selection-label');
+  const zoomReadout = document.getElementById('zoom-readout');
+
+  function updateTransform() {
+    viewport.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`;
+    const gs = 24 * state.zoom;
+    gridBg.style.backgroundSize = `${gs}px ${gs}px`;
+    gridBg.style.backgroundPosition = `${state.panX}px ${state.panY}px`;
+    zoomReadout.textContent = Math.round(state.zoom * 100) + '%';
+  }
+
+  function screenToWorld(clientX, clientY) {
+    const r = canvasWrap.getBoundingClientRect();
+    return {
+      x: (clientX - r.left - state.panX) / state.zoom,
+      y: (clientY - r.top - state.panY) / state.zoom
+    };
+  }
+
+  function getPortPos(node, side, laneOffset = 0) {
+    if (side === 'top') return { x: node.x + node.w / 2 + laneOffset, y: node.y };
+    if (side === 'right') return { x: node.x + node.w, y: node.y + node.h / 2 + laneOffset };
+    if (side === 'bottom') return { x: node.x + node.w / 2 + laneOffset, y: node.y + node.h };
+    return { x: node.x, y: node.y + node.h / 2 + laneOffset };
+  }
+
+  function segmentHitsRect(x1, y1, x2, y2, r) {
+    const minX = Math.min(x1, x2), maxX = Math.max(x1, x2);
+    const minY = Math.min(y1, y2), maxY = Math.max(y1, y2);
+    return maxX > r.x && minX < r.x + r.w && maxY > r.y && minY < r.y + r.h;
+  }
+
+  function computeEdgeLaneOffsets(edges) {
+    const portGroups = new Map();
+    edges.forEach(e => {
+      const k1 = `out:${e.from}:${e.fromSide}`;
+      const k2 = `in:${e.to}:${e.toSide}`;
+      if (!portGroups.has(k1)) portGroups.set(k1, []);
+      if (!portGroups.has(k2)) portGroups.set(k2, []);
+      portGroups.get(k1).push(e.id);
+      portGroups.get(k2).push(e.id);
+    });
+    const offsets = {};
+    edges.forEach(e => {
+      const g1 = portGroups.get(`out:${e.from}:${e.fromSide}`) || [e.id];
+      const g2 = portGroups.get(`in:${e.to}:${e.toSide}`) || [e.id];
+      const i1 = g1.indexOf(e.id) - (g1.length - 1) / 2;
+      const i2 = g2.indexOf(e.id) - (g2.length - 1) / 2;
+      offsets[e.id] = { start: i1 * 14, end: i2 * 14 };
+    });
+    return offsets;
+  }
+
+  function computeRoutedPoints(edge, nodeMap, laneOffsets) {
+    const fn = nodeMap[edge.from];
+    const tn = nodeMap[edge.to];
+    if (!fn || !tn) return null;
+    const s1 = edge.fromSide || 'bottom';
+    const s2 = edge.toSide || 'top';
+    const lo = (laneOffsets && laneOffsets[edge.id]) || { start: 0, end: 0 };
+
+    const p1 = getPortPos(fn, s1, lo.start);
+    const p2 = getPortPos(tn, s2, lo.end);
+    const obstacles = state.nodes
+      .filter(n => n.id !== fn.id && n.id !== tn.id)
+      .map(n => ({ x: n.x - 14, y: n.y - 14, w: n.w + 28, h: n.h + 28 }));
+
+    // Direct straight line if aligned and unobstructed
+    if (s1 === 'bottom' && s2 === 'top' && Math.abs(p1.x - p2.x) < 10 && p2.y > p1.y) {
+      const mx = (p1.x + p2.x) / 2;
+      if (!obstacles.some(r => segmentHitsRect(mx, p1.y, mx, p2.y, r))) {
+        return [{ x: p1.x, y: p1.y }, { x: p1.x, y: p2.y }];
+      }
+    }
+    if (s1 === 'right' && s2 === 'left' && Math.abs(p1.y - p2.y) < 10 && p2.x > p1.x) {
+      if (!obstacles.some(r => segmentHitsRect(p1.x, p1.y, p2.x, p1.y, r))) {
+        return [{ x: p1.x, y: p1.y }, { x: p2.x, y: p1.y }];
+      }
+    }
+
+    const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+    const stub = Math.min(22, Math.max(8, dist * 0.25));
+
+    const dir = (s) => s === 'top' ? [0, -1] : s === 'bottom' ? [0, 1] : s === 'left' ? [-1, 0] : [1, 0];
+    const [dx1, dy1] = dir(s1);
+    const [dx2, dy2] = dir(s2);
+
+    const a1 = { x: p1.x + dx1 * stub, y: p1.y + dy1 * stub };
+    const a2 = { x: p2.x + dx2 * stub, y: p2.y + dy2 * stub };
+
+    let pts = [p1, a1];
+
+    const horiz1 = (s1 === 'left' || s1 === 'right');
+    const horiz2 = (s2 === 'left' || s2 === 'right');
+
+    if (horiz1 === horiz2) {
+      if (horiz1) {
+        let midX = (a1.x + a2.x) / 2 + lo.start * 0.5;
+        // Check if vertical segment at midX hits any obstacle; if so, detour around
+        const hit = obstacles.find(r => segmentHitsRect(midX, a1.y, midX, a2.y, r));
+        if (hit) {
+          midX = (Math.abs(a1.x - hit.x) < Math.abs(a1.x - (hit.x + hit.w))) ? hit.x - 12 : hit.x + hit.w + 12;
+        }
+        pts.push({ x: midX, y: a1.y }, { x: midX, y: a2.y });
+      } else {
+        let midY = (a1.y + a2.y) / 2 + lo.start * 0.5;
+        const hit = obstacles.find(r => segmentHitsRect(a1.x, midY, a2.x, midY, r));
+        if (hit) {
+          midY = (Math.abs(a1.y - hit.y) < Math.abs(a1.y - (hit.y + hit.h))) ? hit.y - 12 : hit.y + hit.h + 12;
+        }
+        pts.push({ x: a1.x, y: midY }, { x: a2.x, y: midY });
+      }
+    } else {
+      const corner = horiz1 ? { x: a2.x, y: a1.y } : { x: a1.x, y: a2.y };
+      const hitsObs = obstacles.some(r =>
+        segmentHitsRect(a1.x, a1.y, corner.x, corner.y, r) ||
+        segmentHitsRect(corner.x, corner.y, a2.x, a2.y, r)
+      );
+      if (hitsObs) {
+        // Detour via outer corridor
+        const altCorner = horiz1 ? { x: a1.x, y: a2.y } : { x: a2.x, y: a1.y };
+        pts.push(altCorner);
+      } else {
+        pts.push(corner);
+      }
+    }
+
+    pts.push(a2, p2);
+
+    // Deduplicate consecutive identical points
+    const clean = [pts[0]];
+    for (let i = 1; i < pts.length; i++) {
+      const prev = clean[clean.length - 1];
+      if (Math.hypot(pts[i].x - prev.x, pts[i].y - prev.y) > 1) clean.push(pts[i]);
+    }
+    return clean;
+  }
+
+  function pointsToRoundedSVGPath(pts, radius = 10) {
+    if (pts.length < 2) return '';
+    if (pts.length === 2) return `M ${pts[0].x} ${pts[0].y} L ${pts[1].x} ${pts[1].y}`;
+    let d = `M ${pts[0].x} ${pts[0].y}`;
+    for (let i = 1; i < pts.length - 1; i++) {
+      const prev = pts[i - 1], curr = pts[i], next = pts[i + 1];
+      const d1 = Math.hypot(curr.x - prev.x, curr.y - prev.y);
+      const d2 = Math.hypot(next.x - curr.x, next.y - curr.y);
+      const r = Math.min(radius, d1 / 2, d2 / 2);
+      if (r < 1) {
+        d += ` L ${curr.x} ${curr.y}`;
+        continue;
+      }
+      const pA = { x: curr.x - ((curr.x - prev.x) / d1) * r, y: curr.y - ((curr.y - prev.y) / d1) * r };
+      const pB = { x: curr.x + ((next.x - curr.x) / d2) * r, y: curr.y + ((next.y - curr.y) / d2) * r };
+      d += ` L ${pA.x} ${pA.y} Q ${curr.x} ${curr.y} ${pB.x} ${pB.y}`;
+    }
+    const last = pts[pts.length - 1];
+    d += ` L ${last.x} ${last.y}`;
+    return d;
+  }
+
+  function midpointOfPolyline(pts) {
+    let total = 0;
+    for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    let target = total / 2;
+    for (let i = 1; i < pts.length; i++) {
+      const seg = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+      if (target <= seg || i === pts.length - 1) {
+        const t = seg > 0 ? target / seg : 0.5;
+        return {
+          x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * t,
+          y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * t
+        };
+      }
+      target -= seg;
+    }
+    return pts[0];
+  }
+
+  function renderEdges() {
+    edgesContainer.innerHTML = '';
+    const nodeMap = Object.fromEntries(state.nodes.map(n => [n.id, n]));
+    const laneOffsets = computeEdgeLaneOffsets(state.edges);
+
+    state.edges.forEach(edge => {
+      const pts = computeRoutedPoints(edge, nodeMap, laneOffsets);
+      if (!pts) return;
+      const d = pointsToRoundedSVGPath(pts, 10);
+      const mid = midpointOfPolyline(pts);
+
+      const isActive = animState.activeEdgeId === edge.id;
+      const isVisited = animState.visitedEdgeIds.has(edge.id);
+
+      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      g.setAttribute('class', 'edge-group' +
+        (state.selectedEdgeId === edge.id ? ' selected' : '') +
+        (isVisited ? ' anim-visited' : '') +
+        (isActive ? ' anim-active' : ''));
+      g.dataset.edgeId = edge.id;
+
+      const hit = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      hit.setAttribute('class', 'edge-hit');
+      hit.setAttribute('d', d);
+
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('class', 'edge-path');
+      path.setAttribute('d', d);
+      const markerId = isActive
+        ? 'url(#arrow-anim)'
+        : (isVisited ? 'url(#arrow-visited)' : (state.selectedEdgeId === edge.id ? 'url(#arrow-selected)' : 'url(#arrow-default)'));
+      path.setAttribute('marker-end', markerId);
+
+      g.appendChild(hit);
+      g.appendChild(path);
+
+      if (edge.label) {
+        const lw = Math.max(30, edge.label.length * 8 + 14);
+        const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        rect.setAttribute('class', 'edge-label-bg');
+        rect.setAttribute('x', mid.x - lw / 2);
+        rect.setAttribute('y', mid.y - 11);
+        rect.setAttribute('width', lw);
+        rect.setAttribute('height', 22);
+        rect.setAttribute('rx', '4');
+        const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        txt.setAttribute('class', 'edge-label-text');
+        txt.setAttribute('x', mid.x);
+        txt.setAttribute('y', mid.y);
+        txt.textContent = edge.label;
+        g.appendChild(rect);
+        g.appendChild(txt);
+      }
+
+      g.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        selectEdge(edge.id);
+      });
+      g.addEventListener('dblclick', (e) => {
+        e.stopPropagation();
+        openEdgeLabelModal(edge.id);
+      });
+
+      edgesContainer.appendChild(g);
+    });
+  }
+
+  function renderNodes() {
+    nodesLayer.innerHTML = '';
+    const animRunning = animState.open && (animState.currentNodeId !== null || animState.visitedNodeIds.size > 0);
+    state.nodes.forEach(node => {
+      const sym = SYMBOL_MAP[node.type] || SYMBOL_MAP.process;
+      const isCur = animState.currentNodeId === node.id;
+      const isVis = animState.visitedNodeIds.has(node.id);
+
+      const el = document.createElement('div');
+      el.className = 'flow-node' +
+        ((state.selectedNodeId === node.id || state.selectedNodeIds.has(node.id)) ? ' selected' : '') +
+        (state.editingNodeId === node.id ? ' editing' : '') +
+        (isCur ? ' anim-current' : '') +
+        (isVis ? ' anim-visited' : '') +
+        (animRunning && !isCur && !isVis ? ' anim-dimmed' : '');
+      el.dataset.nodeId = node.id;
+      el.style.left = node.x + 'px';
+      el.style.top = node.y + 'px';
+      el.style.width = node.w + 'px';
+      el.style.height = node.h + 'px';
+
+      el.innerHTML = `
+        ${renderSymbolSVG(node.type, node.w, node.h, node.color)}
+        <div class="node-text-wrap" style="padding:${node.type === 'decision' ? 24 : sym.padY}px ${node.type === 'decision' ? 32 : sym.padX}px;">
+          <div class="node-text" contenteditable="${state.editingNodeId === node.id ? 'true' : 'false'}"
+               style="font-family:${node.font}; font-size:${node.fontSize}px;"></div>
+        </div>
+        <div class="port" data-side="top" title="Connect"></div>
+        <div class="port" data-side="right" title="Connect"></div>
+        <div class="port" data-side="bottom" title="Connect"></div>
+        <div class="port" data-side="left" title="Connect"></div>
+      `;
+
+      const textEl = el.querySelector('.node-text');
+      textEl.textContent = node.text;
+
+      el.addEventListener('pointerdown', (e) => {
+        if (e.target.classList.contains('port')) return;
+        if (state.editingNodeId === node.id) {
+          e.stopPropagation();
+          return;
+        }
+        e.stopPropagation();
+        if (e.shiftKey) {
+          toggleNodeSelection(node.id);
+        } else {
+          if (!state.selectedNodeIds.has(node.id)) selectNode(node.id);
+        }
+        startNodeDrag(e, node);
+      });
+
+      el.addEventListener('dblclick', (e) => {
+        e.stopPropagation();
+        startEditingNode(node.id);
+      });
+
+      el.querySelectorAll('.port').forEach(port => {
+        port.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+          startConnectDrag(e, node, port.dataset.side);
+        });
+      });
+
+      if (state.editingNodeId === node.id) {
+        textEl.addEventListener('input', () => {
+          node.text = textEl.innerText;
+          autoSizeNode(node);
+          el.style.width = node.w + 'px';
+          el.style.height = node.h + 'px';
+          const svgOld = el.querySelector('svg.node-shape');
+          const tmp = document.createElement('div');
+          tmp.innerHTML = renderSymbolSVG(node.type, node.w, node.h, node.color);
+          svgOld.replaceWith(tmp.firstElementChild);
+          renderEdges();
+        });
+        textEl.addEventListener('blur', () => {
+          finishEditingNode();
+        });
+        textEl.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            finishEditingNode();
+          }
+        });
+        requestAnimationFrame(() => {
+          textEl.focus();
+          const range = document.createRange();
+          range.selectNodeContents(textEl);
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(range);
+        });
+      }
+
+      nodesLayer.appendChild(el);
+    });
+  }
+
+  function syncToolbarToSelection() {
+    const count = state.selectedNodeIds.size;
+    const node = state.nodes.find(n => n.id === state.selectedNodeId);
+    const edge = state.edges.find(e => e.id === state.selectedEdgeId);
+
+    if (count > 1) {
+      selectionBar.classList.add('open');
+      selectionLabel.textContent = `${count} Blocks Selected`;
+      document.getElementById('btn-edit-text').style.display = 'none';
+      document.getElementById('btn-duplicate').style.display = 'inline-flex';
+    } else if (node) {
+      selectionBar.classList.add('open');
+      selectionLabel.textContent = (SYMBOL_MAP[node.type]?.name || 'Block');
+      document.getElementById('btn-edit-text').style.display = 'inline-flex';
+      document.getElementById('btn-edit-text').textContent = 'Edit Text';
+      document.getElementById('btn-duplicate').style.display = 'inline-flex';
+      document.getElementById('font-family').value = node.font;
+      document.getElementById('font-size').value = String(node.fontSize);
+      document.querySelectorAll('.swatch').forEach(s => {
+        s.classList.toggle('active', s.dataset.color.toLowerCase() === (node.color || '').toLowerCase());
+      });
+    } else if (edge) {
+      selectionBar.classList.add('open');
+      selectionLabel.textContent = 'Connector';
+      document.getElementById('btn-edit-text').style.display = 'inline-flex';
+      document.getElementById('btn-edit-text').textContent = 'Edit Label';
+      document.getElementById('btn-duplicate').style.display = 'none';
+    } else {
+      selectionBar.classList.remove('open');
+    }
+  }
+
+  function renderAll() {
+    updateTransform();
+    renderNodes();
+    renderEdges();
+    syncToolbarToSelection();
+  }
+
+  function selectNode(id) {
+    if (state.editingNodeId && state.editingNodeId !== id) finishEditingNode();
+    state.selectedNodeId = id;
+    state.selectedNodeIds = new Set(id ? [id] : []);
+    state.selectedEdgeId = null;
+    renderNodes();
+    renderEdges();
+    syncToolbarToSelection();
+  }
+
+  function toggleNodeSelection(id) {
+    if (state.editingNodeId) finishEditingNode();
+    if (state.selectedNodeIds.has(id)) {
+      state.selectedNodeIds.delete(id);
+      state.selectedNodeId = state.selectedNodeIds.size ? [...state.selectedNodeIds][0] : null;
+    } else {
+      state.selectedNodeIds.add(id);
+      state.selectedNodeId = id;
+    }
+    state.selectedEdgeId = null;
+    renderNodes();
+    renderEdges();
+    syncToolbarToSelection();
+  }
+
+  function selectEdge(id) {
+    if (state.editingNodeId) finishEditingNode();
+    state.selectedEdgeId = id;
+    state.selectedNodeId = null;
+    state.selectedNodeIds.clear();
+    renderNodes();
+    renderEdges();
+    syncToolbarToSelection();
+  }
+
+  function clearSelection() {
+    if (state.editingNodeId) finishEditingNode();
+    state.selectedNodeId = null;
+    state.selectedNodeIds.clear();
+    state.selectedEdgeId = null;
+    renderNodes();
+    renderEdges();
+    syncToolbarToSelection();
+  }
+
+  function startEditingNode(id) {
+    snapshot();
+    state.editingNodeId = id;
+    state.selectedNodeId = id;
+    state.selectedNodeIds = new Set([id]);
+    state.selectedEdgeId = null;
+    renderNodes();
+    syncToolbarToSelection();
+  }
+
+  function finishEditingNode() {
+    if (!state.editingNodeId) return;
+    state.editingNodeId = null;
+    renderNodes();
+    renderEdges();
+    saveToStorage();
+  }
+
+  /* =========================================================
+   * 5. INTERACTIONS: PAN, ZOOM, DRAG NODES, CONNECT PORTS
+   * ========================================================= */
+  let activePointers = new Map();
+  let panStart = null;
+  let pinchStartDist = null;
+  let pinchStartZoom = 1;
+
+  const marqueeBox = document.getElementById('marquee-box');
+  let marqueeStart = null;
+
+  canvasWrap.addEventListener('pointerdown', (e) => {
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (e.target === canvasWrap || e.target === gridBg || e.target.id === 'edges-svg') {
+      if (e.shiftKey && activePointers.size === 1) {
+        const w = screenToWorld(e.clientX, e.clientY);
+        marqueeStart = { sx: e.clientX, sy: e.clientY, wx: w.x, wy: w.y };
+        marqueeBox.style.display = 'block';
+        return;
+      }
+      clearSelection();
+      if (activePointers.size === 1) {
+        panStart = { x: e.clientX - state.panX, y: e.clientY - state.panY };
+        canvasWrap.classList.add('panning');
+      } else if (activePointers.size === 2) {
+        panStart = null;
+        const pts = [...activePointers.values()];
+        pinchStartDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        pinchStartZoom = state.zoom;
+      }
+    }
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    if (!activePointers.has(e.pointerId)) return;
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (marqueeStart) {
+      const r = canvasWrap.getBoundingClientRect();
+      const x1 = Math.min(marqueeStart.sx, e.clientX) - r.left;
+      const y1 = Math.min(marqueeStart.sy, e.clientY) - r.top;
+      const bw = Math.abs(e.clientX - marqueeStart.sx);
+      const bh = Math.abs(e.clientY - marqueeStart.sy);
+      marqueeBox.style.left = x1 + 'px'; marqueeBox.style.top = y1 + 'px';
+      marqueeBox.style.width = bw + 'px'; marqueeBox.style.height = bh + 'px';
+      return;
+    }
+    if (activePointers.size === 2 && pinchStartDist) {
+      const pts = [...activePointers.values()];
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      const midX = (pts[0].x + pts[1].x) / 2;
+      const midY = (pts[0].y + pts[1].y) / 2;
+      setZoomAt(pinchStartZoom * (dist / pinchStartDist), midX, midY);
+    } else if (panStart && activePointers.size === 1) {
+      state.panX = e.clientX - panStart.x;
+      state.panY = e.clientY - panStart.y;
+      updateTransform();
+    }
+  });
+
+  window.addEventListener('pointerup', (e) => {
+    if (marqueeStart) {
+      const endW = screenToWorld(e.clientX, e.clientY);
+      const minX = Math.min(marqueeStart.wx, endW.x), maxX = Math.max(marqueeStart.wx, endW.x);
+      const minY = Math.min(marqueeStart.wy, endW.y), maxY = Math.max(marqueeStart.wy, endW.y);
+      state.selectedNodeIds.clear();
+      state.nodes.forEach(n => {
+        if (n.x + n.w > minX && n.x < maxX && n.y + n.h > minY && n.y < maxY) {
+          state.selectedNodeIds.add(n.id);
+        }
+      });
+      state.selectedNodeId = state.selectedNodeIds.size ? [...state.selectedNodeIds][0] : null;
+      marqueeStart = null;
+      marqueeBox.style.display = 'none';
+      renderNodes();
+      renderEdges();
+      syncToolbarToSelection();
+    }
+    activePointers.delete(e.pointerId);
+    if (activePointers.size < 2) pinchStartDist = null;
+    if (activePointers.size === 0) {
+      panStart = null;
+      canvasWrap.classList.remove('panning');
+    }
+  });
+
+  canvasWrap.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.1 : 0.91;
+    setZoomAt(state.zoom * factor, e.clientX, e.clientY);
+  }, { passive: false });
+
+  function setZoomAt(newZoom, clientX, clientY) {
+    newZoom = Math.max(0.2, Math.min(2.8, newZoom));
+    const r = canvasWrap.getBoundingClientRect();
+    const sx = clientX - r.left;
+    const sy = clientY - r.top;
+    const wx = (sx - state.panX) / state.zoom;
+    const wy = (sy - state.panY) / state.zoom;
+    state.zoom = newZoom;
+    state.panX = sx - wx * state.zoom;
+    state.panY = sy - wy * state.zoom;
+    updateTransform();
+  }
+
+  const alignGuidesEl = document.getElementById('align-guides');
+
+  function startNodeDrag(e, node) {
+    const startW = screenToWorld(e.clientX, e.clientY);
+    const movingIds = state.selectedNodeIds.has(node.id) && state.selectedNodeIds.size > 1
+      ? [...state.selectedNodeIds]
+      : [node.id];
+    const origPos = Object.fromEntries(
+      movingIds.map(id => {
+        const n = state.nodes.find(x => x.id === id);
+        return [id, { x: n.x, y: n.y }];
+      })
+    );
+    const others = state.nodes.filter(n => !movingIds.includes(n.id));
+    let moved = false;
+
+    const onMove = (ev) => {
+      const curW = screenToWorld(ev.clientX, ev.clientY);
+      let dx = curW.x - startW.x;
+      let dy = curW.y - startW.y;
+      if (!moved && Math.hypot(dx, dy) > 3) {
+        snapshot();
+        moved = true;
+      }
+      if (moved) {
+        alignGuidesEl.innerHTML = '';
+        let nx = origPos[node.id].x + dx;
+        let ny = origPos[node.id].y + dy;
+
+        // Smart alignment snap (center X/Y and left/top edges within 8px)
+        if (movingIds.length === 1 && others.length) {
+          const cx = nx + node.w / 2, cy = ny + node.h / 2;
+          let snapX = null, snapY = null, guideX = null, guideY = null;
+          for (const o of others) {
+            const ocx = o.x + o.w / 2, ocy = o.y + o.h / 2;
+            if (Math.abs(cx - ocx) < 8) { snapX = ocx - node.w / 2; guideX = ocx; }
+            else if (Math.abs(nx - o.x) < 8) { snapX = o.x; guideX = o.x; }
+            if (Math.abs(cy - ocy) < 8) { snapY = ocy - node.h / 2; guideY = ocy; }
+            else if (Math.abs(ny - o.y) < 8) { snapY = o.y; guideY = o.y; }
+          }
+          if (snapX !== null) {
+            dx = snapX - origPos[node.id].x;
+            const ln = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            ln.setAttribute('class', 'align-guide');
+            ln.setAttribute('x1', guideX); ln.setAttribute('x2', guideX);
+            ln.setAttribute('y1', -5000); ln.setAttribute('y2', 5000);
+            alignGuidesEl.appendChild(ln);
+          }
+          if (snapY !== null) {
+            dy = snapY - origPos[node.id].y;
+            const ln = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            ln.setAttribute('class', 'align-guide');
+            ln.setAttribute('y1', guideY); ln.setAttribute('y2', guideY);
+            ln.setAttribute('x1', -5000); ln.setAttribute('x2', 5000);
+            alignGuidesEl.appendChild(ln);
+          }
+        }
+
+        movingIds.forEach(id => {
+          const n = state.nodes.find(x => x.id === id);
+          n.x = Math.round(origPos[id].x + dx);
+          n.y = Math.round(origPos[id].y + dy);
+          const dom = nodesLayer.querySelector(`[data-node-id="${id}"]`);
+          if (dom) {
+            dom.style.left = n.x + 'px';
+            dom.style.top = n.y + 'px';
+          }
+        });
+        renderEdges();
+      }
+    };
+    const onUp = () => {
+      alignGuidesEl.innerHTML = '';
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      if (moved) saveToStorage();
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  }
+
+  function findNearestPort(worldX, worldY, excludeNodeId = null, maxDist = 65) {
+    let best = null;
+    let bestDist = maxDist;
+    const sides = ['top', 'right', 'bottom', 'left'];
+    for (const n of state.nodes) {
+      if (n.id === excludeNodeId) continue;
+      for (const s of sides) {
+        const p = getPortPos(n, s);
+        const d = Math.hypot(p.x - worldX, p.y - worldY);
+        if (d < bestDist) {
+          bestDist = d;
+          best = { node: n, side: s, pos: p };
+        }
+      }
+    }
+    return best;
+  }
+
+  function clearSnapHighlight() {
+    document.querySelectorAll('.port.snap-target').forEach(p => p.classList.remove('snap-target'));
+  }
+
+  function startConnectDrag(e, fromNode, fromSide) {
+    const startPos = getPortPos(fromNode, fromSide);
+    tempEdge.style.display = 'block';
+    let targetMatch = null;
+
+    const onMove = (ev) => {
+      const w = screenToWorld(ev.clientX, ev.clientY);
+      clearSnapHighlight();
+      targetMatch = findNearestPort(w.x, w.y, fromNode.id, 48);
+      let endX = w.x, endY = w.y;
+      if (targetMatch) {
+        endX = targetMatch.pos.x;
+        endY = targetMatch.pos.y;
+        const portEl = nodesLayer.querySelector(`[data-node-id="${targetMatch.node.id}"] .port[data-side="${targetMatch.side}"]`);
+        if (portEl) portEl.classList.add('snap-target');
+      }
+      tempEdge.setAttribute('d', `M ${startPos.x} ${startPos.y} L ${endX} ${endY}`);
+    };
+
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      tempEdge.style.display = 'none';
+      clearSnapHighlight();
+      if (targetMatch) {
+        const exists = state.edges.some(ed =>
+          ed.from === fromNode.id && ed.fromSide === fromSide &&
+          ed.to === targetMatch.node.id && ed.toSide === targetMatch.side
+        );
+        if (!exists) {
+          snapshot();
+          state.edges.push({
+            id: 'e' + (state.nextId++),
+            from: fromNode.id,
+            fromSide,
+            to: targetMatch.node.id,
+            toSide: targetMatch.side,
+            label: ''
+          });
+          renderEdges();
+          saveToStorage();
+        }
+      }
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  }
+
+  /* =========================================================
+   * 6. RIGHT-EDGE SYMBOL PALETTE (PULL + AUTO-EDIT)
+   * ========================================================= */
+  const palette = document.getElementById('palette');
+  const paletteList = document.getElementById('palette-list');
+
+  function buildPalette() {
+    paletteList.innerHTML = '';
+    SYMBOLS.forEach(sym => {
+      const item = document.createElement('div');
+      item.className = 'palette-item';
+      item.innerHTML = `
+        <div class="palette-thumb">${renderSymbolSVG(sym.id, 44, 28, '#f8fafc', '#334155')}</div>
+        <div class="palette-info">
+          <div class="palette-name">${sym.name}</div>
+          <div class="palette-sub">${sym.sub}</div>
+        </div>
+      `;
+
+      item.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        startPalettePull(e, sym);
+      });
+
+      paletteList.appendChild(item);
+    });
+  }
+
+  function startPalettePull(e, sym) {
+    const startX = e.clientX, startY = e.clientY;
+    let dragging = false;
+    let ghost = null;
+    let snapMatch = null;
+
+    const onMove = (ev) => {
+      if (!dragging && Math.hypot(ev.clientX - startX, ev.clientY - startY) > 6) {
+        dragging = true;
+        ghost = document.createElement('div');
+        ghost.className = 'drag-ghost';
+        ghost.innerHTML = renderSymbolSVG(sym.id, sym.minW, sym.minH, state.defaultColor);
+        document.body.appendChild(ghost);
+        if (window.innerWidth <= 768) palette.classList.remove('mobile-open');
+      }
+      if (dragging && ghost) {
+        ghost.style.left = ev.clientX + 'px';
+        ghost.style.top = ev.clientY + 'px';
+        clearSnapHighlight();
+        const cRect = canvasWrap.getBoundingClientRect();
+        if (ev.clientX >= cRect.left && ev.clientX <= cRect.right && ev.clientY >= cRect.top && ev.clientY <= cRect.bottom) {
+          const w = screenToWorld(ev.clientX, ev.clientY);
+          snapMatch = findNearestPort(w.x, w.y, null, 110);
+          if (snapMatch) {
+            const portEl = nodesLayer.querySelector(`[data-node-id="${snapMatch.node.id}"] .port[data-side="${snapMatch.side}"]`);
+            if (portEl) portEl.classList.add('snap-target');
+          }
+        } else {
+          snapMatch = null;
+        }
+      }
+    };
+
+    const onUp = (ev) => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      clearSnapHighlight();
+      if (ghost) ghost.remove();
+
+      const cRect = canvasWrap.getBoundingClientRect();
+      if (!dragging) {
+        snapshot();
+        let x, y;
+        const sel = state.nodes.find(n => n.id === state.selectedNodeId);
+        if (sel) {
+          x = sel.x;
+          y = sel.y + sel.h + 56;
+        } else {
+          const centerW = screenToWorld(cRect.left + cRect.width / 2, cRect.top + cRect.height / 2);
+          x = centerW.x - sym.minW / 2;
+          y = centerW.y - sym.minH / 2;
+        }
+        const newNode = createNodeObj(sym.id, x, y);
+        state.nodes.push(newNode);
+        if (sel) {
+          state.edges.push({
+            id: 'e' + (state.nextId++),
+            from: sel.id, fromSide: 'bottom',
+            to: newNode.id, toSide: 'top', label: ''
+          });
+        }
+        renderEdges();
+        startEditingNode(newNode.id);
+        saveToStorage();
+        return;
+      }
+
+      if (ev.clientX >= cRect.left && ev.clientX <= cRect.right && ev.clientY >= cRect.top && ev.clientY <= cRect.bottom) {
+        snapshot();
+        const w = screenToWorld(ev.clientX, ev.clientY);
+        const newNode = createNodeObj(sym.id, w.x - sym.minW / 2, w.y - sym.minH / 2);
+        state.nodes.push(newNode);
+        if (snapMatch) {
+          const opp = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' };
+          state.edges.push({
+            id: 'e' + (state.nextId++),
+            from: snapMatch.node.id,
+            fromSide: snapMatch.side,
+            to: newNode.id,
+            toSide: opp[snapMatch.side],
+            label: ''
+          });
+        }
+        renderEdges();
+        startEditingNode(newNode.id);
+        saveToStorage();
+      }
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  }
+
+  /* =========================================================
+   * 7. SAVE IMAGE (PURE FLOWCHART + WRAPPED TEXT ONLY)
+   * ========================================================= */
+  function saveFlowchartPNG() {
+    if (!state.nodes.length) {
+      showToast('Add some blocks before saving an image.');
+      return;
+    }
+    const pad = 44;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    state.nodes.forEach(n => {
+      minX = Math.min(minX, n.x);
+      minY = Math.min(minY, n.y);
+      maxX = Math.max(maxX, n.x + n.w);
+      maxY = Math.max(maxY, n.y + n.h);
+    });
+
+    const width = Math.ceil(maxX - minX + pad * 2);
+    const height = Math.ceil(maxY - minY + pad * 2);
+    const scale = 2;
+    const canvas = document.createElement('canvas');
+    canvas.width = width * scale;
+    canvas.height = height * scale;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(scale, scale);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+
+    const ox = -minX + pad;
+    const oy = -minY + pad;
+    const nodeMap = Object.fromEntries(state.nodes.map(n => [n.id, n]));
+    const laneOffsets = computeEdgeLaneOffsets(state.edges);
+
+    // Draw Routed Edges + Arrows + Edge Labels
+    state.edges.forEach(edge => {
+      const rawPts = computeRoutedPoints(edge, nodeMap, laneOffsets);
+      if (!rawPts) return;
+      const pts = rawPts.map(p => ({ x: p.x + ox, y: p.y + oy }));
+
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length - 1; i++) {
+        const prev = pts[i - 1], curr = pts[i], next = pts[i + 1];
+        const d1 = Math.hypot(curr.x - prev.x, curr.y - prev.y);
+        const d2 = Math.hypot(next.x - curr.x, next.y - curr.y);
+        const r = Math.min(10, d1 / 2, d2 / 2);
+        if (r < 1) { ctx.lineTo(curr.x, curr.y); continue; }
+        const pA = { x: curr.x - ((curr.x - prev.x) / d1) * r, y: curr.y - ((curr.y - prev.y) / d1) * r };
+        const pB = { x: curr.x + ((next.x - curr.x) / d2) * r, y: curr.y + ((next.y - curr.y) / d2) * r };
+        ctx.lineTo(pA.x, pA.y);
+        ctx.quadraticCurveTo(curr.x, curr.y, pB.x, pB.y);
+      }
+      const last = pts[pts.length - 1];
+      const prevLast = pts[pts.length - 2];
+      ctx.lineTo(last.x, last.y);
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 2.2;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+
+      const angle = Math.atan2(last.y - prevLast.y, last.x - prevLast.x);
+      const aLen = 10;
+      ctx.beginPath();
+      ctx.moveTo(last.x, last.y);
+      ctx.lineTo(last.x - aLen * Math.cos(angle - Math.PI / 6), last.y - aLen * Math.sin(angle - Math.PI / 6));
+      ctx.lineTo(last.x - aLen * Math.cos(angle + Math.PI / 6), last.y - aLen * Math.sin(angle + Math.PI / 6));
+      ctx.closePath();
+      ctx.fillStyle = '#475569';
+      ctx.fill();
+
+      if (edge.label) {
+        const mid = midpointOfPolyline(pts);
+        ctx.font = '600 12px system-ui, sans-serif';
+        const tw = ctx.measureText(edge.label).width + 14;
+        roundRectPath(ctx, mid.x - tw / 2, mid.y - 11, tw, 22, 4);
+        ctx.fillStyle = '#ffffff'; ctx.fill();
+        ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1; ctx.stroke();
+        ctx.fillStyle = '#334155';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(edge.label, mid.x, mid.y);
+      }
+    });
+
+    // Draw Nodes + Wrapped Text
+    state.nodes.forEach(n => {
+      const x = n.x + ox, y = n.y + oy;
+      const sym = SYMBOL_MAP[n.type] || SYMBOL_MAP.process;
+      if (n.type === 'subroutine' || n.type === 'database') {
+        sym.drawCanvas(ctx, x, y, n.w, n.h, n.color, '#334155');
+      } else {
+        sym.drawCanvas(ctx, x, y, n.w, n.h);
+        ctx.fillStyle = n.color;
+        ctx.fill();
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
+      const fs = n.fontSize || 14;
+      const ff = n.font || state.defaultFont;
+      ctx.font = `${fs}px ${ff}`;
+      ctx.fillStyle = '#0f172a';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      const maxTextW = Math.max(40, n.w - sym.padX * 2);
+      const lines = wrapCanvasText(ctx, n.text || '', maxTextW);
+      const lh = fs * 1.3;
+      const totalH = lines.length * lh;
+      let startY = y + n.h / 2 - totalH / 2 + lh / 2;
+      lines.forEach(line => {
+        ctx.fillText(line, x + n.w / 2, startY);
+        startY += lh;
+      });
+    });
+
+    const slug = (state.flowName || 'flowchart').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'flowchart';
+    const link = document.createElement('a');
+    link.download = `${slug}.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+    showToast(`Saved ${slug}.png`);
+  }
+
+  function saveFlowchartSVG() {
+    if (!state.nodes.length) {
+      showToast('Add some blocks before saving an SVG.');
+      return;
+    }
+    const pad = 44;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    state.nodes.forEach(n => {
+      minX = Math.min(minX, n.x);
+      minY = Math.min(minY, n.y);
+      maxX = Math.max(maxX, n.x + n.w);
+      maxY = Math.max(maxY, n.y + n.h);
+    });
+    const width = Math.ceil(maxX - minX + pad * 2);
+    const height = Math.ceil(maxY - minY + pad * 2);
+    const ox = -minX + pad, oy = -minY + pad;
+    const nodeMap = Object.fromEntries(state.nodes.map(n => [n.id, n]));
+    const laneOffsets = computeEdgeLaneOffsets(state.edges);
+
+    const esc = (str) => String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+    let svgParts = [
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
+      `<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#475569"/></marker></defs>`,
+      `<rect width="${width}" height="${height}" fill="#ffffff"/>`
+    ];
+
+    state.edges.forEach(edge => {
+      const rawPts = computeRoutedPoints(edge, nodeMap, laneOffsets);
+      if (!rawPts) return;
+      const pts = rawPts.map(p => ({ x: p.x + ox, y: p.y + oy }));
+      const d = pointsToRoundedSVGPath(pts, 10);
+      svgParts.push(`<path d="${d}" fill="none" stroke="#475569" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr)"/>`);
+      if (edge.label) {
+        const mid = midpointOfPolyline(pts);
+        const lw = Math.max(30, edge.label.length * 8 + 14);
+        svgParts.push(`<rect x="${mid.x - lw / 2}" y="${mid.y - 11}" width="${lw}" height="22" rx="4" fill="#ffffff" stroke="#cbd5e1"/>`);
+        svgParts.push(`<text x="${mid.x}" y="${mid.y}" font-family="system-ui, sans-serif" font-size="12" font-weight="600" fill="#334155" text-anchor="middle" dominant-baseline="central">${esc(edge.label)}</text>`);
+      }
+    });
+
+    const tmpCanvas = document.createElement('canvas');
+    const tmpCtx = tmpCanvas.getContext('2d');
+    state.nodes.forEach(n => {
+      const x = n.x + ox, y = n.y + oy;
+      const sym = SYMBOL_MAP[n.type] || SYMBOL_MAP.process;
+      const shapeInner = sym.svgMulti
+        ? sym.svgMulti(n.w, n.h, n.color, '#334155')
+        : `${sym.svgPath(n.w, n.h)} fill="${n.color}" stroke="#334155" stroke-width="2"/>`;
+      svgParts.push(`<g transform="translate(${x},${y})">${shapeInner}</g>`);
+
+      const fs = n.fontSize || 14;
+      const ff = n.font || state.defaultFont;
+      tmpCtx.font = `${fs}px ${ff}`;
+      const maxTextW = Math.max(40, n.w - sym.padX * 2);
+      const lines = wrapCanvasText(tmpCtx, n.text || '', maxTextW);
+      const lh = fs * 1.3;
+      const totalH = lines.length * lh;
+      let startY = y + n.h / 2 - totalH / 2 + lh / 2;
+      lines.forEach(line => {
+        svgParts.push(`<text x="${x + n.w / 2}" y="${startY}" font-family="${esc(ff)}" font-size="${fs}" fill="#0f172a" text-anchor="middle" dominant-baseline="central">${esc(line)}</text>`);
+        startY += lh;
+      });
+    });
+
+    svgParts.push('</svg>');
+    const blob = new Blob([svgParts.join('')], { type: 'image/svg+xml' });
+    const slug = (state.flowName || 'flowchart').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'flowchart';
+    const a = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    a.href = url;
+    a.download = `${slug}.svg`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast(`Saved ${slug}.svg`);
+  }
+
+  function autoLayoutFlowchart() {
+    if (!state.nodes.length) return;
+    snapshot();
+
+    const nodeMap = Object.fromEntries(state.nodes.map(n => [n.id, n]));
+    const inDeg = Object.fromEntries(state.nodes.map(n => [n.id, 0]));
+    state.edges.forEach(e => { if (inDeg[e.to] !== undefined) inDeg[e.to]++; });
+
+    let roots = state.nodes.filter(n => inDeg[n.id] === 0);
+    if (!roots.length) {
+      const startTerm = state.nodes.find(n => n.type === 'terminator');
+      roots = [startTerm || state.nodes.slice().sort((a, b) => a.y - b.y)[0]];
+    }
+
+    // 1. Identify back-edges (loops) via DFS so layering is a clean DAG
+    const vis = new Set(), onStack = new Set(), backEdges = new Set();
+    function dfs(id) {
+      vis.add(id); onStack.add(id);
+      state.edges.filter(e => e.from === id).forEach(ed => {
+        if (onStack.has(ed.to)) backEdges.add(ed.id);
+        else if (!vis.has(ed.to)) dfs(ed.to);
+      });
+      onStack.delete(id);
+    }
+    roots.forEach(r => { if (!vis.has(r.id)) dfs(r.id); });
+    state.nodes.forEach(n => { if (!vis.has(n.id)) dfs(n.id); });
+
+    // 2. Longest-path layering on non-back-edges
+    const level = Object.fromEntries(state.nodes.map(n => [n.id, 0]));
+    for (let pass = 0; pass < state.nodes.length; pass++) {
+      let changed = false;
+      state.edges.forEach(ed => {
+        if (backEdges.has(ed.id)) return;
+        if (level[ed.to] < level[ed.from] + 1) {
+          level[ed.to] = level[ed.from] + 1;
+          changed = true;
+        }
+      });
+      if (!changed) break;
+    }
+
+    // Push pure terminal 'End' nodes to the bottom layer if they have incoming edges
+    const maxLvl = Math.max(...Object.values(level));
+    state.nodes.forEach(n => {
+      const hasIn = state.edges.some(e => e.to === n.id && !backEdges.has(e.id));
+      const hasOut = state.edges.some(e => e.from === n.id && !backEdges.has(e.id));
+      if (n.type === 'terminator' && hasIn && !hasOut && level[n.id] < maxLvl) {
+        level[n.id] = maxLvl;
+      }
+    });
+
+    const rows = new Map();
+    state.nodes.forEach(n => {
+      const l = level[n.id];
+      if (!rows.has(l)) rows.set(l, []);
+      rows.get(l).push(n);
+    });
+
+    // 3. Position rows with parent-aligned X centers & de-overlap
+    const sortedLevels = [...rows.keys()].sort((a, b) => a - b);
+    const gapX = 56, gapY = 62;
+    let curY = 40;
+
+    sortedLevels.forEach(l => {
+      const row = rows.get(l);
+      // Compute target X center from incoming non-back-edge parents
+      const targets = new Map();
+      row.forEach(n => {
+        const parents = state.edges
+          .filter(e => e.to === n.id && !backEdges.has(e.id))
+          .map(e => nodeMap[e.from])
+          .filter(Boolean);
+        if (parents.length) {
+          const avgCX = parents.reduce((s, p) => s + p.x + p.w / 2, 0) / parents.length;
+          // Preserve relative branch offset if parent has multiple children in this row
+          const p0 = parents[0];
+          const siblings = state.edges.filter(e => e.from === p0.id && !backEdges.has(e.id) && level[e.to] === l);
+          if (siblings.length > 1) {
+            const sibIdx = siblings.findIndex(e => e.to === n.id);
+            const spread = (sibIdx - (siblings.length - 1) / 2) * 190;
+            targets.set(n.id, avgCX + spread);
+          } else {
+            targets.set(n.id, avgCX);
+          }
+        } else {
+          targets.set(n.id, n.x + n.w / 2);
+        }
+      });
+
+      row.sort((a, b) => targets.get(a.id) - targets.get(b.id));
+
+      // Place each node near its target CX, resolving horizontal overlaps
+      let maxH = 0;
+      row.forEach((n, idx) => {
+        let desiredX = Math.round(targets.get(n.id) - n.w / 2);
+        if (idx > 0) {
+          const prev = row[idx - 1];
+          desiredX = Math.max(desiredX, prev.x + prev.w + gapX);
+        }
+        n.x = desiredX;
+        n.y = Math.round(curY);
+        maxH = Math.max(maxH, n.h);
+      });
+      curY += maxH + gapY;
+    });
+
+    // 4. Auto-optimize connector ports (fromSide / toSide) for clean non-crossing lines
+    state.edges.forEach(ed => {
+      const fn = nodeMap[ed.from], tn = nodeMap[ed.to];
+      if (!fn || !tn) return;
+      const fcx = fn.x + fn.w / 2, fcy = fn.y + fn.h / 2;
+      const tcx = tn.x + tn.w / 2, tcy = tn.y + tn.h / 2;
+
+      if (backEdges.has(ed.id) || tcy < fcy - 20) {
+        // Loop / Back-edge: route along the side
+        const goRight = fcx >= tcx;
+        ed.fromSide = goRight ? 'right' : 'left';
+        ed.toSide = goRight ? 'right' : 'left';
+      } else if (Math.abs(tcy - fcy) < 40) {
+        ed.fromSide = tcx >= fcx ? 'right' : 'left';
+        ed.toSide = tcx >= fcx ? 'left' : 'right';
+      } else if (fn.type === 'decision' && Math.abs(tcx - fcx) > fn.w * 0.65) {
+        ed.fromSide = tcx > fcx ? 'right' : 'left';
+        ed.toSide = 'top';
+      } else {
+        ed.fromSide = 'bottom';
+        ed.toSide = 'top';
+      }
+    });
+
+    fitToScreen();
+    renderAll();
+    saveToStorage();
+    showToast('Flowchart tidied!');
+  }
+
+  function duplicateSelected() {
+    const ids = state.selectedNodeIds.size
+      ? [...state.selectedNodeIds]
+      : (state.selectedNodeId ? [state.selectedNodeId] : []);
+    if (!ids.length) return;
+    snapshot();
+    const idMap = {};
+    const newIds = new Set();
+    ids.forEach(oldId => {
+      const orig = state.nodes.find(n => n.id === oldId);
+      if (!orig) return;
+      const copy = {
+        ...JSON.parse(JSON.stringify(orig)),
+        id: 'n' + (state.nextId++),
+        x: orig.x + 34,
+        y: orig.y + 34
+      };
+      idMap[oldId] = copy.id;
+      newIds.add(copy.id);
+      state.nodes.push(copy);
+    });
+    state.edges.forEach(e => {
+      if (idMap[e.from] && idMap[e.to]) {
+        state.edges.push({
+          ...JSON.parse(JSON.stringify(e)),
+          id: 'e' + (state.nextId++),
+          from: idMap[e.from],
+          to: idMap[e.to]
+        });
+      }
+    });
+    state.selectedNodeIds = newIds;
+    state.selectedNodeId = [...newIds][0] || null;
+    renderAll();
+    saveToStorage();
+    showToast(`Duplicated ${newIds.size} block(s)`);
+  }
+
+  function loadTemplate(kind) {
+    snapshot();
+    state.flowId = 'flow_' + Date.now();
+    state.nodes = [];
+    state.edges = [];
+    if (kind === 'ifelse') {
+      state.flowName = 'If-Else Template';
+      const n1 = createNodeObj('terminator', 220, 40, 'Start', '#dcfce7');
+      const n2 = createNodeObj('io', 200, 130, 'Read Input X', '#dbeafe');
+      const n3 = createNodeObj('decision', 195, 230, 'Is X > 0?', '#fef3c7');
+      const n4 = createNodeObj('process', 80, 360, 'Process Positive', '#ede9fe');
+      const n5 = createNodeObj('process', 340, 360, 'Handle Negative', '#fee2e2');
+      const n6 = createNodeObj('terminator', 220, 470, 'End', '#dcfce7');
+      state.nodes.push(n1, n2, n3, n4, n5, n6);
+      state.edges.push(
+        { id: 'e' + (state.nextId++), from: n1.id, fromSide: 'bottom', to: n2.id, toSide: 'top', label: '' },
+        { id: 'e' + (state.nextId++), from: n2.id, fromSide: 'bottom', to: n3.id, toSide: 'top', label: '' },
+        { id: 'e' + (state.nextId++), from: n3.id, fromSide: 'left', to: n4.id, toSide: 'top', label: 'Yes' },
+        { id: 'e' + (state.nextId++), from: n3.id, fromSide: 'right', to: n5.id, toSide: 'top', label: 'No' },
+        { id: 'e' + (state.nextId++), from: n4.id, fromSide: 'bottom', to: n6.id, toSide: 'left', label: '' },
+        { id: 'e' + (state.nextId++), from: n5.id, fromSide: 'bottom', to: n6.id, toSide: 'right', label: '' }
+      );
+    } else if (kind === 'loop') {
+      state.flowName = 'While Loop Template';
+      const n1 = createNodeObj('terminator', 220, 40, 'Start', '#dcfce7');
+      const n2 = createNodeObj('preparation', 210, 130, 'Set i = 0', '#dbeafe');
+      const n3 = createNodeObj('decision', 205, 230, 'i < N?', '#fef3c7');
+      const n4 = createNodeObj('process', 400, 245, 'Run Body &\ni = i + 1', '#ede9fe');
+      const n5 = createNodeObj('terminator', 220, 375, 'End', '#dcfce7');
+      state.nodes.push(n1, n2, n3, n4, n5);
+      state.edges.push(
+        { id: 'e' + (state.nextId++), from: n1.id, fromSide: 'bottom', to: n2.id, toSide: 'top', label: '' },
+        { id: 'e' + (state.nextId++), from: n2.id, fromSide: 'bottom', to: n3.id, toSide: 'top', label: '' },
+        { id: 'e' + (state.nextId++), from: n3.id, fromSide: 'right', to: n4.id, toSide: 'left', label: 'Yes' },
+        { id: 'e' + (state.nextId++), from: n4.id, fromSide: 'top', to: n3.id, toSide: 'top', label: 'Loop' },
+        { id: 'e' + (state.nextId++), from: n3.id, fromSide: 'bottom', to: n5.id, toSide: 'top', label: 'No' }
+      );
+    } else {
+      state.flowName = 'Function Call Template';
+      const n1 = createNodeObj('terminator', 220, 40, 'Start', '#dcfce7');
+      const n2 = createNodeObj('io', 205, 130, 'Get Parameters', '#dbeafe');
+      const n3 = createNodeObj('subroutine', 205, 225, 'computeResult()', '#ede9fe');
+      const n4 = createNodeObj('display', 205, 320, 'Show Output', '#fef3c7');
+      const n5 = createNodeObj('terminator', 220, 420, 'End', '#dcfce7');
+      state.nodes.push(n1, n2, n3, n4, n5);
+      state.edges.push(
+        { id: 'e' + (state.nextId++), from: n1.id, fromSide: 'bottom', to: n2.id, toSide: 'top', label: '' },
+        { id: 'e' + (state.nextId++), from: n2.id, fromSide: 'bottom', to: n3.id, toSide: 'top', label: '' },
+        { id: 'e' + (state.nextId++), from: n3.id, fromSide: 'bottom', to: n4.id, toSide: 'top', label: '' },
+        { id: 'e' + (state.nextId++), from: n4.id, fromSide: 'bottom', to: n5.id, toSide: 'top', label: '' }
+      );
+    }
+    flowNameInput.value = state.flowName;
+    state.selectedNodeId = null;
+    state.selectedNodeIds.clear();
+    fitToScreen();
+    renderAll();
+    saveToStorage();
+    flowsModal.classList.remove('open');
+    showToast(`Loaded ${state.flowName}`);
+  }
+
+  /* =========================================================
+   * 8. INTERACTIVE EXECUTION ANIMATOR (PULSE + BRANCHES)
+   * ========================================================= */
+  const animBar = document.getElementById('anim-bar');
+  const animStatus = document.getElementById('anim-status');
+  const animBranches = document.getElementById('anim-branches');
+  const btnAnimPlay = document.getElementById('btn-anim-play');
+
+  const animState = {
+    open: false,
+    playing: false,
+    timer: null,
+    pulseRaf: null,
+    currentNodeId: null,
+    activeEdgeId: null,
+    visitedNodeIds: new Set(),
+    visitedEdgeIds: new Set(),
+    waitingBranch: false
+  };
+
+  function getStartNode() {
+    if (!state.nodes.length) return null;
+    const inDeg = Object.fromEntries(state.nodes.map(n => [n.id, 0]));
+    state.edges.forEach(e => { if (inDeg[e.to] !== undefined) inDeg[e.to]++; });
+    return state.nodes.find(n => n.type === 'terminator' && inDeg[n.id] === 0)
+      || state.nodes.find(n => inDeg[n.id] === 0)
+      || state.nodes.slice().sort((a, b) => a.y - b.y)[0];
+  }
+
+  function animatePulseAlongEdge(edgeId, duration, onDone) {
+    cancelAnimationFrame(animState.pulseRaf);
+    const pathEl = edgesContainer.querySelector(`[data-edge-id="${edgeId}"] .edge-path`);
+    if (!pathEl || typeof pathEl.getTotalLength !== 'function') {
+      animPulseDot.style.display = 'none';
+      onDone();
+      return;
+    }
+    const len = pathEl.getTotalLength();
+    const startT = performance.now();
+    animPulseDot.style.display = 'block';
+
+    function frame(now) {
+      if (!animState.open) { animPulseDot.style.display = 'none'; return; }
+      const p = Math.min(1, (now - startT) / duration);
+      const pt = pathEl.getPointAtLength(p * len);
+      animPulseDot.setAttribute('cx', pt.x);
+      animPulseDot.setAttribute('cy', pt.y);
+      if (p < 1) {
+        animState.pulseRaf = requestAnimationFrame(frame);
+      } else {
+        animPulseDot.style.display = 'none';
+        onDone();
+      }
+    }
+    animState.pulseRaf = requestAnimationFrame(frame);
+  }
+
+  const decisionModal = document.getElementById('decision-modal');
+  const decisionQuestion = document.getElementById('decision-question');
+  const decisionOptions = document.getElementById('decision-options');
+
+  function closeDecisionModal() {
+    decisionModal.classList.remove('open');
+  }
+
+  document.getElementById('btn-decision-close').addEventListener('click', closeDecisionModal);
+  document.getElementById('btn-decision-cancel').addEventListener('click', closeDecisionModal);
+
+  function enterNode(nodeId) {
+    animState.currentNodeId = nodeId;
+    animState.activeEdgeId = null;
+    animState.waitingBranch = false;
+    animBranches.classList.remove('open');
+    animBranches.innerHTML = '';
+    closeDecisionModal();
+
+    const node = state.nodes.find(n => n.id === nodeId);
+    const label = (node?.text || 'Step').replace(/\n/g, ' ');
+    const symName = SYMBOL_MAP[node?.type]?.name || 'Block';
+    animStatus.textContent = `${symName}: ${label}`;
+    renderNodes();
+    renderEdges();
+
+    const outgoing = state.edges.filter(e => e.from === nodeId);
+    if (outgoing.length > 1) {
+      pauseAnimation();
+      animState.waitingBranch = true;
+      animStatus.textContent = `Waiting for decision: ${label}`;
+      decisionQuestion.textContent = label || 'Choose a branch to continue:';
+      decisionOptions.innerHTML = '';
+      outgoing.forEach((ed, idx) => {
+        const target = state.nodes.find(n => n.id === ed.to);
+        const targetPreview = (target?.text || '').replace(/\n/g, ' ').slice(0, 22);
+        const bBtn = document.createElement('button');
+        bBtn.className = 'btn btn-primary';
+        bBtn.style.cssText = 'height:36px; padding:0 14px; font-size:13.5px;';
+        bBtn.textContent = ed.label ? `${ed.label} (${targetPreview})` : `Branch ${idx + 1}: ${targetPreview}`;
+        bBtn.addEventListener('click', () => {
+          closeDecisionModal();
+          takeEdge(ed, true);
+        });
+        decisionOptions.appendChild(bBtn);
+      });
+      decisionModal.classList.add('open');
+    } else if (outgoing.length === 0) {
+      pauseAnimation();
+      animStatus.textContent = `Completed at: ${label}`;
+    }
+  }
+
+  function takeEdge(edge, autoResume = false) {
+    animBranches.classList.remove('open');
+    animBranches.innerHTML = '';
+    closeDecisionModal();
+    animState.waitingBranch = false;
+    if (animState.currentNodeId) animState.visitedNodeIds.add(animState.currentNodeId);
+    animState.activeEdgeId = edge.id;
+    renderNodes();
+    renderEdges();
+
+    const speed = Math.min(650, (Number(document.getElementById('anim-speed').value) || 850) * 0.65);
+    animatePulseAlongEdge(edge.id, speed, () => {
+      animState.visitedEdgeIds.add(edge.id);
+      enterNode(edge.to);
+      if (autoResume && animState.open && !animState.waitingBranch) {
+        const nextOut = state.edges.filter(e => e.from === edge.to);
+        if (nextOut.length > 0) playAnimation();
+      }
+    });
+  }
+
+  function stepAnimation() {
+    if (!state.nodes.length) return;
+    if (!animState.currentNodeId) {
+      const start = getStartNode();
+      if (start) enterNode(start.id);
+      return;
+    }
+    const outgoing = state.edges.filter(e => e.from === animState.currentNodeId);
+    if (!outgoing.length) {
+      pauseAnimation();
+      animStatus.textContent = 'Flow Complete';
+      return;
+    }
+    takeEdge(outgoing[0]);
+  }
+
+  function playAnimation() {
+    if (!state.nodes.length) {
+      showToast('Add blocks to animate.');
+      return;
+    }
+    if (!animState.currentNodeId) {
+      const start = getStartNode();
+      if (start) enterNode(start.id);
+    }
+    if (animState.waitingBranch) return;
+    animState.playing = true;
+    btnAnimPlay.textContent = 'Pause';
+    clearInterval(animState.timer);
+    const delay = Number(document.getElementById('anim-speed').value) || 850;
+    animState.timer = setInterval(() => {
+      if (animState.waitingBranch) return;
+      const outgoing = state.edges.filter(e => e.from === animState.currentNodeId);
+      if (!outgoing.length) {
+        pauseAnimation();
+        return;
+      }
+      stepAnimation();
+    }, delay);
+  }
+
+  function pauseAnimation() {
+    animState.playing = false;
+    btnAnimPlay.textContent = 'Play';
+    clearInterval(animState.timer);
+  }
+
+  function resetAnimation() {
+    pauseAnimation();
+    cancelAnimationFrame(animState.pulseRaf);
+    animPulseDot.style.display = 'none';
+    animState.currentNodeId = null;
+    animState.activeEdgeId = null;
+    animState.visitedNodeIds.clear();
+    animState.visitedEdgeIds.clear();
+    animState.waitingBranch = false;
+    animBranches.classList.remove('open');
+    animBranches.innerHTML = '';
+    closeDecisionModal();
+    animStatus.textContent = 'Ready';
+    renderNodes();
+    renderEdges();
+  }
+
+  function openAnimator() {
+    animState.open = true;
+    animBar.classList.add('open');
+    resetAnimation();
+    playAnimation();
+  }
+
+  function closeAnimator() {
+    pauseAnimation();
+    cancelAnimationFrame(animState.pulseRaf);
+    animPulseDot.style.display = 'none';
+    animState.open = false;
+    animState.currentNodeId = null;
+    animState.activeEdgeId = null;
+    animState.visitedNodeIds.clear();
+    animState.visitedEdgeIds.clear();
+    animBranches.classList.remove('open');
+    closeDecisionModal();
+    animBar.classList.remove('open');
+    renderNodes();
+    renderEdges();
+  }
+
+  /* =========================================================
+   * 10. HELPERS, MODALS & TOOLBAR EVENTS
+   * ========================================================= */
+  let toastTimer = null;
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+  }
+
+  function fitToScreen() {
+    if (!state.nodes.length) {
+      state.panX = 80; state.panY = 50; state.zoom = 1;
+      updateTransform();
+      return;
+    }
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    state.nodes.forEach(n => {
+      minX = Math.min(minX, n.x);
+      minY = Math.min(minY, n.y);
+      maxX = Math.max(maxX, n.x + n.w);
+      maxY = Math.max(maxY, n.y + n.h);
+    });
+    const r = canvasWrap.getBoundingClientRect();
+    const cw = r.width - 80, ch = r.height - 80;
+    const bw = Math.max(100, maxX - minX), bh = Math.max(100, maxY - minY);
+    state.zoom = Math.max(0.25, Math.min(1.4, Math.min(cw / bw, ch / bh)));
+    state.panX = (r.width - bw * state.zoom) / 2 - minX * state.zoom;
+    state.panY = (r.height - bh * state.zoom) / 2 - minY * state.zoom;
+    updateTransform();
+  }
+
+  function deleteSelected() {
+    const ids = state.selectedNodeIds.size
+      ? state.selectedNodeIds
+      : (state.selectedNodeId ? new Set([state.selectedNodeId]) : null);
+    if (ids && ids.size) {
+      snapshot();
+      state.nodes = state.nodes.filter(n => !ids.has(n.id));
+      state.edges = state.edges.filter(e => !ids.has(e.from) && !ids.has(e.to));
+      state.selectedNodeId = null;
+      state.selectedNodeIds.clear();
+      renderAll();
+      saveToStorage();
+    } else if (state.selectedEdgeId) {
+      snapshot();
+      state.edges = state.edges.filter(e => e.id !== state.selectedEdgeId);
+      state.selectedEdgeId = null;
+      renderAll();
+      saveToStorage();
+    }
+  }
+
+  function applyColor(color) {
+    state.defaultColor = color;
+    document.querySelectorAll('.swatch').forEach(s => {
+      s.classList.toggle('active', s.dataset.color.toLowerCase() === color.toLowerCase());
+    });
+    const ids = state.selectedNodeIds.size ? [...state.selectedNodeIds] : (state.selectedNodeId ? [state.selectedNodeId] : []);
+    if (ids.length) {
+      snapshot();
+      ids.forEach(id => {
+        const n = state.nodes.find(x => x.id === id);
+        if (n) n.color = color;
+      });
+      renderNodes();
+      saveToStorage();
+    }
+  }
+
+  let editingEdgeId = null;
+  function openEdgeLabelModal(edgeId) {
+    const edge = state.edges.find(e => e.id === edgeId);
+    if (!edge) return;
+    editingEdgeId = edgeId;
+    const inp = document.getElementById('edge-label-input');
+    inp.value = edge.label || '';
+    document.getElementById('edge-label-modal').classList.add('open');
+    setTimeout(() => inp.focus(), 50);
+  }
+  function closeEdgeLabelModal() {
+    document.getElementById('edge-label-modal').classList.remove('open');
+    editingEdgeId = null;
+  }
+
+  function buildGuideModal() {
+    const grid = document.getElementById('guide-grid');
+    grid.innerHTML = SYMBOLS.map(s => `
+      <div class="guide-card">
+        <div class="guide-thumb">${renderSymbolSVG(s.id, 54, 34, '#eef2ff', '#4f46e5')}</div>
+        <div>
+          <h3>${s.name}</h3>
+          <p>${s.desc}</p>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function renderFlowsList() {
+    const list = document.getElementById('flows-list');
+    const lib = getLibrary();
+    if (!lib.length) {
+      list.innerHTML = '<p style="font-size:13px; color:var(--text-muted); padding:8px 0;">No saved flowcharts yet. Click <strong>Save Current</strong> to keep this flowchart for future use.</p>';
+      return;
+    }
+    list.innerHTML = '';
+    lib.forEach(item => {
+      const row = document.createElement('div');
+      row.className = 'flow-item';
+      row.innerHTML = `
+        <div class="flow-item-meta">
+          <h3></h3>
+          <span>${(item.nodes || []).length} blocks · ${item.updatedAt || ''}</span>
+        </div>
+        <div class="flow-item-actions">
+          <button class="btn btn-primary" data-act="load" style="height:28px; font-size:12px;">Open</button>
+          <button class="btn btn-danger" data-act="del" style="height:28px; font-size:12px;">Delete</button>
+        </div>
+      `;
+      row.querySelector('h3').textContent = item.name;
+      row.querySelector('[data-act="load"]').addEventListener('click', () => {
+        snapshot();
+        state.flowId = item.id;
+        state.flowName = item.name;
+        flowNameInput.value = item.name;
+        state.nodes = JSON.parse(JSON.stringify(item.nodes || []));
+        state.edges = JSON.parse(JSON.stringify(item.edges || []));
+        state.nextId = item.nextId || (state.nodes.length + 10);
+        state.selectedNodeId = null;
+        state.selectedEdgeId = null;
+        state.nodes.forEach(autoSizeNode);
+        fitToScreen();
+        renderAll();
+        saveToStorage();
+        document.getElementById('flows-modal').classList.remove('open');
+        showToast(`Loaded "${item.name}"`);
+      });
+      row.querySelector('[data-act="del"]').addEventListener('click', () => {
+        const updated = getLibrary().filter(f => f.id !== item.id);
+        setLibrary(updated);
+        renderFlowsList();
+        showToast(`Deleted "${item.name}"`);
+      });
+      list.appendChild(row);
+    });
+  }
+
+  // Flowchart Name & Library Events
+  flowNameInput.addEventListener('input', () => {
+    state.flowName = flowNameInput.value;
+    saveToStorage();
+  });
+
+  const flowsModal = document.getElementById('flows-modal');
+  document.getElementById('btn-flows').addEventListener('click', () => {
+    renderFlowsList();
+    flowsModal.classList.add('open');
+  });
+  document.getElementById('btn-flows-close').addEventListener('click', () => flowsModal.classList.remove('open'));
+  document.getElementById('btn-flows-done').addEventListener('click', () => flowsModal.classList.remove('open'));
+  document.getElementById('btn-flow-save-now').addEventListener('click', () => {
+    saveCurrentToLibrary(false);
+    renderFlowsList();
+  });
+  document.getElementById('btn-flow-new').addEventListener('click', () => {
+    snapshot();
+    state.flowId = 'flow_' + Date.now();
+    state.flowName = 'Untitled Flowchart';
+    flowNameInput.value = state.flowName;
+    state.nodes = [];
+    state.edges = [];
+    state.selectedNodeId = null;
+    state.selectedEdgeId = null;
+    renderAll();
+    saveToStorage();
+    flowsModal.classList.remove('open');
+    showToast('Started new blank flowchart');
+  });
+  document.getElementById('btn-flow-export-json').addEventListener('click', () => {
+    const payload = JSON.stringify({
+      flowName: state.flowName,
+      nodes: state.nodes,
+      edges: state.edges,
+      nextId: state.nextId
+    }, null, 2);
+    const blob = new Blob([payload], { type: 'application/json' });
+    const a = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    a.href = url;
+    const slug = (state.flowName || 'flowchart').toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'flowchart';
+    a.download = `${slug}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast(`Exported ${slug}.json`);
+  });
+  const importJsonInput = document.getElementById('file-import-json');
+  document.getElementById('btn-flow-import-json').addEventListener('click', () => importJsonInput.click());
+  importJsonInput.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const data = JSON.parse(ev.target.result);
+        if (!Array.isArray(data.nodes)) throw new Error('Invalid');
+        snapshot();
+        state.flowId = 'flow_' + Date.now();
+        state.flowName = data.flowName || file.name.replace(/\.json$/i, '');
+        flowNameInput.value = state.flowName;
+        state.nodes = data.nodes;
+        state.edges = data.edges || [];
+        state.nextId = data.nextId || (state.nodes.length + 10);
+        state.nodes.forEach(autoSizeNode);
+        fitToScreen();
+        renderAll();
+        saveCurrentToLibrary(true);
+        flowsModal.classList.remove('open');
+        showToast(`Imported "${state.flowName}"`);
+      } catch (_) {
+        showToast('Could not read JSON flowchart file.');
+      }
+    };
+    reader.readAsText(file);
+    importJsonInput.value = '';
+  });
+
+  // Wire Toolbar Controls
+  document.getElementById('btn-select-mode').addEventListener('click', () => {
+    state.mode = 'select';
+    canvasWrap.classList.remove('connect-mode');
+    document.getElementById('btn-select-mode').classList.add('active');
+    document.getElementById('btn-connect-mode').classList.remove('active');
+  });
+
+  document.getElementById('btn-connect-mode').addEventListener('click', () => {
+    state.mode = 'connect';
+    canvasWrap.classList.add('connect-mode');
+    document.getElementById('btn-connect-mode').classList.add('active');
+    document.getElementById('btn-select-mode').classList.remove('active');
+    showToast('Drag from any blue dot on a block to another block');
+  });
+
+  document.getElementById('btn-undo').addEventListener('click', undo);
+  document.getElementById('btn-redo').addEventListener('click', redo);
+
+  document.querySelectorAll('.swatch').forEach(sw => {
+    sw.addEventListener('click', () => applyColor(sw.dataset.color));
+  });
+  document.getElementById('custom-color').addEventListener('input', (e) => applyColor(e.target.value));
+
+  document.getElementById('font-family').addEventListener('change', (e) => {
+    state.defaultFont = e.target.value;
+    const ids = state.selectedNodeIds.size ? [...state.selectedNodeIds] : (state.selectedNodeId ? [state.selectedNodeId] : []);
+    if (ids.length) {
+      snapshot();
+      ids.forEach(id => {
+        const n = state.nodes.find(x => x.id === id);
+        if (n) { n.font = e.target.value; autoSizeNode(n); }
+      });
+      renderAll();
+      saveToStorage();
+    }
+  });
+
+  document.getElementById('font-size').addEventListener('change', (e) => {
+    state.defaultFontSize = Number(e.target.value);
+    const ids = state.selectedNodeIds.size ? [...state.selectedNodeIds] : (state.selectedNodeId ? [state.selectedNodeId] : []);
+    if (ids.length) {
+      snapshot();
+      ids.forEach(id => {
+        const n = state.nodes.find(x => x.id === id);
+        if (n) { n.fontSize = Number(e.target.value); autoSizeNode(n); }
+      });
+      renderAll();
+      saveToStorage();
+    }
+  });
+
+  document.getElementById('btn-edit-text').addEventListener('click', () => {
+    if (state.selectedNodeId) startEditingNode(state.selectedNodeId);
+    else if (state.selectedEdgeId) openEdgeLabelModal(state.selectedEdgeId);
+  });
+  document.getElementById('btn-delete-selected').addEventListener('click', deleteSelected);
+
+  document.getElementById('btn-zoom-in').addEventListener('click', () => {
+    const r = canvasWrap.getBoundingClientRect();
+    setZoomAt(state.zoom * 1.18, r.left + r.width / 2, r.top + r.height / 2);
+  });
+  document.getElementById('btn-zoom-out').addEventListener('click', () => {
+    const r = canvasWrap.getBoundingClientRect();
+    setZoomAt(state.zoom * 0.85, r.left + r.width / 2, r.top + r.height / 2);
+  });
+  zoomReadout.addEventListener('click', () => {
+    const r = canvasWrap.getBoundingClientRect();
+    setZoomAt(1, r.left + r.width / 2, r.top + r.height / 2);
+  });
+  document.getElementById('btn-fit').addEventListener('click', fitToScreen);
+
+  document.getElementById('btn-save-img').addEventListener('click', saveFlowchartPNG);
+  document.getElementById('btn-save-svg').addEventListener('click', saveFlowchartSVG);
+  document.getElementById('btn-auto-layout').addEventListener('click', autoLayoutFlowchart);
+  document.getElementById('btn-duplicate').addEventListener('click', duplicateSelected);
+  document.getElementById('tpl-ifelse').addEventListener('click', () => loadTemplate('ifelse'));
+  document.getElementById('tpl-loop').addEventListener('click', () => loadTemplate('loop'));
+  document.getElementById('tpl-func').addEventListener('click', () => loadTemplate('func'));
+
+  const clearModal = document.getElementById('clear-modal');
+  document.getElementById('btn-clear').addEventListener('click', () => clearModal.classList.add('open'));
+  document.getElementById('btn-clear-close').addEventListener('click', () => clearModal.classList.remove('open'));
+  document.getElementById('btn-clear-cancel').addEventListener('click', () => clearModal.classList.remove('open'));
+  document.getElementById('btn-clear-confirm').addEventListener('click', () => {
+    snapshot();
+    state.nodes = [];
+    state.edges = [];
+    state.selectedNodeId = null;
+    state.selectedNodeIds.clear();
+    state.selectedEdgeId = null;
+    clearModal.classList.remove('open');
+    renderAll();
+    saveToStorage();
+  });
+
+  const guideModal = document.getElementById('guide-modal');
+  document.getElementById('btn-guide').addEventListener('click', () => guideModal.classList.add('open'));
+  document.getElementById('btn-guide-close').addEventListener('click', () => guideModal.classList.remove('open'));
+  document.getElementById('btn-guide-ok').addEventListener('click', () => guideModal.classList.remove('open'));
+
+  document.getElementById('btn-edge-label-close').addEventListener('click', closeEdgeLabelModal);
+  document.getElementById('btn-edge-label-cancel').addEventListener('click', closeEdgeLabelModal);
+  document.getElementById('btn-edge-label-save').addEventListener('click', () => {
+    const edge = state.edges.find(e => e.id === editingEdgeId);
+    if (edge) {
+      snapshot();
+      edge.label = document.getElementById('edge-label-input').value.trim();
+      renderEdges();
+      saveToStorage();
+    }
+    closeEdgeLabelModal();
+  });
+
+  document.getElementById('btn-animate').addEventListener('click', () => {
+    if (animState.open) closeAnimator(); else openAnimator();
+  });
+  btnAnimPlay.addEventListener('click', () => {
+    if (animState.playing) pauseAnimation(); else playAnimation();
+  });
+  document.getElementById('btn-anim-step').addEventListener('click', () => {
+    pauseAnimation();
+    stepAnimation();
+  });
+  document.getElementById('btn-anim-reset').addEventListener('click', resetAnimation);
+  document.getElementById('anim-speed').addEventListener('change', () => {
+    if (animState.playing) playAnimation();
+  });
+  document.getElementById('btn-anim-close').addEventListener('click', closeAnimator);
+
+  const btnPaletteClose = document.getElementById('btn-palette-close');
+  document.getElementById('btn-palette-toggle').addEventListener('click', () => {
+    palette.classList.add('mobile-open');
+    btnPaletteClose.style.display = 'inline-flex';
+  });
+  btnPaletteClose.addEventListener('click', () => {
+    palette.classList.remove('mobile-open');
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (state.editingNodeId || document.activeElement.tagName === 'INPUT') return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      if (e.shiftKey) redo(); else undo();
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
+      e.preventDefault();
+      duplicateSelected();
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+      e.preventDefault();
+      redo();
+    } else if (e.key === 'Delete' || e.key === 'Backspace') {
+      deleteSelected();
+    }
+  });
+
+  /* =========================================================
+   * 11. INIT
+   * ========================================================= */
+  buildPalette();
+  buildGuideModal();
+  loadFromStorage();
+  renderAll();
+  updateHistoryButtons();
+  requestAnimationFrame(fitToScreen);
+})();
+</script>
+</body>
+</html>
