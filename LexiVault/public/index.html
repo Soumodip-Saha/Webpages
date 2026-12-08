@@ -1,0 +1,3046 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>LexiVault — AI Dictionary & Translator</title>
+  <link rel="manifest" href="manifest.json" />
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --surface: #131823;
+      --surface-2: #1b2232;
+      --surface-hover: #212a3d;
+      --border: #263046;
+      --emerald: #10b981;
+      --emerald-dark: #059669;
+      --emerald-soft: rgba(16, 185, 129, 0.14);
+      --indigo: #6366f1;
+      --indigo-soft: rgba(99, 102, 241, 0.16);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.15);
+      --danger: #ef4444;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      overscroll-behavior-y: contain;
+    }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      max-width: 680px;
+      margin: 0 auto;
+      background: var(--bg);
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      position: relative;
+    }
+
+    /* Refined Slate + Emerald Header */
+    .topbar {
+      background: linear-gradient(135deg, #0f172a 0%, #102622 100%);
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+      height: 60px;
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+      z-index: 20;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, var(--emerald), #34d399);
+      color: #052e16;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 14px;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+    }
+
+    .topbar-title {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .user-pill {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .user-pill:hover {
+      border-color: var(--emerald);
+      background: var(--surface-hover);
+    }
+
+    .user-pill.unset {
+      border-style: dashed;
+      border-color: var(--emerald);
+      color: #6ee7b7;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .icon-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .icon-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+    }
+
+    .icon-btn.danger:hover {
+      background: rgba(239, 68, 68, 0.16);
+      color: #fca5a5;
+    }
+
+    /* Main Scrollable Content */
+    .main-content {
+      flex: 1;
+      overflow-y: auto;
+      padding-bottom: 80px;
+    }
+
+    .search-section {
+      padding: 16px;
+    }
+
+    /* Mode Segmented Switch (Dictionary | Translate) */
+    .mode-switch {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 3px;
+      margin-bottom: 12px;
+      gap: 3px;
+    }
+
+    .mode-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s;
+    }
+
+    .mode-btn.active {
+      background: var(--surface-2);
+      color: var(--text);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+    }
+
+    .mode-btn.active[data-mode="dictionary"] {
+      color: #6ee7b7;
+    }
+
+    .mode-btn.active[data-mode="translate"] {
+      color: #a5b4fc;
+    }
+
+    /* Search Bar */
+    .search-box-wrap {
+      position: relative;
+    }
+
+    .search-form {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .search-input-wrap {
+      position: relative;
+      flex: 1;
+    }
+
+    .search-input {
+      width: 100%;
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      color: var(--text);
+      border-radius: var(--radius);
+      padding: 12px 38px 12px 14px;
+      font-size: 15.5px;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .search-input:focus {
+      border-color: var(--emerald);
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.14);
+    }
+
+    .clear-input-btn {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 4px;
+      display: none;
+    }
+
+    .clear-input-btn.visible {
+      display: inline-flex;
+    }
+
+    .search-submit-btn {
+      background: linear-gradient(135deg, var(--emerald), var(--emerald-dark));
+      color: #fff;
+      border: none;
+      border-radius: var(--radius);
+      padding: 12px 18px;
+      font-size: 14.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25);
+      transition: transform 0.1s, opacity 0.15s;
+    }
+
+    .search-submit-btn.translate-theme {
+      background: linear-gradient(135deg, var(--indigo), #4f46e5);
+      box-shadow: 0 4px 12px rgba(99, 102, 241, 0.28);
+    }
+
+    .search-submit-btn:active {
+      transform: scale(0.98);
+    }
+
+    .search-submit-btn:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    /* Translate Target Bar */
+    .translate-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 10px;
+      padding: 8px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .translate-select {
+      flex: 1;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 13.5px;
+      font-weight: 500;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .translate-select:focus {
+      border-color: var(--indigo);
+    }
+
+    /* Autocomplete Dropdown */
+    .autocomplete-list {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      right: 0;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.55);
+      z-index: 30;
+      overflow: hidden;
+      display: none;
+    }
+
+    .autocomplete-list.open {
+      display: block;
+    }
+
+    .autocomplete-item {
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+      border-bottom: 1px solid var(--border);
+      font-size: 14px;
+    }
+
+    .autocomplete-item:last-child {
+      border-bottom: none;
+    }
+
+    .autocomplete-item:hover {
+      background: var(--surface-hover);
+    }
+
+    .autocomplete-lang {
+      font-size: 11.5px;
+      color: #6ee7b7;
+      background: var(--emerald-soft);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    /* Language Pills */
+    .lang-pills {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 12px 0 4px;
+      scrollbar-width: none;
+    }
+
+    .lang-pills::-webkit-scrollbar {
+      display: none;
+    }
+
+    .lang-pill {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+
+    .lang-pill:hover {
+      border-color: #3b4764;
+      color: var(--text);
+    }
+
+    .lang-pill.active {
+      background: var(--emerald-soft);
+      border-color: rgba(16, 185, 129, 0.55);
+      color: #6ee7b7;
+    }
+
+    /* Quick Bookmarks Preview Section (shown when nothing is searched) */
+    .quick-bookmarks {
+      margin-top: 18px;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .section-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .section-link {
+      background: transparent;
+      border: none;
+      color: #6ee7b7;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 2px 4px;
+    }
+
+    .bookmark-preview-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 10px;
+    }
+
+    .bm-preview-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, transform 0.12s;
+      text-align: left;
+    }
+
+    .bm-preview-card:hover {
+      border-color: rgba(16, 185, 129, 0.5);
+      background: var(--surface-2);
+      transform: translateY(-1px);
+    }
+
+    .bm-preview-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 5px;
+    }
+
+    .bm-preview-word {
+      font-size: 15.5px;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .bm-preview-lang {
+      font-size: 11px;
+      font-weight: 600;
+      color: #6ee7b7;
+      background: var(--emerald-soft);
+      padding: 2px 7px;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+
+    .bm-preview-snippet {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      line-height: 1.4;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* Definition & Translation Cards */
+    .def-card {
+      margin-top: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.25);
+      animation: fadeIn 0.18s ease-out;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .def-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .def-word {
+      font-size: 24px;
+      font-weight: 700;
+      margin: 0;
+      line-height: 1.2;
+      word-break: break-word;
+    }
+
+    .def-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+      flex-wrap: wrap;
+    }
+
+    .badge-lang {
+      background: var(--emerald-soft);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+
+    .badge-indigo {
+      background: var(--indigo-soft);
+      color: #a5b4fc;
+      border: 1px solid rgba(99, 102, 241, 0.35);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+
+    .badge-pos {
+      color: var(--text-muted);
+      font-size: 12.5px;
+      font-style: italic;
+    }
+
+    .badge-cache {
+      color: var(--text-muted);
+      font-size: 11px;
+      background: var(--surface-2);
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
+
+    .bookmark-btn {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      border-radius: 10px;
+      padding: 8px 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      flex-shrink: 0;
+    }
+
+    .bookmark-btn:hover {
+      border-color: var(--amber);
+      color: #fcd34d;
+    }
+
+    .bookmark-btn.saved {
+      background: var(--amber-soft);
+      border-color: rgba(245, 158, 11, 0.5);
+      color: #fbbf24;
+    }
+
+    .def-block {
+      margin-top: 16px;
+    }
+
+    .def-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .def-text {
+      font-size: 15.5px;
+      line-height: 1.55;
+      color: var(--text);
+      margin: 0;
+    }
+
+    .syn-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .syn-chip {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .syn-chip:hover {
+      border-color: var(--emerald);
+      background: var(--surface-hover);
+    }
+
+    .ipa-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+      color: #a5b4fc;
+      background: var(--indigo-soft);
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+
+    .speak-btn {
+      background: transparent;
+      border: none;
+      color: #a5b4fc;
+      cursor: pointer;
+      padding: 0 2px;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .meaning-list {
+      margin: 0;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .meaning-item {
+      font-size: 15px;
+      line-height: 1.5;
+      color: var(--text);
+    }
+
+    .meaning-ex {
+      margin-top: 3px;
+      font-size: 13.5px;
+      font-style: italic;
+      color: var(--text-muted);
+    }
+
+    .etymology-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13.5px;
+      line-height: 1.5;
+      color: #cbd5e1;
+    }
+
+    .example-box {
+      background: var(--surface-2);
+      border-left: 3px solid var(--emerald);
+      padding: 10px 12px;
+      border-radius: 0 10px 10px 0;
+      font-size: 14.5px;
+      line-height: 1.5;
+      color: #e2e8f0;
+    }
+
+    .error-card {
+      margin-top: 14px;
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      border-radius: var(--radius);
+      padding: 14px;
+      color: #fca5a5;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    /* List Views (History & Bookmarks) */
+    .list-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      gap: 10px;
+    }
+
+    .list-filter-input {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 9px;
+      padding: 8px 11px;
+      font-size: 13.5px;
+      outline: none;
+    }
+
+    .list-filter-input:focus {
+      border-color: var(--emerald);
+    }
+
+    .list-count {
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .word-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+
+    .word-row:hover {
+      background: rgba(255, 255, 255, 0.035);
+    }
+
+    .word-row-main {
+      min-width: 0;
+      flex: 1;
+      padding-right: 12px;
+    }
+
+    .word-row-title {
+      font-size: 15.5px;
+      font-weight: 600;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .word-row-lang {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #6ee7b7;
+      background: var(--emerald-soft);
+      padding: 1px 7px;
+      border-radius: 6px;
+    }
+
+    .word-row-time {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .row-checkbox {
+      width: 19px;
+      height: 19px;
+      accent-color: var(--emerald);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 36px 20px;
+      color: var(--text-muted);
+      font-size: 14px;
+      line-height: 1.55;
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: 14px;
+      margin: 14px 0;
+    }
+
+    /* Bottom Navigation */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 680px;
+      height: 64px;
+      background: rgba(19, 24, 35, 0.96);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid var(--border);
+      display: flex;
+      z-index: 25;
+    }
+
+    .nav-tab {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      position: relative;
+      transition: color 0.15s;
+    }
+
+    .nav-tab.active {
+      color: #6ee7b7;
+    }
+
+    .nav-badge {
+      position: absolute;
+      top: 7px;
+      right: calc(50% - 24px);
+      background: var(--emerald);
+      color: #052e16;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 1px 5px;
+      border-radius: 999px;
+      min-width: 16px;
+      text-align: center;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 420px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.6);
+    }
+
+    .modal h2 {
+      margin: 0 0 8px;
+      font-size: 18px;
+    }
+
+    .modal p {
+      margin: 0 0 14px;
+      font-size: 13.5px;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .field-input {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 9px;
+      padding: 10px 12px;
+      font-size: 14px;
+      margin-bottom: 14px;
+      outline: none;
+    }
+
+    .field-input:focus {
+      border-color: var(--emerald);
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .btn-secondary {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 9px;
+      padding: 9px 14px;
+      font-size: 13.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      background: var(--emerald);
+      border: none;
+      color: #052e16;
+      border-radius: 9px;
+      padding: 9px 14px;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .quiz-btn {
+      background: var(--emerald-soft);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      color: #6ee7b7;
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .quiz-btn:hover {
+      background: rgba(16, 185, 129, 0.24);
+    }
+
+    .flashcard-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px 18px;
+      text-align: center;
+      min-height: 190px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      margin: 12px 0;
+    }
+
+    .flashcard-word {
+      font-size: 26px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .flashcard-answer {
+      text-align: left;
+      width: 100%;
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+      margin-top: 6px;
+      font-size: 14px;
+      line-height: 1.5;
+      color: #cbd5e1;
+    }
+
+    .qna-wrap {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    .qna-form {
+      display: flex;
+      gap: 8px;
+    }
+
+    .qna-input {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 9px;
+      padding: 8px 11px;
+      font-size: 13.5px;
+      outline: none;
+    }
+
+    .qna-input:focus {
+      border-color: var(--emerald);
+    }
+
+    .qna-list {
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .qna-item {
+      background: var(--surface-2);
+      border-radius: 9px;
+      padding: 9px 11px;
+      font-size: 13.5px;
+      line-height: 1.45;
+    }
+
+    .qna-q {
+      color: #6ee7b7;
+      font-weight: 600;
+      margin-bottom: 3px;
+    }
+
+    .qna-a {
+      color: #e2e8f0;
+    }
+
+    .range-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .range-row input[type="range"] {
+      flex: 1;
+      accent-color: var(--emerald);
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 14px;
+      cursor: pointer;
+    }
+
+    .toggle-row input {
+      accent-color: var(--emerald);
+    }
+
+    .divider-line {
+      height: 1px;
+      background: var(--border);
+      margin: 12px 0;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 78px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      border: 1px solid var(--border);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
+      z-index: 60;
+      display: none;
+      max-width: 90%;
+      text-align: center;
+    }
+
+    .toast.show {
+      display: block;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top App Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="backBtn" class="icon-btn hidden" title="Back">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        </button>
+        <span id="brandMark" class="brand-mark">LV</span>
+        <span id="topbarTitle" class="topbar-title">LexiVault</span>
+        <button id="userPillBtn" class="user-pill unset" title="Set Username">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <span id="activeUsernameLabel">Set Username</span>
+        </button>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="deleteSelectedBtn" class="icon-btn danger hidden" title="Delete selected">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+        </button>
+        <button id="exportSelectedBtn" class="icon-btn hidden" title="Export selected">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        </button>
+        <button id="shareSelectedBtn" class="icon-btn hidden" title="Share selected">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+        </button>
+        <button id="syncBtn" class="icon-btn" title="Sync with Cloud">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+        </button>
+        <button id="settingsBtn" class="icon-btn" title="Settings">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- SEARCH & TRANSLATE TAB -->
+      <section id="viewSearch" class="search-section">
+        <div class="mode-switch">
+          <button type="button" class="mode-btn active" data-mode="dictionary">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            Dictionary
+          </button>
+          <button type="button" class="mode-btn" data-mode="translate">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 8l6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+            Translate
+          </button>
+          <button type="button" class="mode-btn" data-mode="phrase">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            Phrase
+          </button>
+        </div>
+
+        <div class="search-box-wrap">
+          <form id="searchForm" class="search-form" autocomplete="off">
+            <div class="search-input-wrap">
+              <input id="searchInput" class="search-input" type="text" inputmode="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search any word in any language..." />
+              <button id="clearSearchBtn" type="button" class="clear-input-btn" title="Clear">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+            </div>
+            <button id="searchSubmitBtn" class="search-submit-btn" type="submit">Lookup</button>
+          </form>
+          <div id="autocompleteList" class="autocomplete-list"></div>
+        </div>
+
+        <!-- Target Language Bar (shown in Translate mode) -->
+        <div id="translateBar" class="translate-bar hidden">
+          <span>Translate to:</span>
+          <select id="targetLangSelect" class="translate-select">
+            <option value="English">English</option>
+            <option value="Bengali">Bengali</option>
+            <option value="Hindi">Hindi</option>
+            <option value="German">German</option>
+            <option value="French">French</option>
+            <option value="Spanish">Spanish</option>
+            <option value="Italian">Italian</option>
+            <option value="Portuguese">Portuguese</option>
+            <option value="Japanese">Japanese</option>
+            <option value="Korean">Korean</option>
+            <option value="Arabic">Arabic</option>
+            <option value="Russian">Russian</option>
+            <option value="Chinese">Chinese (Mandarin)</option>
+          </select>
+        </div>
+
+        <!-- Source / Filter Language Pills -->
+        <div id="langPills" class="lang-pills">
+          <button type="button" class="lang-pill active" data-lang="Auto">Auto-Detect</button>
+          <button type="button" class="lang-pill" data-lang="English">English</button>
+          <button type="button" class="lang-pill" data-lang="German">German</button>
+          <button type="button" class="lang-pill" data-lang="French">French</button>
+          <button type="button" class="lang-pill" data-lang="Spanish">Spanish</button>
+          <button type="button" class="lang-pill" data-lang="Italian">Italian</button>
+          <button type="button" class="lang-pill" data-lang="Portuguese">Portuguese</button>
+          <button type="button" class="lang-pill" data-lang="Bengali">Bengali</button>
+          <button type="button" class="lang-pill" data-lang="Hindi">Hindi</button>
+          <button type="button" class="lang-pill" data-lang="Japanese">Japanese</button>
+          <button type="button" class="lang-pill" data-lang="Korean">Korean</button>
+          <button type="button" class="lang-pill" data-lang="Arabic">Arabic</button>
+          <button type="button" class="lang-pill" data-lang="Russian">Russian</button>
+          <button type="button" class="lang-pill" data-lang="Chinese">Chinese</button>
+        </div>
+
+        <div id="resultContainer"></div>
+      </section>
+
+      <!-- HISTORY TAB -->
+      <section id="viewHistory" class="hidden">
+        <div class="list-toolbar">
+          <input id="historyFilterInput" class="list-filter-input" type="text" placeholder="Filter history by word or language..." />
+          <button id="selectAllHistoryBtn" class="quiz-btn" type="button">Select All</button>
+          <span id="historyCountLabel" class="list-count">0 words</span>
+        </div>
+        <div id="historyList"></div>
+      </section>
+
+      <!-- BOOKMARKS TAB -->
+      <section id="viewBookmarks" class="hidden">
+        <div class="list-toolbar">
+          <input id="bookmarksFilterInput" class="list-filter-input" type="text" placeholder="Filter bookmarks by word or language..." />
+          <button id="selectAllBookmarksBtn" class="quiz-btn" type="button">Select All</button>
+          <span id="bookmarksCountLabel" class="list-count">0 saved</span>
+        </div>
+        <div id="bookmarksList"></div>
+      </section>
+
+      <!-- FLASHCARDS TAB -->
+      <section id="viewFlashcards" class="hidden">
+        <div class="list-toolbar">
+          <span id="quizProgressLabel" class="list-count" style="font-weight:600;color:var(--text);">0 / 0</span>
+          <button id="shuffleQuizBtn" class="quiz-btn" type="button">Shuffle &amp; Restart</button>
+        </div>
+        <div style="padding:16px;">
+          <div id="quizCardArea" class="flashcard-box" style="min-height:240px;"></div>
+          <div id="quizStepBtns" style="display:flex; justify-content:center; gap:10px; margin-top:12px;"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav">
+      <button class="nav-tab active" data-tab="search">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <span>Search</span>
+      </button>
+      <button class="nav-tab" data-tab="history">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        <span>History</span>
+        <span id="historyNavBadge" class="nav-badge hidden">0</span>
+      </button>
+      <button class="nav-tab" data-tab="bookmarks">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+        <span>Bookmarks</span>
+        <span id="bookmarksNavBadge" class="nav-badge hidden">0</span>
+      </button>
+      <button class="nav-tab" data-tab="flashcards">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="16" height="14" rx="2"/><path d="M6 2h14a2 2 0 0 1 2 2v12"/></svg>
+        <span>Flashcards</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Username Modal -->
+  <div id="usernameModal" class="modal-backdrop">
+    <div class="modal">
+      <h2>Set Username</h2>
+      <p>Enter a username to sync your History and Bookmarks. Add an optional 4-digit PIN to lock your profile.</p>
+      <label class="field-label" for="usernameModalInput">Username</label>
+      <input id="usernameModalInput" class="field-input" type="text" placeholder="Enter your username..." />
+      <label class="field-label" for="userPinInput">4-Digit PIN (optional)</label>
+      <input id="userPinInput" class="field-input" type="password" inputmode="numeric" maxlength="6" placeholder="Leave blank for no PIN" />
+      <div class="modal-actions">
+        <button id="cancelUserModalBtn" class="btn-secondary" type="button">Cancel</button>
+        <button id="saveUserModalBtn" class="btn-primary" type="button">Load Profile</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal-backdrop">
+    <div class="modal" style="max-height:90vh; overflow-y:auto;">
+      <h2>Settings &amp; Backups</h2>
+      <label class="field-label" for="workerUrlInput">Cloudflare Worker URL (optional)</label>
+      <input id="workerUrlInput" class="field-input" type="url" placeholder="https://lexivault-pwa.your-subdomain.workers.dev" />
+
+      <div class="divider-line"></div>
+      <div class="range-row">
+        <span>Synonyms: <strong id="synCountVal">4</strong></span>
+        <input id="synCountRange" type="range" min="2" max="6" value="4" />
+      </div>
+      <div class="range-row">
+        <span>Examples: <strong id="exCountVal">3</strong></span>
+        <input id="exCountRange" type="range" min="1" max="5" value="3" />
+      </div>
+      <label class="toggle-row">
+        <input id="applyExistingToggle" type="checkbox" />
+        <span>Apply new counts to existing bookmarks too</span>
+      </label>
+
+      <div id="pinSettingsSection" class="hidden">
+        <div class="divider-line"></div>
+        <label class="field-label">Change Profile PIN</label>
+        <div style="display:flex; gap:8px; margin-bottom:10px;">
+          <input id="newPinInput" class="field-input" style="margin-bottom:0;" type="password" inputmode="numeric" maxlength="6" placeholder="New PIN (blank to remove)" />
+          <button id="updatePinBtn" class="btn-secondary" type="button" style="white-space:nowrap;">Update PIN</button>
+        </div>
+      </div>
+
+      <div class="divider-line"></div>
+      <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
+        <button id="exportJsonBtn" class="btn-secondary" type="button">Export JSON</button>
+        <button id="exportCsvBtn" class="btn-secondary" type="button">Export Anki CSV</button>
+        <button id="importJsonBtn" class="btn-secondary" type="button">Import (.json / .txt)</button>
+        <input id="importFileInput" type="file" accept=".json,.txt,application/json,text/plain" class="hidden" />
+      </div>
+      <div class="modal-actions">
+        <button id="closeSettingsBtn" class="btn-secondary" type="button">Close</button>
+        <button id="saveSettingsBtn" class="btn-primary" type="button">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Export Selected Modal -->
+  <div id="exportModal" class="modal-backdrop">
+    <div class="modal">
+      <h2>Export Selected Words</h2>
+      <p id="exportModalDesc">Choose a format for your selected items:</p>
+      <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:14px;">
+        <button id="exportSelTxtBtn" class="btn-secondary" type="button" style="text-align:left;">
+          <strong>Words Only (.txt)</strong><br/>
+          <span style="font-size:12px;color:var(--text-muted);">Plain text list of selected words, one per line</span>
+        </button>
+        <button id="exportSelJsonBtn" class="btn-secondary" type="button" style="text-align:left;">
+          <strong>Words + Full Definitions (.json)</strong><br/>
+          <span style="font-size:12px;color:var(--text-muted);">Complete JSON with meanings, examples, IPA &amp; etymology</span>
+        </button>
+      </div>
+      <div class="modal-actions">
+        <button id="closeExportModalBtn" class="btn-secondary" type="button">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    // IndexedDB Wrapper
+    const DB_NAME = 'LexiVaultDB';
+    const DB_VERSION = 1;
+    let dbPromise = null;
+
+    function openDB() {
+      if (dbPromise) return dbPromise;
+      dbPromise = new Promise((resolve, reject) => {
+        if (!('indexedDB' in window)) {
+          reject(new Error('IndexedDB unavailable'));
+          return;
+        }
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains('userState')) {
+            db.createObjectStore('userState', { keyPath: 'username' });
+          }
+          if (!db.objectStoreNames.contains('definitions')) {
+            db.createObjectStore('definitions', { keyPath: 'key' });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      return dbPromise;
+    }
+
+    async function idbGet(storeName, key) {
+      try {
+        const db = await openDB();
+        return await new Promise((resolve) => {
+          const tx = db.transaction(storeName, 'readonly');
+          const req = tx.objectStore(storeName).get(key);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        });
+      } catch {
+        return null;
+      }
+    }
+
+    async function idbPut(storeName, value) {
+      try {
+        const db = await openDB();
+        await new Promise((resolve) => {
+          const tx = db.transaction(storeName, 'readwrite');
+          tx.objectStore(storeName).put(value);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        });
+      } catch {
+        // ignore storage quota/sandbox errors
+      }
+    }
+
+    async function idbGetAll(storeName) {
+      try {
+        const db = await openDB();
+        return await new Promise((resolve) => {
+          const tx = db.transaction(storeName, 'readonly');
+          const req = tx.objectStore(storeName).getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => resolve([]);
+        });
+      } catch {
+        return [];
+      }
+    }
+
+    // Safe localStorage helpers
+    function lsGet(key, fallback = '') {
+      try {
+        return localStorage.getItem(key) || fallback;
+      } catch {
+        return fallback;
+      }
+    }
+
+    function lsSet(key, val) {
+      try {
+        localStorage.setItem(key, val);
+      } catch {
+        // ignore
+      }
+    }
+
+    // App State (No preset username, no preset history, no preset bookmarks)
+    const state = {
+      username: lsGet('lexivault_user', ''),
+      userPin: lsGet('lexivault_pin', ''),
+      workerUrl: lsGet('lexivault_worker_url', ''),
+      activeTab: 'search',
+      searchMode: 'dictionary', // 'dictionary' | 'translate'
+      languageHint: 'Auto',
+      targetLanguage: 'English',
+      synonymCount: Number(lsGet('lexivault_syn_count', '4')) || 4,
+      exampleCount: Number(lsGet('lexivault_ex_count', '3')) || 3,
+      applyToExisting: lsGet('lexivault_apply_existing', '0') === '1',
+      history: [],
+      bookmarks: [],
+      definitions: {},
+      translations: {},
+      currentDef: null,
+      currentTranslation: null,
+      currentError: null,
+      selectedHistory: new Set(),
+      selectedBookmarks: new Set(),
+      loading: false
+    };
+
+    function getApiBase() {
+      const custom = (state.workerUrl || '').trim().replace(/\/+$/, '');
+      if (custom && custom.startsWith('https://')) {
+        return custom;
+      }
+      if (
+        window.location.protocol === 'https:' &&
+        !window.location.hostname.includes('googleusercontent') &&
+        !window.location.hostname.includes('scf.usercontent')
+      ) {
+        return '';
+      }
+      return null;
+    }
+
+    const el = {
+      brandMark: document.getElementById('brandMark'),
+      topbarTitle: document.getElementById('topbarTitle'),
+      backBtn: document.getElementById('backBtn'),
+      userPillBtn: document.getElementById('userPillBtn'),
+      activeUsernameLabel: document.getElementById('activeUsernameLabel'),
+      deleteSelectedBtn: document.getElementById('deleteSelectedBtn'),
+      exportSelectedBtn: document.getElementById('exportSelectedBtn'),
+      shareSelectedBtn: document.getElementById('shareSelectedBtn'),
+      syncBtn: document.getElementById('syncBtn'),
+      settingsBtn: document.getElementById('settingsBtn'),
+      viewSearch: document.getElementById('viewSearch'),
+      viewHistory: document.getElementById('viewHistory'),
+      viewBookmarks: document.getElementById('viewBookmarks'),
+      viewFlashcards: document.getElementById('viewFlashcards'),
+      searchForm: document.getElementById('searchForm'),
+      searchInput: document.getElementById('searchInput'),
+      clearSearchBtn: document.getElementById('clearSearchBtn'),
+      searchSubmitBtn: document.getElementById('searchSubmitBtn'),
+      translateBar: document.getElementById('translateBar'),
+      targetLangSelect: document.getElementById('targetLangSelect'),
+      autocompleteList: document.getElementById('autocompleteList'),
+      langPills: document.getElementById('langPills'),
+      resultContainer: document.getElementById('resultContainer'),
+      historyFilterInput: document.getElementById('historyFilterInput'),
+      historyCountLabel: document.getElementById('historyCountLabel'),
+      selectAllHistoryBtn: document.getElementById('selectAllHistoryBtn'),
+      historyList: document.getElementById('historyList'),
+      bookmarksFilterInput: document.getElementById('bookmarksFilterInput'),
+      bookmarksCountLabel: document.getElementById('bookmarksCountLabel'),
+      selectAllBookmarksBtn: document.getElementById('selectAllBookmarksBtn'),
+      bookmarksList: document.getElementById('bookmarksList'),
+      historyNavBadge: document.getElementById('historyNavBadge'),
+      bookmarksNavBadge: document.getElementById('bookmarksNavBadge'),
+      usernameModal: document.getElementById('usernameModal'),
+      usernameModalInput: document.getElementById('usernameModalInput'),
+      userPinInput: document.getElementById('userPinInput'),
+      cancelUserModalBtn: document.getElementById('cancelUserModalBtn'),
+      saveUserModalBtn: document.getElementById('saveUserModalBtn'),
+      settingsModal: document.getElementById('settingsModal'),
+      workerUrlInput: document.getElementById('workerUrlInput'),
+      exportJsonBtn: document.getElementById('exportJsonBtn'),
+      exportCsvBtn: document.getElementById('exportCsvBtn'),
+      importJsonBtn: document.getElementById('importJsonBtn'),
+      importFileInput: document.getElementById('importFileInput'),
+      shuffleQuizBtn: document.getElementById('shuffleQuizBtn'),
+      quizProgressLabel: document.getElementById('quizProgressLabel'),
+      quizCardArea: document.getElementById('quizCardArea'),
+      quizStepBtns: document.getElementById('quizStepBtns'),
+      closeSettingsBtn: document.getElementById('closeSettingsBtn'),
+      saveSettingsBtn: document.getElementById('saveSettingsBtn'),
+      synCountRange: document.getElementById('synCountRange'),
+      synCountVal: document.getElementById('synCountVal'),
+      exCountRange: document.getElementById('exCountRange'),
+      exCountVal: document.getElementById('exCountVal'),
+      applyExistingToggle: document.getElementById('applyExistingToggle'),
+      pinSettingsSection: document.getElementById('pinSettingsSection'),
+      newPinInput: document.getElementById('newPinInput'),
+      updatePinBtn: document.getElementById('updatePinBtn'),
+      exportModal: document.getElementById('exportModal'),
+      exportModalDesc: document.getElementById('exportModalDesc'),
+      exportSelTxtBtn: document.getElementById('exportSelTxtBtn'),
+      exportSelJsonBtn: document.getElementById('exportSelJsonBtn'),
+      closeExportModalBtn: document.getElementById('closeExportModalBtn'),
+      toast: document.getElementById('toast')
+    };
+
+    let toastTimer = null;
+    function showToast(msg) {
+      el.toast.textContent = msg;
+      el.toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.toast.classList.remove('show'), 2600);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function formatTime(ts) {
+      if (!ts) return '';
+      const d = new Date(ts);
+      const now = new Date();
+      const sameDay = d.toDateString() === now.toDateString();
+      const timeStr = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toLowerCase();
+      if (sameDay) return timeStr;
+      return d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' · ' + timeStr;
+    }
+
+    function normalizeWord(w) {
+      return String(w || '').trim().toLowerCase();
+    }
+
+    function isBookmarked(word) {
+      const k = normalizeWord(word);
+      return state.bookmarks.some((b) => normalizeWord(b.word) === k);
+    }
+
+    function updateUserPill() {
+      if (state.username) {
+        el.activeUsernameLabel.textContent = state.username;
+        el.userPillBtn.classList.remove('unset');
+      } else {
+        el.activeUsernameLabel.textContent = 'Set Username';
+        el.userPillBtn.classList.add('unset');
+      }
+    }
+
+    async function persistLocalState() {
+      const storageKey = state.username || '_local';
+      await idbPut('userState', {
+        username: storageKey,
+        history: state.history,
+        bookmarks: state.bookmarks,
+        updatedAt: Date.now()
+      });
+      const keys = Object.keys(state.definitions);
+      for (const k of keys) {
+        await idbPut('definitions', { key: k, ...state.definitions[k] });
+      }
+    }
+
+    async function loadUserProfile(username, forceRemote = false) {
+      const cleanUser = String(username || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+      state.username = cleanUser;
+      lsSet('lexivault_user', cleanUser);
+  
+    // Flashcard Revision Mode
+    let quizQueue = [];
+    let quizMastered = 0;
+    let quizTotal = 0;
+    let quizRevealed = false;
+
+    function renderQuizCard() {
+      if (quizQueue.length === 0) {
+        el.quizProgressLabel.textContent = 'Done';
+        el.quizCardArea.innerHTML = `
+          <div class="flashcard-word" style="font-size:20px;color:#6ee7b7;">Session Complete!</div>
+          <div style="color:var(--text-muted);font-size:14px;">Reviewed ${quizTotal} bookmarked word(s).</div>`;
+        el.quizStepBtns.innerHTML = `<button id="restartQuizBtn" class="btn-primary" type="button">Restart</button>`;
+        document.getElementById('restartQuizBtn').addEventListener('click', startQuiz);
+        return;
+      }
+
+      const item = quizQueue[0];
+      const def = state.definitions[normalizeWord(item.word)];
+      el.quizProgressLabel.textContent = `${quizMastered + 1} / ${quizTotal}`;
+
+      el.quizCardArea.innerHTML = `
+        <span class="badge-lang">${escapeHtml(item.language || 'Word')}</span>
+        <div class="flashcard-word">${escapeHtml(item.word)}</div>
+        ${def && def.ipa ? `<div class="ipa-row">${escapeHtml(def.ipa)}</div>` : ''}
+        ${quizRevealed ? `
+          <div class="flashcard-answer">
+            <div><strong>Definition:</strong> ${escapeHtml(def ? def.definition : 'No cached definition yet.')}</div>
+            ${def && def.example ? `<div style="margin-top:6px;font-style:italic;color:var(--text-muted);">"${escapeHtml(def.example)}"</div>` : ''}
+          </div>` : `<div style="color:var(--text-muted);font-size:13px;">Tap Reveal to check meaning</div>`}`;
+
+      if (!quizRevealed) {
+        el.quizStepBtns.innerHTML = `<button id="revealQuizBtn" class="btn-primary" type="button">Reveal Answer</button>`;
+        document.getElementById('revealQuizBtn').addEventListener('click', () => {
+          quizRevealed = true;
+          renderQuizCard();
+        });
+      } else {
+        el.quizStepBtns.innerHTML = `
+          <button id="againQuizBtn" class="btn-secondary" type="button">Review Again</button>
+          <button id="gotItQuizBtn" class="btn-primary" type="button">Got It</button>`;
+        document.getElementById('againQuizBtn').addEventListener('click', () => {
+          const current = quizQueue.shift();
+          quizQueue.push(current);
+          quizRevealed = false;
+          renderQuizCard();
+        });
+        document.getElementById('gotItQuizBtn').addEventListener('click', () => {
+          quizQueue.shift();
+          quizMastered++;
+          quizRevealed = false;
+          renderQuizCard();
+        });
+      }
+    }
+
+    function startQuiz() {
+      if (state.bookmarks.length === 0) {
+        el.quizProgressLabel.textContent = '0 / 0';
+        el.quizCardArea.innerHTML = `
+          <div style="color:var(--text-muted);font-size:14.5px;line-height:1.5;">
+            No bookmarked words yet.<br/>Search a word and tap <strong>Bookmark</strong> to practice flashcards here.
+          </div>`;
+        el.quizStepBtns.innerHTML = `<button id="goSearchFromQuizBtn" class="btn-primary" type="button">Go to Search</button>`;
+        document.getElementById('goSearchFromQuizBtn').addEventListener('click', () => switchTab('search'));
+        return;
+      }
+      quizQueue = [...state.bookmarks].sort(() => Math.random() - 0.5);
+      quizMastered = 0;
+      quizTotal = quizQueue.length;
+      quizRevealed = false;
+      renderQuizCard();
+    }
+
+    function initFlashcardsTab() {
+      if (state.bookmarks.length === 0 || quizTotal !== state.bookmarks.length) {
+        startQuiz();
+      } else {
+        renderQuizCard();
+      }
+    }
+
+    el.shuffleQuizBtn.addEventListener('click', startQuiz);
+
+    // Anki CSV Export
+    el.exportCsvBtn.addEventListener('click', () => {
+      const escCsv = (v) => `"${String(v || '').replace(/"/g, '""')}"`;
+      const rows = [['Word', 'Language', 'IPA', 'Definition', 'Synonyms', 'Example', 'Etymology'].join(',')];
+      state.bookmarks.forEach((b) => {
+        const d = state.definitions[normalizeWord(b.word)] || {};
+        rows.push([
+          escCsv(b.word),
+          escCsv(b.language || d.language || ''),
+          escCsv(d.ipa || ''),
+          escCsv(d.definition || ''),
+          escCsv((d.synonyms || []).join('; ')),
+          escCsv(d.example || ''),
+          escCsv(d.etymology || '')
+        ].join(','));
+      });
+      const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `lexivault-${state.username || 'local'}-anki.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Exported Anki CSV');
+    });
+
+    async function lookupPhrase(rawPhrase) {
+      const phrase = rawPhrase.trim();
+      if (!phrase) return;
+      const key = normalizeWord(phrase);
+      el.autocompleteList.classList.remove('open');
+      state.currentError = null;
+      state.currentTranslation = null;
+      state.loading = true;
+      el.searchSubmitBtn.disabled = true;
+      el.searchSubmitBtn.textContent = '...';
+
+      if (state.definitions[key] && state.definitions[key].isPhrase) {
+        state.currentDef = { ...state.definitions[key], _fromCache: true };
+        addToHistoryLocal(state.currentDef.word, state.currentDef.language);
+        state.loading = false;
+        el.searchSubmitBtn.disabled = false;
+        el.searchSubmitBtn.textContent = 'Explain';
+        renderResult();
+        renderLists();
+        return;
+      }
+
+      const apiBase = getApiBase();
+      if (apiBase !== null) {
+        try {
+          const res = await fetch(`${apiBase}/api/phrase`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...(state.userPin ? { 'X-User-Pin': state.userPin } : {}) },
+            body: JSON.stringify({
+              username: state.username,
+              phrase,
+              languageHint: state.languageHint,
+              exampleCount: state.exampleCount
+            })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Phrase lookup failed');
+          const def = data.definition;
+          state.definitions[key] = def;
+          state.currentDef = { ...def, _fromCache: false };
+          if (Array.isArray(data.history)) state.history = data.history;
+          else addToHistoryLocal(def.word, def.language);
+          await persistLocalState();
+        } catch (err) {
+          state.currentDef = null;
+          state.currentError = `Error: ${err.message}`;
+        } finally {
+          state.loading = false;
+          el.searchSubmitBtn.disabled = false;
+          el.searchSubmitBtn.textContent = 'Explain';
+          renderResult();
+          renderLists();
+        }
+        return;
+      }
+
+      state.loading = false;
+      el.searchSubmitBtn.disabled = false;
+      el.searchSubmitBtn.textContent = 'Explain';
+      const fallbackPhrase = {
+        valid: true,
+        isPhrase: true,
+        word: phrase,
+        language: state.languageHint !== 'Auto' ? state.languageHint : 'Detected',
+        partOfSpeech: 'phrase',
+        definition: `Preview explanation for "${phrase}". Connect your Worker for live idiomatic analysis.`,
+        examples: [`"${phrase}" is used naturally in everyday conversation.`],
+        synonyms: ['expression', 'idiom'],
+        updatedAt: Date.now()
+      };
+      state.definitions[key] = fallbackPhrase;
+      state.currentDef = { ...fallbackPhrase, _fromCache: false };
+      addToHistoryLocal(phrase, fallbackPhrase.language);
+      await persistLocalState();
+      renderResult();
+      renderLists();
+    }
+
+    async function askFollowUp(def, question) {
+      const key = normalizeWord(def.word);
+      let answer = '';
+      const apiBase = getApiBase();
+      if (apiBase !== null) {
+        try {
+          const res = await fetch(`${apiBase}/api/ask`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ word: def.word, definition: def.definition, question })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Failed');
+          answer = data.answer;
+        } catch (err) {
+          showToast(`Error: ${err.message}`);
+          renderResult();
+          return;
+        }
+      } else {
+        answer = `Preview answer for "${def.word}": connect your Cloudflare Worker for live Gemini Q&A.`;
+      }
+
+      if (!state.definitions[key]) state.definitions[key] = { ...def };
+      if (!Array.isArray(state.definitions[key].qna)) state.definitions[key].qna = [];
+      state.definitions[key].qna.push({ q: question, a: answer });
+      state.currentDef = { ...state.definitions[key], _fromCache: def._fromCache };
+      await persistLocalState();
+      renderResult();
+    }
+
+    // Select All in History & Bookmarks
+    el.selectAllHistoryBtn.addEventListener('click', () => {
+      if (state.selectedHistory.size === state.history.length && state.history.length > 0) {
+        state.selectedHistory.clear();
+      } else {
+        state.history.forEach((h) => state.selectedHistory.add(normalizeWord(h.word)));
+      }
+      renderLists();
+      updateTopbarActions();
+    });
+
+    el.selectAllBookmarksBtn.addEventListener('click', () => {
+      if (state.selectedBookmarks.size === state.bookmarks.length && state.bookmarks.length > 0) {
+        state.selectedBookmarks.clear();
+      } else {
+        state.bookmarks.forEach((b) => state.selectedBookmarks.add(normalizeWord(b.word)));
+      }
+      renderLists();
+      updateTopbarActions();
+    });
+
+    // Export Selected Modal (.txt or .json)
+    el.exportSelectedBtn.addEventListener('click', () => {
+      const isHist = state.activeTab === 'history';
+      const count = isHist ? state.selectedHistory.size : state.selectedBookmarks.size;
+      el.exportModalDesc.textContent = `Exporting ${count} selected item(s) from ${isHist ? 'History' : 'Bookmarks'}:`;
+      el.exportModal.classList.add('open');
+    });
+    el.closeExportModalBtn.addEventListener('click', () => el.exportModal.classList.remove('open'));
+
+    el.exportSelTxtBtn.addEventListener('click', () => {
+      const isHist = state.activeTab === 'history';
+      const sel = isHist ? state.selectedHistory : state.selectedBookmarks;
+      const list = isHist ? state.history : state.bookmarks;
+      const words = list.filter((i) => sel.has(normalizeWord(i.word))).map((i) => i.word);
+      const blob = new Blob([words.join('\n')], { type: 'text/plain;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `lexivault-${isHist ? 'history' : 'bookmarks'}-words.txt`;
+      a.click();
+      URL.revokeObjectURL(url);
+      el.exportModal.classList.remove('open');
+      showToast(`Exported ${words.length} word(s) to .txt`);
+    });
+
+    el.exportSelJsonBtn.addEventListener('click', () => {
+      const isHist = state.activeTab === 'history';
+      const sel = isHist ? state.selectedHistory : state.selectedBookmarks;
+      const list = isHist ? state.history : state.bookmarks;
+      const chosen = list.filter((i) => sel.has(normalizeWord(i.word)));
+      const defs = {};
+      chosen.forEach((i) => {
+        const k = normalizeWord(i.word);
+        if (state.definitions[k]) defs[k] = state.definitions[k];
+      });
+      const blob = new Blob([JSON.stringify({ items: chosen, definitions: defs }, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `lexivault-${isHist ? 'history' : 'bookmarks'}-full.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      el.exportModal.classList.remove('open');
+      showToast(`Exported ${chosen.length} word(s) with info`);
+    });
+
+    // Settings Sliders & Change PIN
+    el.synCountRange.addEventListener('input', () => { el.synCountVal.textContent = el.synCountRange.value; });
+    el.exCountRange.addEventListener('input', () => { el.exCountVal.textContent = el.exCountRange.value; });
+
+    el.settingsBtn.addEventListener('click', () => {
+      el.synCountRange.value = String(state.synonymCount);
+      el.synCountVal.textContent = String(state.synonymCount);
+      el.exCountRange.value = String(state.exampleCount);
+      el.exCountVal.textContent = String(state.exampleCount);
+      el.applyExistingToggle.checked = state.applyToExisting;
+      el.pinSettingsSection.classList.toggle('hidden', !state.username);
+      el.newPinInput.value = '';
+    });
+
+    el.saveSettingsBtn.addEventListener('click', () => {
+      state.synonymCount = Number(el.synCountRange.value) || 4;
+      state.exampleCount = Number(el.exCountRange.value) || 3;
+      state.applyToExisting = el.applyExistingToggle.checked;
+      lsSet('lexivault_syn_count', String(state.synonymCount));
+      lsSet('lexivault_ex_count', String(state.exampleCount));
+      lsSet('lexivault_apply_existing', state.applyToExisting ? '1' : '0');
+    });
+
+    el.updatePinBtn.addEventListener('click', async () => {
+      if (!state.username) return;
+      const newPin = el.newPinInput.value.trim();
+      const apiBase = getApiBase();
+      if (apiBase !== null) {
+        try {
+          const res = await fetch(`${apiBase}/api/pin`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              username: state.username,
+              currentPin: state.userPin,
+              newPin
+            })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Failed to update PIN');
+        } catch (err) {
+          showToast(err.message);
+          return;
+        }
+      }
+      state.userPin = newPin;
+      lsSet('lexivault_pin', newPin);
+      el.newPinInput.value = '';
+      showToast(newPin ? 'PIN updated' : 'PIN removed');
+    });
+
+    // Deduplicated Import (.json or .txt directly into Bookmarks)
+    el.importJsonBtn.addEventListener('click', () => el.importFileInput.click());
+    el.importFileInput.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const rawText = await file.text();
+        const seenB = new Set(state.bookmarks.map((b) => normalizeWord(b.word)));
+        const addedBookmarks = [];
+        let importedDefs = {};
+
+        if (file.name.toLowerCase().endsWith('.txt')) {
+          const lines = rawText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+          lines.forEach((w) => {
+            const nw = normalizeWord(w);
+            if (!seenB.has(nw)) {
+              seenB.add(nw);
+              const entry = { word: w, key: nw, language: 'Imported', timestamp: Date.now() };
+              state.bookmarks.push(entry);
+              addedBookmarks.push(entry);
+            }
+          });
+        } else {
+          const parsed = JSON.parse(rawText);
+          if (parsed.definitions && typeof parsed.definitions === 'object') {
+            Object.assign(state.definitions, parsed.definitions);
+            importedDefs = parsed.definitions;
+          }
+          const incomingList = Array.isArray(parsed.bookmarks)
+            ? parsed.bookmarks
+            : (Array.isArray(parsed.items) ? parsed.items : []);
+          incomingList.forEach((b) => {
+            const w = String(b?.word || b || '').trim();
+            const nw = normalizeWord(w);
+            if (w && !seenB.has(nw)) {
+              seenB.add(nw);
+              const entry = {
+                word: w,
+                key: nw,
+                language: String(b?.language || importedDefs[nw]?.language || 'Imported'),
+                timestamp: Number(b?.timestamp) || Date.now()
+              };
+              state.bookmarks.push(entry);
+              addedBookmarks.push(entry);
+            }
+          });
+        }
+
+        await persistLocalState();
+        renderAll();
+        el.settingsModal.classList.remove('open');
+        showToast(`Added ${addedBookmarks.length} new bookmark(s) (duplicates skipped)`);
+
+        const apiBase = getApiBase();
+        if (apiBase !== null && state.username && (addedBookmarks.length > 0 || Object.keys(importedDefs).length > 0)) {
+          fetch(`${apiBase}/api/import`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...(state.userPin ? { 'X-User-Pin': state.userPin } : {}) },
+            body: JSON.stringify({
+              username: state.username,
+              bookmarks: addedBookmarks,
+              definitions: importedDefs
+            })
+          }).catch(() => {});
+        }
+      } catch {
+        showToast('Invalid .json or .txt file');
+      } finally {
+        e.target.value = '';
+      }
+    });
+
+    updateUserPill();
+
+      const cachedDefs = await idbGetAll('definitions');
+      cachedDefs.forEach((d) => {
+        if (d && d.key) state.definitions[d.key] = d;
+      });
+
+      const storageKey = cleanUser || '_local';
+      const localUser = await idbGet('userState', storageKey);
+      if (localUser && !forceRemote) {
+        state.history = Array.isArray(localUser.history) ? localUser.history : [];
+        state.bookmarks = Array.isArray(localUser.bookmarks) ? localUser.bookmarks : [];
+        renderAll();
+      } else if (!localUser) {
+        state.history = [];
+        state.bookmarks = [];
+      }
+
+      const apiBase = getApiBase();
+      if (apiBase !== null && cleanUser) {
+        try {
+          const res = await fetch(`${apiBase}/api/sync?username=${encodeURIComponent(cleanUser)}`, { headers: state.userPin ? { 'X-User-Pin': state.userPin } : {} });
+          if (res.status === 401) { showToast('PIN required or incorrect for this username'); return; }
+          if (res.ok) {
+            const data = await res.json();
+            state.history = Array.isArray(data.history) ? data.history : [];
+            state.bookmarks = Array.isArray(data.bookmarks) ? data.bookmarks : [];
+            if (data.definitions) {
+              Object.keys(data.definitions).forEach((k) => {
+                state.definitions[k] = data.definitions[k];
+              });
+            }
+            await persistLocalState();
+            renderAll();
+            if (forceRemote) showToast(`Synced "${cleanUser}" from cloud`);
+            return;
+          }
+        } catch {
+          if (forceRemote) showToast('Cloud unreachable — using local cache');
+        }
+      }
+      renderAll();
+    }
+
+    async function lookupWord(rawWord) {
+      const word = rawWord.trim();
+      if (!word) return;
+      const key = normalizeWord(word);
+
+      el.autocompleteList.classList.remove('open');
+      state.currentError = null;
+      state.currentTranslation = null;
+      state.loading = true;
+      el.searchSubmitBtn.disabled = true;
+      el.searchSubmitBtn.textContent = '...';
+
+      // 1. Instant local cache check
+      const existingDef = state.definitions[key];
+      const needsCountRefresh = state.applyToExisting && existingDef && (
+        (existingDef.synonyms || []).length < state.synonymCount ||
+        (existingDef.examples || []).length < state.exampleCount
+      );
+      if (existingDef && !needsCountRefresh) {
+        const cached = state.definitions[key];
+        state.currentDef = { ...cached, _fromCache: true };
+        addToHistoryLocal(cached.word, cached.language);
+        state.loading = false;
+        el.searchSubmitBtn.disabled = false;
+        el.searchSubmitBtn.textContent = 'Lookup';
+        renderResult();
+        renderLists();
+
+        const apiBase = getApiBase();
+        if (apiBase !== null && state.username) {
+          fetch(`${apiBase}/api/lookup`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...(state.userPin ? { 'X-User-Pin': state.userPin } : {}) },
+            body: JSON.stringify({ username: state.username, word, languageHint: state.languageHint })
+          }).catch(() => {});
+        }
+        return;
+      }
+
+      // 2. Call Cloudflare Worker + Gemini API if connected
+      const apiBase = getApiBase();
+      if (apiBase !== null) {
+        try {
+          const res = await fetch(`${apiBase}/api/lookup`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...(state.userPin ? { 'X-User-Pin': state.userPin } : {}) },
+            body: JSON.stringify({
+              username: state.username,
+              word,
+              languageHint: state.languageHint,
+              synonymCount: state.synonymCount,
+              exampleCount: state.exampleCount,
+              forceRefresh: Boolean(state.applyToExisting)
+            })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(data.error || 'Lookup failed');
+          }
+          const def = data.definition;
+          if (!def.valid) {
+            state.currentDef = null;
+            const sug = (def.suggestion || '').trim();
+            if (sug && sug.split(/\s+/).length <= 3 && !/[.!?]$/.test(sug)) {
+              state.currentError = { text: `"${word}" doesn't look like a valid word. Did you mean `, suggestion: sug };
+            } else if (sug) {
+              state.currentError = { text: sug, suggestion: '' };
+            } else {
+              state.currentError = { text: `"${word}" could not be verified as a valid word, so it wasn't saved.`, suggestion: '' };
+            }
+          } else {
+            state.definitions[key] = def;
+            state.currentDef = { ...def, _fromCache: false };
+            if (Array.isArray(data.history)) {
+              state.history = data.history;
+            } else {
+              addToHistoryLocal(def.word, def.language);
+            }
+            await persistLocalState();
+          }
+        } catch (err) {
+          state.currentDef = null;
+          state.currentError = `Error: ${err.message}`;
+        } finally {
+          state.loading = false;
+          el.searchSubmitBtn.disabled = false;
+          el.searchSubmitBtn.textContent = 'Lookup';
+          renderResult();
+          renderLists();
+        }
+        return;
+      }
+
+      // 3. Offline / Canvas Preview fallback when no Worker URL is set
+      state.loading = false;
+      el.searchSubmitBtn.disabled = false;
+      el.searchSubmitBtn.textContent = 'Lookup';
+
+      if (key.length < 2 || /[^a-zA-Z\u00C0-\u024F\u0400-\u04FF\u0600-\u06FF\u0900-\u09FF\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF\s-]/.test(word)) {
+        state.currentDef = null;
+        state.currentError = `"${word}" appears invalid. Please enter a valid word in any supported language.`;
+      } else {
+        const detectedLang = state.languageHint !== 'Auto' ? state.languageHint : 'Detected';
+        const fallbackDef = {
+          valid: true,
+          word,
+          language: detectedLang,
+          partOfSpeech: 'entry',
+          definition: `Local preview for "${word}". Connect your Cloudflare Worker URL in Settings for live Gemini definitions.`,
+          synonyms: ['preview', 'cached'],
+          example: `Once connected to your Worker, "${word}" will be defined and synced to KV.`,
+          updatedAt: Date.now()
+        };
+        state.definitions[key] = fallbackDef;
+        state.currentDef = { ...fallbackDef, _fromCache: false };
+        addToHistoryLocal(fallbackDef.word, fallbackDef.language);
+        await persistLocalState();
+      }
+      renderResult();
+      renderLists();
+    }
+
+    async function translateText(rawText) {
+      const text = rawText.trim();
+      if (!text) return;
+      const targetLang = state.targetLanguage;
+      const cacheKey = `${normalizeWord(targetLang)}:${normalizeWord(text)}`;
+
+      el.autocompleteList.classList.remove('open');
+      state.currentError = null;
+      state.currentDef = null;
+      state.loading = true;
+      el.searchSubmitBtn.disabled = true;
+      el.searchSubmitBtn.textContent = '...';
+
+      if (state.translations[cacheKey]) {
+        state.currentTranslation = { ...state.translations[cacheKey], _fromCache: true };
+        state.loading = false;
+        el.searchSubmitBtn.disabled = false;
+        el.searchSubmitBtn.textContent = 'Translate';
+        renderResult();
+        return;
+      }
+
+      const apiBase = getApiBase();
+      if (apiBase !== null) {
+        try {
+          const res = await fetch(`${apiBase}/api/translate`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...(state.userPin ? { 'X-User-Pin': state.userPin } : {}) },
+            body: JSON.stringify({
+              text,
+              sourceHint: state.languageHint,
+              targetLanguage: targetLang
+            })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Translation failed');
+          state.translations[cacheKey] = data.translation;
+          state.currentTranslation = { ...data.translation, _fromCache: false };
+        } catch (err) {
+          state.currentTranslation = null;
+          state.currentError = `Translation error: ${err.message}`;
+        } finally {
+          state.loading = false;
+          el.searchSubmitBtn.disabled = false;
+          el.searchSubmitBtn.textContent = 'Translate';
+          renderResult();
+        }
+        return;
+      }
+
+      // Local / Canvas preview fallback
+      state.loading = false;
+      el.searchSubmitBtn.disabled = false;
+      el.searchSubmitBtn.textContent = 'Translate';
+      const fallbackTr = {
+        sourceText: text,
+        sourceLanguage: state.languageHint !== 'Auto' ? state.languageHint : 'Auto-Detected',
+        targetLanguage: targetLang,
+        translatedText: `[${targetLang} translation of "${text}"]`,
+        pronunciation: '',
+        note: 'Connect your Cloudflare Worker URL in Settings for live Gemini translations.'
+      };
+      state.translations[cacheKey] = fallbackTr;
+      state.currentTranslation = { ...fallbackTr, _fromCache: false };
+      renderResult();
+    }
+
+    function addToHistoryLocal(word, language) {
+      const key = normalizeWord(word);
+      const entry = { word, key, language, timestamp: Date.now() };
+      state.history = [entry, ...state.history.filter((h) => normalizeWord(h.word) !== key)];
+      persistLocalState();
+    }
+
+    async function toggleBookmark(word, language) {
+      const key = normalizeWord(word);
+      const currentlySaved = isBookmarked(word);
+      const nextSaved = !currentlySaved;
+
+      if (nextSaved) {
+        const entry = { word, key, language, timestamp: Date.now() };
+        state.bookmarks = [entry, ...state.bookmarks.filter((b) => normalizeWord(b.word) !== key)];
+        showToast(`Bookmarked "${word}"`);
+      } else {
+        state.bookmarks = state.bookmarks.filter((b) => normalizeWord(b.word) !== key);
+        showToast(`Removed "${word}" from Bookmarks`);
+      }
+      await persistLocalState();
+      renderResult();
+      renderLists();
+
+      const apiBase = getApiBase();
+      if (apiBase !== null && state.username) {
+        fetch(`${apiBase}/api/bookmark`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...(state.userPin ? { 'X-User-Pin': state.userPin } : {}) },
+          body: JSON.stringify({
+            username: state.username,
+            word,
+            language,
+            bookmarked: nextSaved
+          })
+        }).catch(() => {});
+      }
+    }
+
+    async function deleteSelectedItems() {
+      const isHistory = state.activeTab === 'history';
+      const selectedSet = isHistory ? state.selectedHistory : state.selectedBookmarks;
+      if (selectedSet.size === 0) return;
+
+      const wordsToDelete = Array.from(selectedSet);
+      if (isHistory) {
+        state.history = state.history.filter((h) => !selectedSet.has(normalizeWord(h.word)));
+        state.selectedHistory.clear();
+      } else {
+        state.bookmarks = state.bookmarks.filter((b) => !selectedSet.has(normalizeWord(b.word)));
+        state.selectedBookmarks.clear();
+      }
+
+      await persistLocalState();
+      renderLists();
+      if (state.activeTab === 'search') renderResult();
+      updateTopbarActions();
+      showToast(`Deleted ${wordsToDelete.length} item(s)`);
+
+      const apiBase = getApiBase();
+      if (apiBase !== null && state.username) {
+        fetch(`${apiBase}/api/delete`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...(state.userPin ? { 'X-User-Pin': state.userPin } : {}) },
+          body: JSON.stringify({
+            username: state.username,
+            target: isHistory ? 'history' : 'bookmarks',
+            words: wordsToDelete
+          })
+        }).catch(() => {});
+      }
+    }
+
+    async function shareSelectedItems() {
+      const isHistory = state.activeTab === 'history';
+      const selectedSet = isHistory ? state.selectedHistory : state.selectedBookmarks;
+      const list = isHistory ? state.history : state.bookmarks;
+      const chosen = list.filter((item) => selectedSet.has(normalizeWord(item.word)));
+      if (chosen.length === 0) return;
+
+      const text = chosen
+        .map((item) => {
+          const def = state.definitions[normalizeWord(item.word)];
+          return def
+            ? `${item.word} [${item.language}]: ${def.definition}`
+            : `${item.word} [${item.language}]`;
+        })
+        .join('\n\n');
+
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: 'LexiVault Words', text });
+          return;
+        } catch {
+          // fallback
+        }
+      }
+      copyToClipboard(text);
+      showToast('Copied selected words to clipboard');
+    }
+
+    function copyToClipboard(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+      } catch {
+        // ignore
+      }
+      document.body.removeChild(ta);
+    }
+
+    function openWordDetail(word) {
+      const key = normalizeWord(word);
+      const def = state.definitions[key];
+      setSearchMode('dictionary');
+      switchTab('search');
+      el.searchInput.value = word;
+      el.clearSearchBtn.classList.add('visible');
+      if (def) {
+        state.currentError = null;
+        state.currentTranslation = null;
+        state.currentDef = { ...def, _fromCache: true };
+        renderResult();
+      } else {
+        lookupWord(word);
+      }
+    }
+
+    function setSearchMode(mode) {
+      state.searchMode = mode;
+      document.querySelectorAll('.mode-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.mode === mode);
+      });
+      const isTranslate = mode === 'translate';
+      const isPhrase = mode === 'phrase';
+      el.translateBar.classList.toggle('hidden', !isTranslate);
+      el.searchSubmitBtn.textContent = isTranslate ? 'Translate' : (isPhrase ? 'Explain' : 'Lookup');
+      el.searchSubmitBtn.classList.toggle('translate-theme', isTranslate);
+      el.searchInput.placeholder = isTranslate
+        ? 'Enter a word or phrase to translate...'
+        : (isPhrase ? 'Enter an idiom or multi-word phrase...' : 'Search any word in any language...');
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      el.viewSearch.classList.toggle('hidden', tab !== 'search');
+      el.viewHistory.classList.toggle('hidden', tab !== 'history');
+      el.viewBookmarks.classList.toggle('hidden', tab !== 'bookmarks');
+      el.viewFlashcards.classList.toggle('hidden', tab !== 'flashcards');
+
+      document.querySelectorAll('.nav-tab').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.tab === tab);
+      });
+
+      if (tab === 'search') {
+        el.topbarTitle.textContent = 'LexiVault';
+        el.backBtn.classList.add('hidden');
+        el.brandMark.classList.remove('hidden');
+        renderResult();
+      } else if (tab === 'history') {
+        el.topbarTitle.textContent = 'History';
+        el.backBtn.classList.remove('hidden');
+        el.brandMark.classList.add('hidden');
+      } else if (tab === 'bookmarks') {
+        el.topbarTitle.textContent = 'Bookmarks';
+        el.backBtn.classList.remove('hidden');
+        el.brandMark.classList.add('hidden');
+      } else {
+        el.topbarTitle.textContent = 'Flashcards';
+        el.backBtn.classList.remove('hidden');
+        el.brandMark.classList.add('hidden');
+        initFlashcardsTab();
+      }
+      updateTopbarActions();
+    }
+
+    function updateTopbarActions() {
+      const showBatch =
+        (state.activeTab === 'history' && state.selectedHistory.size > 0) ||
+        (state.activeTab === 'bookmarks' && state.selectedBookmarks.size > 0);
+      el.deleteSelectedBtn.classList.toggle('hidden', !showBatch);
+      el.exportSelectedBtn.classList.toggle('hidden', !showBatch);
+      el.shareSelectedBtn.classList.toggle('hidden', !showBatch);
+    }
+
+    function renderQuickBookmarks() {
+      if (state.bookmarks.length === 0) {
+        return `
+          <div class="quick-bookmarks">
+            <div class="section-header">
+              <span class="section-title">Quick Bookmarks</span>
+            </div>
+            <div class="empty-state">
+              No bookmarks yet. Search any word and tap <strong>Bookmark</strong> for instant one-tap access here.
+            </div>
+          </div>`;
+      }
+
+      const cardsHtml = state.bookmarks
+        .slice(0, 8)
+        .map((b) => {
+          const def = state.definitions[normalizeWord(b.word)];
+          const snippet = def ? def.definition : 'Tap to load saved definition';
+          return `
+            <button type="button" class="bm-preview-card" data-word="${escapeHtml(b.word)}">
+              <div class="bm-preview-top">
+                <span class="bm-preview-word">${escapeHtml(b.word)}</span>
+                <span class="bm-preview-lang">${escapeHtml(b.language || 'Saved')}</span>
+              </div>
+              <div class="bm-preview-snippet">${escapeHtml(snippet)}</div>
+            </button>`;
+        })
+        .join('');
+
+      return `
+        <div class="quick-bookmarks">
+          <div class="section-header">
+            <span class="section-title">Quick Bookmarks (${state.bookmarks.length})</span>
+            ${state.bookmarks.length > 8 ? `<button type="button" id="viewAllBmBtn" class="section-link">View all</button>` : ''}
+          </div>
+          <div class="bookmark-preview-grid">${cardsHtml}</div>
+        </div>`;
+    }
+
+    function renderResult() {
+      if (state.currentError) {
+        const errObj = typeof state.currentError === 'string'
+          ? { text: state.currentError, suggestion: '' }
+          : state.currentError;
+        el.resultContainer.innerHTML = `<div class="error-card">${escapeHtml(errObj.text)}${
+          errObj.suggestion
+            ? `<button id="sugBtn" type="button" class="syn-chip" style="margin-left:4px;padding:2px 9px;">${escapeHtml(errObj.suggestion)}</button>?`
+            : ''
+        }</div>`;
+        const sugBtn = document.getElementById('sugBtn');
+        if (sugBtn) {
+          sugBtn.addEventListener('click', () => {
+            el.searchInput.value = errObj.suggestion;
+            lookupWord(errObj.suggestion);
+          });
+        }
+        return;
+      }
+
+      if (state.currentTranslation) {
+        const tr = state.currentTranslation;
+        el.resultContainer.innerHTML = `
+          <article class="def-card">
+            <div class="def-header">
+              <div>
+                <h1 class="def-word">${escapeHtml(tr.translatedText)}</h1>
+                <div class="def-meta">
+                  <span class="badge-indigo">${escapeHtml(tr.sourceLanguage)} → ${escapeHtml(tr.targetLanguage)}</span>
+                  ${tr._fromCache ? `<span class="badge-cache">Instant Cache</span>` : ''}
+                </div>
+              </div>
+              <button id="copyTrBtn" type="button" class="bookmark-btn">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span>Copy</span>
+              </button>
+            </div>
+            <div class="def-block">
+              <div class="def-label">Original</div>
+              <p class="def-text">${escapeHtml(tr.sourceText)}</p>
+            </div>
+            ${tr.pronunciation ? `
+            <div class="def-block">
+              <div class="def-label">Pronunciation</div>
+              <p class="def-text">${escapeHtml(tr.pronunciation)}</p>
+            </div>` : ''}
+            ${tr.note ? `
+            <div class="def-block">
+              <div class="def-label">Note</div>
+              <div class="example-box" style="border-left-color: var(--indigo);">${escapeHtml(tr.note)}</div>
+            </div>` : ''}
+          </article>`;
+
+        document.getElementById('copyTrBtn').addEventListener('click', () => {
+          copyToClipboard(tr.translatedText);
+          showToast('Translation copied');
+        });
+        return;
+      }
+
+      const def = state.currentDef;
+      if (!def) {
+        el.resultContainer.innerHTML = renderQuickBookmarks();
+        el.resultContainer.querySelectorAll('.bm-preview-card').forEach((card) => {
+          card.addEventListener('click', () => openWordDetail(card.dataset.word));
+        });
+        const viewAllBtn = document.getElementById('viewAllBmBtn');
+        if (viewAllBtn) {
+          viewAllBtn.addEventListener('click', () => switchTab('bookmarks'));
+        }
+        return;
+      }
+
+      const saved = isBookmarked(def.word);
+      const synsHtml = (def.synonyms || [])
+        .map((s) => `<button type="button" class="syn-chip" data-syn="${escapeHtml(s)}">${escapeHtml(s)}</button>`)
+        .join('');
+
+      const meaningsHtml = Array.isArray(def.meanings) && def.meanings.length > 1
+        ? `<ol class="meaning-list">${def.meanings.map((m) => `
+            <li class="meaning-item">
+              <div>${escapeHtml(m.definition)}</div>
+              ${m.example ? `<div class="meaning-ex">"${escapeHtml(m.example)}"</div>` : ''}
+            </li>`).join('')}</ol>`
+        : `<p class="def-text">${escapeHtml(def.definition)}</p>`;
+
+      el.resultContainer.innerHTML = `
+        <article class="def-card">
+          <div class="def-header">
+            <div>
+              <h1 class="def-word">${escapeHtml(def.word)}</h1>
+              <div class="def-meta">
+                <span class="badge-lang">${escapeHtml(def.language)}</span>
+                ${def.partOfSpeech ? `<span class="badge-pos">${escapeHtml(def.partOfSpeech)}</span>` : ''}
+                ${def.ipa ? `<span class="ipa-row">${escapeHtml(def.ipa)} <button id="speakWordBtn" type="button" class="speak-btn" title="Pronounce"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg></button></span>` : `<button id="speakWordBtn" type="button" class="ipa-row" style="border:none;cursor:pointer;" title="Pronounce"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg> Listen</button>`}
+                ${def._fromCache ? `<span class="badge-cache">Instant Cache</span>` : ''}
+              </div>
+            </div>
+            <button id="cardBookmarkBtn" type="button" class="bookmark-btn ${saved ? 'saved' : ''}">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="${saved ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+              <span>${saved ? 'Bookmarked' : 'Bookmark'}</span>
+            </button>
+          </div>
+
+          <div class="def-block">
+            <div class="def-label">${Array.isArray(def.meanings) && def.meanings.length > 1 ? 'Definitions' : 'Definition'}</div>
+            ${meaningsHtml}
+          </div>
+
+          ${synsHtml ? `
+          <div class="def-block">
+            <div class="def-label">Synonyms</div>
+            <div class="syn-list">${synsHtml}</div>
+          </div>` : ''}
+
+          ${(() => {
+            const exList = Array.isArray(def.examples) && def.examples.length > 0
+              ? def.examples
+              : (def.example ? [def.example] : []);
+            if (exList.length === 0) return '';
+            return `
+          <div class="def-block">
+            <div class="def-label">Usage Examples</div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              ${exList.map((ex) => `<div class="example-box">${escapeHtml(ex)}</div>`).join('')}
+            </div>
+          </div>`;
+          })()}
+
+          ${def.literalMeaning ? `
+          <div class="def-block">
+            <div class="def-label">Literal Meaning</div>
+            <p class="def-text">${escapeHtml(def.literalMeaning)}</p>
+          </div>` : ''}
+
+          ${def.etymology ? `
+          <div class="def-block">
+            <div class="def-label">Etymology &amp; Origin</div>
+            <div class="etymology-box">${escapeHtml(def.etymology)}</div>
+          </div>` : ''}
+
+          <div class="qna-wrap">
+            <div class="def-label">Any Questions?</div>
+            <form id="qnaForm" class="qna-form">
+              <input id="qnaInput" class="qna-input" type="text" placeholder="Ask a follow-up about this ${def.isPhrase ? 'phrase' : 'word'}..." />
+              <button id="qnaSubmitBtn" class="btn-primary" type="submit" style="padding:8px 14px;">Ask</button>
+            </form>
+            ${Array.isArray(def.qna) && def.qna.length > 0 ? `
+            <div class="qna-list">
+              ${def.qna.map((item) => `
+                <div class="qna-item">
+                  <div class="qna-q">Q: ${escapeHtml(item.q)}</div>
+                  <div class="qna-a">${escapeHtml(item.a)}</div>
+                </div>`).join('')}
+            </div>` : ''}
+          </div>
+        </article>`;
+
+      const speakBtn = document.getElementById('speakWordBtn');
+      if (speakBtn) {
+        speakBtn.addEventListener('click', () => {
+          if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance(def.word);
+            window.speechSynthesis.speak(utter);
+          } else {
+            showToast('Speech not supported in this browser');
+          }
+        });
+      }
+
+      document.getElementById('cardBookmarkBtn').addEventListener('click', () => {
+        toggleBookmark(def.word, def.language);
+      });
+
+      const qnaForm = document.getElementById('qnaForm');
+      if (qnaForm) {
+        qnaForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const qInput = document.getElementById('qnaInput');
+          const qBtn = document.getElementById('qnaSubmitBtn');
+          const question = qInput.value.trim();
+          if (!question) return;
+          qBtn.disabled = true;
+          qBtn.textContent = '...';
+          await askFollowUp(def, question);
+        });
+      }
+
+      el.resultContainer.querySelectorAll('.syn-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          const syn = chip.dataset.syn;
+          el.searchInput.value = syn;
+          el.clearSearchBtn.classList.add('visible');
+          lookupWord(syn);
+        });
+      });
+    }
+
+    function renderWordList(container, items, filterText, selectedSet, emptyMsg) {
+      const q = filterText.trim().toLowerCase();
+      const filtered = q
+        ? items.filter(
+            (i) =>
+              i.word.toLowerCase().includes(q) ||
+              (i.language || '').toLowerCase().includes(q)
+          )
+        : items;
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="empty-state" style="margin:16px;">${emptyMsg}</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered
+        .map((item) => {
+          const k = normalizeWord(item.word);
+          const checked = selectedSet.has(k) ? 'checked' : '';
+          return `
+            <div class="word-row" data-word="${escapeHtml(item.word)}">
+              <div class="word-row-main">
+                <div class="word-row-title">
+                  <span>${escapeHtml(item.word)}</span>
+                  <span class="word-row-lang">${escapeHtml(item.language || 'Unknown')}</span>
+                </div>
+                <div class="word-row-time">${escapeHtml(formatTime(item.timestamp))}</div>
+              </div>
+              <input class="row-checkbox" type="checkbox" data-key="${escapeHtml(k)}" ${checked} aria-label="Select ${escapeHtml(item.word)}" />
+            </div>`;
+        })
+        .join('');
+
+      container.querySelectorAll('.word-row').forEach((row) => {
+        row.addEventListener('click', (e) => {
+          if (e.target.classList.contains('row-checkbox')) return;
+          openWordDetail(row.dataset.word);
+        });
+      });
+
+      container.querySelectorAll('.row-checkbox').forEach((cb) => {
+        cb.addEventListener('change', () => {
+          const k = cb.dataset.key;
+          if (cb.checked) selectedSet.add(k);
+          else selectedSet.delete(k);
+          updateTopbarActions();
+        });
+      });
+    }
+
+    function renderLists() {
+      el.historyCountLabel.textContent = `${state.history.length} word${state.history.length === 1 ? '' : 's'}`;
+      el.bookmarksCountLabel.textContent = `${state.bookmarks.length} saved`;
+
+      el.historyNavBadge.textContent = state.history.length;
+      el.historyNavBadge.classList.toggle('hidden', state.history.length === 0);
+
+      el.bookmarksNavBadge.textContent = state.bookmarks.length;
+      el.bookmarksNavBadge.classList.toggle('hidden', state.bookmarks.length === 0);
+
+      renderWordList(
+        el.historyList,
+        state.history,
+        el.historyFilterInput.value,
+        state.selectedHistory,
+        'No search history yet. Look up a word to start.'
+      );
+
+      renderWordList(
+        el.bookmarksList,
+        state.bookmarks,
+        el.bookmarksFilterInput.value,
+        state.selectedBookmarks,
+        'No bookmarked words yet. Tap Bookmark on any word card to save it here.'
+      );
+    }
+
+    function renderAll() {
+      renderResult();
+      renderLists();
+      updateTopbarActions();
+    }
+
+    let acTimer = null;
+    let acAbort = null;
+
+    function drawAutocompleteItems(items) {
+      if (!items || items.length === 0) {
+        el.autocompleteList.classList.remove('open');
+        return;
+      }
+      el.autocompleteList.innerHTML = items
+        .map(
+          (m) => `
+          <div class="autocomplete-item" data-word="${escapeHtml(m.word)}">
+            <span>${escapeHtml(m.word)}</span>
+            <span class="autocomplete-lang">${escapeHtml(m.label)}</span>
+          </div>`
+        )
+        .join('');
+      el.autocompleteList.classList.add('open');
+
+      el.autocompleteList.querySelectorAll('.autocomplete-item').forEach((item) => {
+        item.addEventListener('click', () => {
+          const w = item.dataset.word;
+          el.searchInput.value = w;
+          el.autocompleteList.classList.remove('open');
+          lookupWord(w);
+        });
+      });
+    }
+
+    function renderAutocomplete(query) {
+      clearTimeout(acTimer);
+      if (acAbort) {
+        acAbort.abort();
+        acAbort = null;
+      }
+      if (state.searchMode !== 'dictionary') {
+        el.autocompleteList.classList.remove('open');
+        return;
+      }
+      const q = query.trim().toLowerCase();
+      if (!q) {
+        el.autocompleteList.classList.remove('open');
+        return;
+      }
+
+      const cachedMatches = Object.values(state.definitions)
+        .filter((d) => d && d.valid && d.word.toLowerCase().startsWith(q))
+        .slice(0, 4)
+        .map((m) => ({ word: m.word, label: m.language || 'Saved' }));
+
+      drawAutocompleteItems(cachedMatches);
+
+      const LANG_CODES = {
+        English: 'en', German: 'de', French: 'fr', Spanish: 'es',
+        Italian: 'it', Portuguese: 'pt', Bengali: 'bn', Hindi: 'hi',
+        Japanese: 'ja', Korean: 'ko', Arabic: 'ar', Russian: 'ru', Chinese: 'zh'
+      };
+
+      function detectScriptCode(str) {
+        if (/[\u0980-\u09FF]/.test(str)) return { code: 'bn', name: 'Bengali' };
+        if (/[\u0900-\u097F]/.test(str)) return { code: 'hi', name: 'Hindi' };
+        if (/[\u0600-\u06FF]/.test(str)) return { code: 'ar', name: 'Arabic' };
+        if (/[\u0400-\u04FF]/.test(str)) return { code: 'ru', name: 'Russian' };
+        if (/[\u3040-\u30FF]/.test(str)) return { code: 'ja', name: 'Japanese' };
+        if (/[\uAC00-\uD7AF]/.test(str)) return { code: 'ko', name: 'Korean' };
+        if (/[\u4E00-\u9FFF]/.test(str)) return { code: 'zh', name: 'Chinese' };
+        return null;
+      }
+
+      if (q.length >= 2) {
+        const rawTrimmed = query.trim();
+        acTimer = setTimeout(async () => {
+          try {
+            acAbort = new AbortController();
+            const signal = acAbort.signal;
+            const scriptInfo = detectScriptCode(rawTrimmed);
+            const selectedCode = LANG_CODES[state.languageHint];
+            const wiktCode = selectedCode || (scriptInfo ? scriptInfo.code : 'en');
+            const wiktLabel = state.languageHint !== 'Auto'
+              ? state.languageHint
+              : (scriptInfo ? scriptInfo.name : 'Dictionary');
+
+            const requests = [
+              fetch(
+                `https://${wiktCode}.wiktionary.org/w/api.php?action=opensearch&origin=*&search=${encodeURIComponent(rawTrimmed)}&limit=6`,
+                { signal }
+              ).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+            ];
+
+            // For Latin Auto-Detect, also query Datamuse (English) + en.wiktionary (multilingual)
+            if (!scriptInfo && !selectedCode && /^[a-zA-Z\u00C0-\u024F\s-]+$/.test(rawTrimmed)) {
+              requests.push(
+                fetch(
+                  `https://api.datamuse.com/sug?s=${encodeURIComponent(q)}&max=4`,
+                  { signal }
+                ).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+              );
+            }
+
+            const results = await Promise.all(requests);
+            if (el.searchInput.value.trim().toLowerCase() !== q) return;
+
+            const seen = new Set(cachedMatches.map((c) => c.word.toLowerCase()));
+            const live = [];
+
+            // Wiktionary returns [query, [titles...], ...]
+            const wiktData = results[0];
+            if (Array.isArray(wiktData) && Array.isArray(wiktData[1])) {
+              wiktData[1].forEach((title) => {
+                const clean = String(title || '').trim();
+                if (clean && !clean.includes(':') && !seen.has(clean.toLowerCase())) {
+                  seen.add(clean.toLowerCase());
+                  live.push({ word: clean, label: wiktLabel });
+                }
+              });
+            }
+
+            // Datamuse English fallback/supplement
+            const dmData = results[1];
+            if (Array.isArray(dmData)) {
+              dmData.forEach((d) => {
+                const clean = String(d?.word || '').trim();
+                if (clean && !seen.has(clean.toLowerCase())) {
+                  seen.add(clean.toLowerCase());
+                  live.push({ word: clean, label: 'English' });
+                }
+              });
+            }
+
+            drawAutocompleteItems([...cachedMatches, ...live].slice(0, 6));
+          } catch {
+            // ignore aborted or offline requests
+          }
+        }, 160);
+      }
+    }
+
+    // Event Listeners
+    document.querySelectorAll('.mode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setSearchMode(btn.dataset.mode));
+    });
+
+    el.targetLangSelect.addEventListener('change', () => {
+      state.targetLanguage = el.targetLangSelect.value;
+    });
+
+    el.searchForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (state.searchMode === 'translate') {
+        translateText(el.searchInput.value);
+      } else if (state.searchMode === 'phrase') {
+        lookupPhrase(el.searchInput.value);
+      } else {
+        lookupWord(el.searchInput.value);
+      }
+    });
+
+    el.searchInput.addEventListener('input', () => {
+      const val = el.searchInput.value;
+      el.clearSearchBtn.classList.toggle('visible', val.length > 0);
+      if (!val.trim()) {
+        state.currentDef = null;
+        state.currentTranslation = null;
+        state.currentError = null;
+        renderResult();
+      }
+      renderAutocomplete(val);
+    });
+
+    el.clearSearchBtn.addEventListener('click', () => {
+      el.searchInput.value = '';
+      el.clearSearchBtn.classList.remove('visible');
+      el.autocompleteList.classList.remove('open');
+      state.currentDef = null;
+      state.currentTranslation = null;
+      state.currentError = null;
+      renderResult();
+      el.searchInput.focus();
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.search-box-wrap')) {
+        el.autocompleteList.classList.remove('open');
+      }
+    });
+
+    el.langPills.querySelectorAll('.lang-pill').forEach((pill) => {
+      pill.addEventListener('click', () => {
+        state.languageHint = pill.dataset.lang;
+        el.langPills.querySelectorAll('.lang-pill').forEach((p) => p.classList.remove('active'));
+        pill.classList.add('active');
+      });
+    });
+
+    document.querySelectorAll('.nav-tab').forEach((tabBtn) => {
+      tabBtn.addEventListener('click', () => switchTab(tabBtn.dataset.tab));
+    });
+
+    el.backBtn.addEventListener('click', () => switchTab('search'));
+    el.deleteSelectedBtn.addEventListener('click', deleteSelectedItems);
+    el.shareSelectedBtn.addEventListener('click', shareSelectedItems);
+    el.syncBtn.addEventListener('click', () => {
+      if (!state.username) {
+        el.usernameModal.classList.add('open');
+        el.usernameModalInput.focus();
+      } else {
+        loadUserProfile(state.username, true);
+      }
+    });
+
+    el.historyFilterInput.addEventListener('input', renderLists);
+    el.bookmarksFilterInput.addEventListener('input', renderLists);
+
+    el.userPillBtn.addEventListener('click', () => {
+      el.usernameModalInput.value = state.username;
+      el.userPinInput.value = state.userPin;
+      el.usernameModal.classList.add('open');
+      el.usernameModalInput.focus();
+    });
+    el.cancelUserModalBtn.addEventListener('click', () => el.usernameModal.classList.remove('open'));
+    el.saveUserModalBtn.addEventListener('click', () => {
+      const nextUser = el.usernameModalInput.value.trim();
+      state.userPin = el.userPinInput.value.trim();
+      lsSet('lexivault_pin', state.userPin);
+      el.usernameModal.classList.remove('open');
+      loadUserProfile(nextUser, true);
+    });
+
+    el.settingsBtn.addEventListener('click', () => {
+      el.workerUrlInput.value = state.workerUrl;
+      el.settingsModal.classList.add('open');
+    });
+    el.closeSettingsBtn.addEventListener('click', () => el.settingsModal.classList.remove('open'));
+    el.saveSettingsBtn.addEventListener('click', () => {
+      state.workerUrl = el.workerUrlInput.value.trim();
+      lsSet('lexivault_worker_url', state.workerUrl);
+      el.settingsModal.classList.remove('open');
+      showToast('Settings saved');
+      if (state.workerUrl && state.username) loadUserProfile(state.username, true);
+    });
+
+    el.exportJsonBtn.addEventListener('click', () => {
+      const payload = {
+        username: state.username || 'local',
+        history: state.history,
+        bookmarks: state.bookmarks,
+        definitions: state.definitions
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `lexivault-${state.username || 'local'}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Exported JSON backup');
+    });
+
+    if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+
+    updateUserPill();
+    loadUserProfile(state.username, false);
+  </script>
+</body>
+</html>
