@@ -11,3 +11,5 @@ Odd One Out (Game) : https://odd-one-out.soumodipsaha8e.workers.dev/
 LexiVault : https://lexivault-pwa.soumodipsaha8e.workers.dev/
 
 B Tree Visualizer : https://orange-queen-cb60.soumodipsaha8e.workers.dev/
+
+B+ Tree Visualizer : https://still-king-6dce.soumodipsaha8e.workers.dev/
