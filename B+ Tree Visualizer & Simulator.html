@@ -1,0 +1,4107 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>B+ Tree Visualizer &amp; Simulator</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    html, body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    input[type="number"].no-spinner::-webkit-outer-spin-button,
+    input[type="number"].no-spinner::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"].no-spinner {
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
+
+    .canvas-grid-dark {
+      background-color: #090d16;
+      background-image: radial-gradient(rgba(148, 163, 184, 0.16) 1px, transparent 1px);
+      background-size: 22px 22px;
+    }
+
+    .canvas-grid-light {
+      background-color: #f8fafc;
+      background-image: radial-gradient(rgba(100, 116, 139, 0.22) 1px, transparent 1px);
+      background-size: 22px 22px;
+    }
+
+    #tree-svg {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .btree-node-group {
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .btree-key-cell {
+      cursor: pointer;
+    }
+
+    @keyframes dashMarch {
+      to {
+        stroke-dashoffset: -16;
+      }
+    }
+    .overflow-dashed-rect {
+      stroke-dasharray: 5 3;
+      animation: dashMarch 0.9s linear infinite;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.55);
+    }
+
+    @media print {
+      body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+      }
+      header, #canvas-stage, #history-log-section, #toast-container, #btn-sheet-replay, #btn-sheet-print {
+        display: none !important;
+      }
+      #sheet-stage {
+        display: flex !important;
+        border: none !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+      }
+      #sheet-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 12px !important;
+      }
+      .sheet-card {
+        break-inside: avoid;
+        page-break-inside: avoid;
+        border-color: #cbd5e1 !important;
+        background: #ffffff !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans flex flex-col antialiased selection:bg-cyan-500 selection:text-white">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-[92vw] sm:max-w-sm"></div>
+
+  <!-- Top Application Header -->
+  <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 shadow-sm">
+    <div class="max-w-[1600px] mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <!-- Brand & Title -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-500 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-cyan-500/25 shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <rect x="7" y="3" width="10" height="4" rx="1.2" />
+            <rect x="2" y="16" width="8" height="4" rx="1.2" />
+            <rect x="14" y="16" width="8" height="4" rx="1.2" />
+            <path d="M9 7v4l-3 5M15 7v4l3 5" />
+            <path d="M10 18h4" stroke-dasharray="2 1" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-extrabold tracking-tight leading-tight">
+            B+ Tree <span class="text-cyan-600 dark:text-cyan-400">Visualizer</span>
+          </h1>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">
+            Order-m Copy-Up Leaf Splits, Push-Up Internal Splits &amp; Linked Leaf Chain
+          </p>
+        </div>
+      </div>
+
+      <!-- Header Global Actions -->
+      <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+        <div class="flex items-center bg-slate-100 dark:bg-slate-800 rounded-xl px-2 py-1 border border-slate-200 dark:border-slate-700">
+          <label for="order-select" class="text-xs font-semibold text-slate-600 dark:text-slate-300 mr-1.5">
+            Order <span class="font-mono text-cyan-600 dark:text-cyan-400">m</span>:
+          </label>
+          <select id="order-select" class="bg-white dark:bg-slate-900 text-xs font-mono font-bold rounded-lg px-2 py-1 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-cyan-500 cursor-pointer">
+            <option value="3">m = 3 (Max 2 keys)</option>
+            <option value="4">m = 4 (Max 3 keys)</option>
+            <option value="5" selected>m = 5 (Max 4 keys)</option>
+            <option value="6">m = 6 (Max 5 keys)</option>
+            <option value="7">m = 7 (Max 6 keys)</option>
+          </select>
+        </div>
+
+        <!-- Undo / Redo -->
+        <div class="flex items-center bg-slate-100 dark:bg-slate-800 rounded-xl p-1 border border-slate-200 dark:border-slate-700">
+          <button id="btn-undo" disabled title="Undo (Ctrl+Z)" class="p-1.5 rounded-lg hover:bg-white dark:hover:bg-slate-700 disabled:opacity-35 disabled:pointer-events-none transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path d="M3 7v6h6" />
+              <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" />
+            </svg>
+          </button>
+          <button id="btn-redo" disabled title="Redo (Ctrl+Y)" class="p-1.5 rounded-lg hover:bg-white dark:hover:bg-slate-700 disabled:opacity-35 disabled:pointer-events-none transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path d="M21 7v6h-6" />
+              <path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- Sound Toggle -->
+        <button id="btn-sound" title="Toggle Step Sound Chimes" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 transition cursor-pointer">
+          <svg id="icon-sound-off" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <line x1="23" y1="9" x2="17" y2="15" />
+            <line x1="17" y1="9" x2="23" y2="15" />
+          </svg>
+          <svg id="icon-sound-on" class="w-4 h-4 hidden text-cyan-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+          </svg>
+        </button>
+
+        <!-- Theme Toggle -->
+        <button id="btn-theme" title="Toggle Light/Dark Mode" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition cursor-pointer">
+          <svg class="w-4 h-4 hidden dark:block text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="5" />
+            <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" />
+          </svg>
+          <svg class="w-4 h-4 block dark:hidden text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+        </button>
+
+        <!-- Guide / Help Modal Trigger -->
+        <button id="btn-guide" class="px-3 py-2 rounded-xl text-xs font-semibold bg-cyan-50 dark:bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 hover:bg-cyan-100 dark:hover:bg-cyan-500/25 border border-cyan-200 dark:border-cyan-500/30 transition cursor-pointer flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
+          </svg>
+          <span>B+ Tree Rules</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Responsive Control Deck -->
+    <div class="border-t border-slate-200 dark:border-slate-800 bg-slate-50/95 dark:bg-slate-900/80">
+      <div class="max-w-[1600px] mx-auto px-3 sm:px-5 py-2 flex flex-col gap-2">
+        <!-- Tab Selector Bar + View Mode Switcher -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1 bg-slate-200/80 dark:bg-slate-800 p-1 rounded-xl overflow-x-auto">
+            <button data-tab="ops" class="deck-tab active px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-950 text-cyan-600 dark:text-cyan-400 shadow-sm transition cursor-pointer whitespace-nowrap">
+              Operations
+            </button>
+            <button data-tab="traversals" class="deck-tab px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer whitespace-nowrap">
+              Presets &amp; Traversals
+            </button>
+            <button data-tab="viewdata" class="deck-tab px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer whitespace-nowrap">
+              View &amp; Data
+            </button>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <div class="flex items-center bg-slate-200/80 dark:bg-slate-800 p-1 rounded-xl border border-slate-300/60 dark:border-slate-700">
+              <button id="btn-mode-canvas" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-cyan-600 text-white shadow-sm transition cursor-pointer">
+                Interactive Canvas
+              </button>
+              <button id="btn-mode-sheet" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer flex items-center gap-1">
+                <span>Step-by-Step Sheet</span>
+                <span id="sheet-badge" class="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-cyan-500/20 text-cyan-600 dark:text-cyan-300">0</span>
+              </button>
+            </div>
+
+            <button id="btn-collapse-deck" title="Toggle Control Deck" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800 transition cursor-pointer">
+              <svg id="deck-chevron" class="w-4 h-4 transition-transform" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <polyline points="18 15 12 9 6 15" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Tab Panels -->
+        <div id="deck-panels">
+          <!-- TAB 1: Operations -->
+          <div id="tab-ops" class="deck-panel flex flex-wrap items-center gap-2">
+            <div class="flex flex-wrap items-center gap-1.5 flex-1 sm:flex-initial">
+              <input
+                id="input-key"
+                type="text"
+                inputmode="text"
+                placeholder="Key(s): 65, 19:Bob, 20"
+                title="Enter integers (65, 19) or key:data pairs (65:Alice, 19:Bob)"
+                class="w-full sm:w-48 px-3 py-2 rounded-xl text-xs sm:text-sm font-mono bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+              />
+              <input
+                id="input-data"
+                type="text"
+                inputmode="text"
+                placeholder="Data (opt)"
+                title="Optional data/value to store at the inserted key(s)"
+                class="w-28 sm:w-28 px-2.5 py-2 rounded-xl text-xs sm:text-sm font-mono bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+              />
+              <button id="btn-insert" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-cyan-600 hover:bg-cyan-500 active:scale-[0.98] text-white shadow-sm transition cursor-pointer">
+                + Insert
+              </button>
+              <button id="btn-delete" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-rose-600 hover:bg-rose-500 active:scale-[0.98] text-white shadow-sm transition cursor-pointer">
+                − Delete
+              </button>
+              <button id="btn-search" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-slate-950 shadow-sm transition cursor-pointer">
+                Search
+              </button>
+              <button id="btn-search-delete" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-orange-600 hover:bg-orange-500 active:scale-[0.98] text-white shadow-sm transition cursor-pointer">
+                Search &amp; Delete
+              </button>
+            </div>
+
+            <div class="h-6 w-px bg-slate-300 dark:bg-slate-700 hidden lg:block"></div>
+
+            <!-- Search & Replace -->
+            <div class="flex items-center gap-1.5 bg-white dark:bg-slate-950 px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700">
+              <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Replace:</span>
+              <input id="input-replace-old" type="number" placeholder="Old" class="no-spinner w-20 px-2 py-1 rounded-lg text-xs font-mono bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-violet-500" />
+              <span class="text-xs text-slate-400">→</span>
+              <input id="input-replace-new" type="number" placeholder="New" class="no-spinner w-20 px-2 py-1 rounded-lg text-xs font-mono bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-violet-500" />
+              <button id="btn-search-replace" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-violet-600 hover:bg-violet-500 text-white transition cursor-pointer">
+                Search &amp; Replace
+              </button>
+            </div>
+
+            <div class="h-6 w-px bg-slate-300 dark:bg-slate-700 hidden lg:block"></div>
+
+            <!-- Range Query (Uses Leaf Linked List!) -->
+            <div class="flex items-center gap-1.5 bg-white dark:bg-slate-950 px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700">
+              <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Range:</span>
+              <input id="input-range-min" type="number" placeholder="Min" class="no-spinner w-20 px-2 py-1 rounded-lg text-xs font-mono bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              <span class="text-xs text-slate-400">–</span>
+              <input id="input-range-max" type="number" placeholder="Max" class="no-spinner w-20 px-2 py-1 rounded-lg text-xs font-mono bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              <button id="btn-range" title="Descend to leaf, then scan leaf linked list" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition cursor-pointer">
+                Leaf Scan
+              </button>
+            </div>
+
+            <div class="h-6 w-px bg-slate-300 dark:bg-slate-700 hidden lg:block"></div>
+
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="btn-run-notebook" class="px-3 py-2 rounded-xl text-xs font-bold bg-emerald-600/15 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600/25 border border-emerald-500/35 transition cursor-pointer">
+                ▶ Run Example (m=5)
+              </button>
+              <button id="btn-toggle-insert-path" title="Animate root-to-leaf traversal before inserting" class="px-2.5 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 flex items-center gap-1.5 transition cursor-pointer">
+                <span id="insert-path-indicator" class="w-2 h-2 rounded-full bg-slate-400"></span>
+                <span>Insert Path</span>
+              </button>
+              <button id="btn-rand-1" class="px-2.5 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 transition cursor-pointer">
+                +1 Rand
+              </button>
+              <button id="btn-rand-5" class="px-2.5 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 transition cursor-pointer">
+                +5 Rand
+              </button>
+              <button id="btn-clear" class="px-2.5 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/50 text-rose-600 dark:text-rose-400 border border-slate-300 dark:border-slate-700 transition cursor-pointer">
+                Clear
+              </button>
+            </div>
+          </div>
+
+          <!-- TAB 2: Presets & Traversals -->
+          <div id="tab-traversals" class="deck-panel hidden flex flex-wrap items-center gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Presets:</span>
+              <button data-preset="notebook5" class="preset-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-cyan-600 hover:bg-cyan-500 text-white shadow-sm transition cursor-pointer">
+                Example Sequence (Order 5)
+              </button>
+              <button data-preset="balanced" class="preset-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 transition cursor-pointer">
+                Balanced Demo
+              </button>
+              <button data-preset="sorted15" class="preset-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 transition cursor-pointer">
+                Sorted 1..15
+              </button>
+              <button data-preset="reverse15" class="preset-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 transition cursor-pointer">
+                Reverse 15..1
+              </button>
+              <button data-preset="mergeDemo" class="preset-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 transition cursor-pointer">
+                Underflow Delete Demo
+              </button>
+              <button data-preset="recordsDemo" class="preset-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600/15 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600/25 border border-emerald-500/35 transition cursor-pointer">
+                Records (Key:Data) Demo
+              </button>
+            </div>
+
+            <div class="h-6 w-px bg-slate-300 dark:bg-slate-700 hidden sm:block"></div>
+
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Traverse:</span>
+              <button id="btn-trav-leaf" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 transition cursor-pointer">
+                Leaf Chain (Sorted)
+              </button>
+              <button id="btn-trav-pre" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 transition cursor-pointer">
+                Pre-Order (All Nodes)
+              </button>
+              <button id="btn-trav-post" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 transition cursor-pointer">
+                Post-Order (All Nodes)
+              </button>
+            </div>
+          </div>
+
+          <!-- TAB 3: View & Data -->
+          <div id="tab-viewdata" class="deck-panel hidden flex flex-wrap items-center gap-2">
+            <button id="btn-orientation" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 transition cursor-pointer">
+              Layout: Top-Down
+            </button>
+
+            <button id="btn-leaf-links" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 flex items-center gap-1.5 transition cursor-pointer">
+              <span id="leaf-links-indicator" class="w-2 h-2 rounded-full bg-cyan-500"></span>
+              <span>Leaf Links</span>
+            </button>
+
+            <button id="btn-leaf-data" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 flex items-center gap-1.5 transition cursor-pointer">
+              <span id="leaf-data-indicator" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+              <span>Leaf Data</span>
+            </button>
+
+            <button id="btn-meta" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 flex items-center gap-1.5 transition cursor-pointer">
+              <span id="meta-indicator" class="w-2 h-2 rounded-full bg-slate-400"></span>
+              <span>Metadata [k/max]</span>
+            </button>
+
+            <div class="flex items-center gap-2 bg-white dark:bg-slate-950 px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs">
+              <label for="slider-hgap" class="text-slate-500 font-medium">H-Gap:</label>
+              <input id="slider-hgap" type="range" min="16" max="72" value="28" class="w-16 accent-cyan-600 cursor-pointer" />
+              <label for="slider-vgap" class="text-slate-500 font-medium ml-1">V-Gap:</label>
+              <input id="slider-vgap" type="range" min="56" max="140" value="90" class="w-16 accent-cyan-600 cursor-pointer" />
+            </div>
+
+            <div class="h-6 w-px bg-slate-300 dark:bg-slate-700 hidden md:block"></div>
+
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="btn-copy-keys" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 transition cursor-pointer">
+                Copy Keys
+              </button>
+              <button id="btn-export-json" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 transition cursor-pointer">
+                Export JSON
+              </button>
+              <button id="btn-import-json" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 transition cursor-pointer">
+                Import JSON
+              </button>
+              <button id="btn-paste-json" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 transition cursor-pointer">
+                Paste JSON
+              </button>
+              <input id="file-json-input" type="file" accept=".json,application/json" class="hidden" />
+              <button id="btn-save-svg" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-cyan-600/10 dark:bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 hover:bg-cyan-600/20 border border-cyan-500/30 transition cursor-pointer">
+                Save SVG
+              </button>
+              <button id="btn-save-png" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-cyan-600/10 dark:bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 hover:bg-cyan-600/20 border border-cyan-500/30 transition cursor-pointer">
+                Save PNG
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Output Sequence Pills Bar -->
+        <div id="sequence-bar" class="hidden items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 overflow-x-auto">
+          <span id="sequence-title" class="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300 shrink-0">
+            Result:
+          </span>
+          <div id="sequence-pills" class="flex items-center gap-1.5"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Interactive Visualizer Stage -->
+  <main class="flex-1 flex flex-col max-w-[1600px] w-full mx-auto px-3 sm:px-5 py-3 gap-3">
+    
+    <!-- VIEW 1: Interactive Pan & Zoom SVG Canvas Stage -->
+    <section id="canvas-stage" class="relative flex-1 min-h-[390px] sm:min-h-[470px] lg:min-h-[530px] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-inner overflow-hidden canvas-grid-dark flex flex-col">
+      
+      <!-- Top Overlay HUD -->
+      <div class="absolute top-3 left-3 right-3 z-20 flex flex-wrap items-start justify-between gap-2 pointer-events-none">
+        <div class="pointer-events-auto flex flex-wrap items-center gap-2 sm:gap-2.5 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm text-[11px] sm:text-xs">
+          <div><span class="text-slate-500">Order m:</span> <strong id="metric-order" class="font-mono text-cyan-600 dark:text-cyan-400">5</strong></div>
+          <span class="text-slate-300 dark:text-slate-700">|</span>
+          <div><span class="text-slate-500">Keys/Node:</span> <strong id="metric-capacity" class="font-mono">2..4</strong></div>
+          <span class="text-slate-300 dark:text-slate-700 hidden sm:inline">|</span>
+          <div class="hidden sm:block"><span class="text-slate-500">Children:</span> <strong id="metric-children" class="font-mono">3..5</strong></div>
+          <span class="text-slate-300 dark:text-slate-700">|</span>
+          <div><span class="text-slate-500">Leaf Keys:</span> <strong id="metric-keys" class="font-mono">0</strong></div>
+          <span class="text-slate-300 dark:text-slate-700 hidden md:inline">|</span>
+          <div class="hidden md:block"><span class="text-slate-500">Nodes:</span> <strong id="metric-nodes" class="font-mono">0</strong></div>
+          <span class="text-slate-300 dark:text-slate-700 hidden md:inline">|</span>
+          <div class="hidden md:block"><span class="text-slate-500">Height:</span> <strong id="metric-height" class="font-mono">0</strong></div>
+          <span class="text-slate-300 dark:text-slate-700 hidden sm:inline">|</span>
+          <span id="metric-invariant" class="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">✓ Valid</span>
+        </div>
+
+        <!-- Floating Zoom Controls -->
+        <div class="pointer-events-auto flex items-center gap-1 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md p-1 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+          <button id="btn-zoom-out" title="Zoom Out" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              <line x1="8" y1="11" x2="14" y2="11" />
+            </svg>
+          </button>
+          <span id="zoom-label" class="text-[11px] font-mono font-bold px-1.5 min-w-[44px] text-center">100%</span>
+          <button id="btn-zoom-in" title="Zoom In" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              <line x1="11" y1="8" x2="11" y2="14" />
+              <line x1="8" y1="11" x2="14" y2="11" />
+            </svg>
+          </button>
+          <div class="h-4 w-px bg-slate-200 dark:bg-slate-700"></div>
+          <button id="btn-fit-view" title="Fit Tree to Canvas (R)" class="px-2.5 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-cyan-600 dark:text-cyan-400 transition cursor-pointer">
+            Fit View
+          </button>
+        </div>
+      </div>
+
+      <!-- Quick Key Action Bar -->
+      <div id="key-action-pill" class="hidden absolute bottom-24 right-3 z-20 flex flex-wrap items-center gap-1.5 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-3 py-1.5 rounded-xl border border-cyan-500/40 shadow-lg text-xs max-w-[92vw]">
+        <span class="text-slate-500 dark:text-slate-400 font-medium">Key</span>
+        <strong id="selected-key-label" class="font-mono text-cyan-600 dark:text-cyan-400">0</strong>
+        <span id="selected-key-data-badge" class="hidden px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-mono text-[11px] max-w-[140px] truncate"></span>
+        <div class="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-0.5"></div>
+        <button id="btn-quick-search" class="px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-700 dark:text-amber-300 font-semibold transition cursor-pointer">Search</button>
+        <button id="btn-quick-edit-data" class="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-semibold transition cursor-pointer">Edit Data</button>
+        <button id="btn-quick-delete" class="px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-700 dark:text-rose-300 font-semibold transition cursor-pointer">Delete</button>
+        <button id="btn-quick-replace" class="px-2 py-1 rounded-lg bg-violet-500/20 hover:bg-violet-500/30 text-violet-700 dark:text-violet-300 font-semibold transition cursor-pointer">Set Old</button>
+        <button id="btn-quick-close" title="Dismiss" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer">✕</button>
+      </div>
+
+      <!-- Empty Tree Placeholder -->
+      <div id="empty-placeholder" class="hidden absolute inset-0 z-10 flex flex-col items-center justify-center text-center p-6 pointer-events-none">
+        <div class="w-14 h-14 rounded-2xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-500 mb-3">
+          <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <rect x="7" y="3" width="10" height="4" rx="1.2" />
+            <rect x="2" y="16" width="8" height="4" rx="1.2" />
+            <rect x="14" y="16" width="8" height="4" rx="1.2" />
+            <path d="M9 7v4l-3 5M15 7v4l3 5" />
+            <path d="M10 18h4" stroke-dasharray="2 1" />
+          </svg>
+        </div>
+        <h3 class="text-base font-bold text-slate-700 dark:text-slate-200">B+ Tree is Empty</h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 max-w-sm mt-1">
+          Click <strong>▶ Run Example (m=5)</strong> to watch copy-up leaf splits &amp; linked leaves for <code class="font-mono">65, 19, 20, 2, 90, 50, 40, 30, 35, 15, 9, 11, 5</code>, or enter keys above.
+        </p>
+      </div>
+
+      <!-- Interactive Pan & Zoom SVG Viewport -->
+      <svg id="tree-svg" class="flex-1 w-full h-full cursor-grab active:cursor-grabbing">
+        <g id="pan-zoom-group" transform="translate(0, 60) scale(1)">
+          <g id="edges-layer"></g>
+          <g id="leaf-links-layer"></g>
+          <g id="nodes-layer"></g>
+        </g>
+      </svg>
+
+      <!-- Bottom Playback & Narration Bar -->
+      <div class="z-20 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-3 sm:px-4 py-2.5 flex flex-col gap-2">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="narration-dot" class="w-2.5 h-2.5 rounded-full bg-cyan-500 shrink-0"></span>
+            <p id="narration-text" class="text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-100 truncate">
+              Ready. Drag canvas to pan, scroll or pinch to zoom. Click any key to inspect.
+            </p>
+          </div>
+          <span id="step-counter" class="text-[11px] font-mono font-semibold text-slate-500 dark:text-slate-400 shrink-0">
+            Step 0 / 0
+          </span>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button id="btn-step-back" disabled title="Previous Step (Left Arrow)" class="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-35 disabled:pointer-events-none transition cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <polygon points="19 20 9 12 19 4 19 20" />
+                <line x1="5" y1="19" x2="5" y2="5" />
+              </svg>
+            </button>
+
+            <button id="btn-play-pause" title="Play / Pause (Space)" class="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+              <svg id="icon-play" class="w-3.5 h-3.5 hidden" fill="currentColor" viewBox="0 0 24 24">
+                <polygon points="5 3 19 12 5 21 5 3" />
+              </svg>
+              <svg id="icon-pause" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
+                <rect x="6" y="4" width="4" height="16" />
+                <rect x="14" y="4" width="4" height="16" />
+              </svg>
+              <span id="label-play-pause">Pause</span>
+            </button>
+
+            <button id="btn-step-forward" disabled title="Next Step (Right Arrow)" class="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-35 disabled:pointer-events-none transition cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <polygon points="5 4 15 12 5 20 5 4" />
+                <line x1="19" y1="5" x2="19" y2="19" />
+              </svg>
+            </button>
+
+            <button id="btn-replay" disabled title="Replay Current Sequence from Step 1" class="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-35 disabled:pointer-events-none text-xs font-semibold flex items-center gap-1 transition cursor-pointer">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                <path d="M3 3v5h5" />
+              </svg>
+              <span>Replay</span>
+            </button>
+
+            <div class="flex items-center gap-1 ml-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg">
+              <button data-speed="1200" class="speed-btn px-2 py-0.5 rounded text-[11px] font-mono font-semibold text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 transition cursor-pointer">0.5x</button>
+              <button data-speed="650" class="speed-btn active px-2 py-0.5 rounded text-[11px] font-mono font-semibold bg-white dark:bg-slate-950 text-cyan-600 dark:text-cyan-400 shadow-sm transition cursor-pointer">1x</button>
+              <button data-speed="240" class="speed-btn px-2 py-0.5 rounded text-[11px] font-mono font-semibold text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 transition cursor-pointer">2x</button>
+              <button data-speed="0" class="speed-btn px-2 py-0.5 rounded text-[11px] font-mono font-semibold text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 transition cursor-pointer">Instant</button>
+            </div>
+          </div>
+
+          <!-- Color & State Legend -->
+          <div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-600 dark:text-slate-300">
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-amber-400"></span>Visiting</span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500"></span>Inserted / Found</span>
+            <span class="flex items-center gap-1.5"><span class="w-3.5 h-2.5 rounded-sm border border-dashed border-rose-500 bg-rose-500/20"></span>Overflow (Copy/Push-Up)</span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-purple-500"></span>Underflow Borrow/Merge</span>
+            <span class="flex items-center gap-1.5"><span class="w-4 h-0.5 bg-cyan-500 inline-block"></span>Leaf Next Link</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: Step-by-Step Trace Sheet -->
+    <section id="sheet-stage" class="hidden flex-1 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-4 sm:p-5 flex-col gap-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+        <div>
+          <h2 class="text-sm sm:text-base font-extrabold">B+ Tree Step-by-Step Trace Sheet</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">
+            Displays every step sequentially including dashed overflow nodes, <code class="font-mono text-rose-500">copy-up</code> leaf splits, <code class="font-mono text-rose-500">push-up</code> internal splits, and leaf <code class="font-mono text-cyan-500">next</code> pointers.
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-sheet-print" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition cursor-pointer">
+            Print / Save PDF
+          </button>
+          <button id="btn-sheet-replay" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white transition cursor-pointer">
+            ▶ Animate All Steps on Canvas
+          </button>
+        </div>
+      </div>
+
+      <div id="sheet-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- Collapsible Operation History Log -->
+    <section id="history-log-section" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+      <div class="px-4 py-2.5 flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
+        <div class="flex items-center gap-2">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">Operation History Log</h2>
+          <span id="log-count" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-cyan-500/15 text-cyan-600 dark:text-cyan-400">0</span>
+        </div>
+        <button id="btn-clear-log" class="text-xs font-semibold text-slate-500 hover:text-rose-500 transition cursor-pointer">
+          Clear Log
+        </button>
+      </div>
+      <div id="history-log" class="max-h-64 overflow-y-auto p-2.5 flex flex-col gap-1.5 text-xs font-mono">
+        <div class="text-slate-400 italic px-2 py-1">No operations logged yet.</div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Paste JSON Import Modal -->
+  <div id="modal-paste-json" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full p-5 shadow-2xl flex flex-col gap-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold">Paste B+ Tree JSON</h3>
+        <button id="btn-close-paste" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">✕</button>
+      </div>
+      <p class="text-xs text-slate-500 dark:text-slate-400">
+        Paste exported B+ Tree JSON below to restore its order <code class="font-mono">m</code> and exact structure:
+      </p>
+      <textarea id="textarea-paste-json" rows="7" placeholder='{"order":5,"tree":{"id":1,"isLeaf":true,"keys":[19,20,65],"children":[],"nextId":null}}' class="w-full p-3 rounded-xl text-xs font-mono bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-cyan-500"></textarea>
+      <div class="flex justify-end gap-2">
+        <button id="btn-cancel-paste" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer">Cancel</button>
+        <button id="btn-confirm-paste" class="px-4 py-2 rounded-xl text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white cursor-pointer">Load JSON</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Leaf Data Modal -->
+  <div id="modal-edit-data" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-sm w-full p-5 shadow-2xl flex flex-col gap-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold">Data at Leaf Key <span id="edit-data-key-title" class="font-mono text-cyan-500"></span></h3>
+        <button id="btn-close-edit-data" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">✕</button>
+      </div>
+      <p class="text-xs text-slate-500 dark:text-slate-400">
+        In a B+ Tree, data records are stored exclusively in leaf nodes. Leave empty to clear the data payload.
+      </p>
+      <input id="input-edit-data-val" type="text" placeholder="e.g. Alice, record#42, JSON..." class="w-full px-3 py-2 rounded-xl text-xs font-mono bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-cyan-500" />
+      <div class="flex justify-end gap-2">
+        <button id="btn-cancel-edit-data" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer">Cancel</button>
+        <button id="btn-save-edit-data" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer">Save Data</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- B+ Tree Educational Guide Modal -->
+  <div id="modal-guide" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-5 sm:p-6 shadow-2xl flex flex-col gap-4">
+      <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+        <h3 class="text-lg font-extrabold">B+ Tree Rules (Order <span class="font-mono text-cyan-500">m</span> — Knuth Definition)</h3>
+        <button id="btn-close-guide" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">✕</button>
+      </div>
+      <div class="space-y-3 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+        <p>
+          A <strong>B+ Tree of Order <code class="font-mono text-cyan-500">m</code></strong> separates <em>routing index nodes</em> from <em>data leaf nodes</em>:
+        </p>
+        <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1.5 text-xs">
+          <div><strong>1. All Data in Leaves:</strong> Every actual key &amp; its associated data record (e.g. <code class="font-mono">65:Alice</code>) lives in the leaf level. Internal nodes store only <strong>routing keys</strong> to guide searches.</div>
+          <div><strong>2. Linked Leaf Chain:</strong> All leaves are connected left-to-right via <code class="font-mono text-cyan-500">next</code> pointers, enabling fast sequential &amp; range scans without backtracking.</div>
+          <div><strong>3. Max &amp; Min Keys:</strong> Every node holds at most <strong>m − 1</strong> keys. Non-root nodes hold at least <strong>⌈m/2⌉ − 1</strong> keys (for <code class="font-mono">m = 5</code>, min 2, max 4 keys).</div>
+          <div><strong>4. Routing Rule:</strong> For separator key <code class="font-mono">K</code>, all keys in the left subtree are <strong>&lt; K</strong> and all keys in the right subtree are <strong>≥ K</strong>.</div>
+        </div>
+        <div class="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs space-y-1">
+          <h4 class="font-bold text-rose-600 dark:text-rose-400">Copy-Up (Leaf Split) vs. Push-Up (Internal Split):</h4>
+          <p>
+            • <strong>Leaf Overflow (m keys):</strong> The split key at index <code class="font-mono">⌊m/2⌋</code> is <strong>copied up</strong> to the parent AND <strong>kept</strong> as the first key of the right leaf.<br/>
+            • <strong>Internal Overflow (m keys):</strong> Just like a B-Tree, the median key at index <code class="font-mono">⌊(m − 1)/2⌋</code> is <strong>pushed up</strong> to the parent and removed from the split children.
+          </p>
+        </div>
+        <div class="p-3.5 rounded-xl bg-cyan-500/10 border border-cyan-500/25 text-xs space-y-1">
+          <h4 class="font-bold text-cyan-600 dark:text-cyan-400">Keyboard Shortcuts &amp; Tips:</h4>
+          <p>
+            <code class="font-mono">Space</code> Play/Pause • <code class="font-mono">← / →</code> Step Back/Forward • <code class="font-mono">R</code> Fit Tree • <code class="font-mono">Ctrl+Z / Ctrl+Y</code> Undo/Redo • Click any key cell on the canvas for quick Search/Delete/Replace actions.
+          </p>
+        </div>
+      </div>
+      <div class="flex justify-end pt-2">
+        <button id="btn-ok-guide" class="px-4 py-2 rounded-xl text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white cursor-pointer">Got It</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // =========================================================================
+      // 1. DEEP CLONE & B+ TREE ORDER-m VALIDATION UTILITIES
+      // =========================================================================
+      let nextNodeId = 1;
+      const STORAGE_KEY = 'bplustree_visualizer_state_v1';
+      const EXAMPLE_KEYS = [65, 19, 20, 2, 90, 50, 40, 30, 35, 15, 9, 11, 5];
+
+      function cloneTree(node) {
+        if (!node) return null;
+        const cloned = {
+          id: node.id,
+          isLeaf: Boolean(node.isLeaf),
+          keys: [...node.keys],
+          children: Array.isArray(node.children) ? node.children.map(cloneTree) : [],
+          nextId: node.nextId ?? null
+        };
+        if (cloned.isLeaf) {
+          cloned.records = node.records && typeof node.records === 'object' ? { ...node.records } : {};
+        }
+        return cloned;
+      }
+
+      function syncNextNodeId(node) {
+        if (!node) return;
+        if (typeof node.id === 'number' && node.id >= nextNodeId) {
+          nextNodeId = node.id + 1;
+        }
+        if (Array.isArray(node.children)) {
+          node.children.forEach(syncNextNodeId);
+        }
+      }
+
+      function getOrderBounds(m) {
+        const maxChildren = m;
+        const maxKeys = m - 1;
+        const minChildren = Math.ceil(m / 2);
+        const minKeys = minChildren - 1;
+        const leafSplitIndex = Math.floor(m / 2);       // Copy-up split index in overflowing leaf
+        const internalMedianIndex = Math.floor((m - 1) / 2); // Push-up median index in overflowing internal node
+        return { m, maxChildren, maxKeys, minChildren, minKeys, leafSplitIndex, internalMedianIndex };
+      }
+
+      function validateBPlusTreeStructure(root, m) {
+        if (root === null) return true;
+        const { minKeys, maxKeys } = getOrderBounds(m);
+        let expectedLeafDepth = null;
+        const leavesInOrder = [];
+
+        function check(node, isRoot, depth, minBound, maxBound) {
+          if (!node || typeof node !== 'object') return false;
+          if (!Array.isArray(node.keys) || !Array.isArray(node.children)) return false;
+
+          const lowerBound = isRoot ? 1 : minKeys;
+          if (node.keys.length < lowerBound || node.keys.length > maxKeys) return false;
+
+          for (let i = 0; i < node.keys.length; i++) {
+            const k = node.keys[i];
+            if (typeof k !== 'number' || !Number.isInteger(k)) return false;
+            if (i > 0 && k <= node.keys[i - 1]) return false;
+            // B+ Tree routing convention: left < separator, right >= separator
+            if (minBound !== null && k < minBound) return false;
+            if (maxBound !== null && k >= maxBound) return false;
+          }
+
+          if (node.isLeaf) {
+            if (node.children.length !== 0) return false;
+            if (expectedLeafDepth === null) {
+              expectedLeafDepth = depth;
+            } else if (depth !== expectedLeafDepth) {
+              return false;
+            }
+            leavesInOrder.push(node);
+            return true;
+          }
+
+          if (node.children.length !== node.keys.length + 1) return false;
+          for (let i = 0; i < node.children.length; i++) {
+            const childMin = i === 0 ? minBound : node.keys[i - 1];
+            const childMax = i === node.keys.length ? maxBound : node.keys[i];
+            if (!check(node.children[i], false, depth + 1, childMin, childMax)) {
+              return false;
+            }
+          }
+          return true;
+        }
+
+        if (!check(root, true, 1, null, null)) return false;
+
+        // Verify leaf linked list chain matches left-to-right leaf order
+        for (let i = 0; i < leavesInOrder.length; i++) {
+          const expectedNext = i < leavesInOrder.length - 1 ? leavesInOrder[i + 1].id : null;
+          if ((leavesInOrder[i].nextId ?? null) !== expectedNext) return false;
+        }
+        return true;
+      }
+
+      // =========================================================================
+      // 2. ORDER-m B+ TREE ENGINE (Copy-Up Leaf Splits, Push-Up Internal Splits)
+      // =========================================================================
+      class BPlusTreeEngine {
+        constructor(m = 5) {
+          this.m = m;
+          this.root = null;
+          this.frames = [];
+        }
+
+        createNode(isLeaf = true, keys = [], children = [], nextId = null, records = null) {
+          const node = {
+            id: nextNodeId++,
+            isLeaf,
+            keys: [...keys],
+            children: [...children],
+            nextId
+          };
+          if (isLeaf) {
+            node.records = records ? { ...records } : {};
+          }
+          return node;
+        }
+
+        getDataAtKey(key) {
+          const leaf = this.findLeafForKey(key);
+          if (!leaf || !leaf.records) return null;
+          const val = leaf.records[key];
+          return (val !== undefined && val !== null && val !== '') ? String(val) : null;
+        }
+
+        updateLeafData(key, newValue) {
+          this.frames = [];
+          const leaf = this.findLeafForKey(key);
+          if (!leaf || !leaf.keys.includes(key)) {
+            this.pushFrame(`Key ${key} not found in leaves.`, 'split');
+            return this.frames;
+          }
+          if (!leaf.records) leaf.records = {};
+          const clean = (newValue !== undefined && newValue !== null) ? String(newValue).trim() : '';
+          if (clean === '') {
+            delete leaf.records[key];
+            this.pushFrame(
+              `Cleared data payload at leaf key ${key}.`,
+              'found',
+              { nodes: { [leaf.id]: 'found' }, keys: { [`${leaf.id}:${key}`]: 'found' } },
+              null,
+              `Clear Data ${key}`
+            );
+          } else {
+            leaf.records[key] = clean;
+            this.pushFrame(
+              `Updated data at leaf key ${key} → "${clean}".`,
+              'found',
+              { nodes: { [leaf.id]: 'found' }, keys: { [`${leaf.id}:${key}`]: 'found' } },
+              null,
+              `Set ${key}:${clean}`
+            );
+          }
+          return this.frames;
+        }
+
+        pushFrame(message, type = 'visit', highlights = {}, sequence = null, stepTag = null) {
+          this.frames.push({
+            order: this.m,
+            tree: cloneTree(this.root),
+            message,
+            type, // 'visit' | 'found' | 'split' | 'merge'
+            stepTag,
+            highlights: {
+              nodes: { ...(highlights.nodes || {}) },
+              keys: { ...(highlights.keys || {}) },
+              overflowNodes: { ...(highlights.overflowNodes || {}) }, // { [nodeId]: { key, mode: 'copy-up'|'push-up' } }
+              medianKeys: { ...(highlights.medianKeys || {}) },
+              activeLeafLinks: { ...(highlights.activeLeafLinks || {}) } // { [`${fromId}->${toId}`]: true }
+            },
+            sequence: Array.isArray(sequence) ? [...sequence] : null
+          });
+        }
+
+        // In a B+ Tree, actual data keys live ONLY in leaves.
+        // Routing convention: key < node.keys[i] goes to children[i], key >= node.keys[i] goes to right.
+        findLeafForKey(key, node = this.root) {
+          if (!node) return null;
+          let curr = node;
+          while (!curr.isLeaf) {
+            let i = 0;
+            while (i < curr.keys.length && key >= curr.keys[i]) i++;
+            curr = curr.children[i];
+          }
+          return curr;
+        }
+
+        findKeyLocation(key) {
+          const leaf = this.findLeafForKey(key);
+          if (!leaf) return null;
+          const idx = leaf.keys.indexOf(key);
+          if (idx !== -1) {
+            return { nodeId: leaf.id, key };
+          }
+          return null;
+        }
+
+        getLeftmostLeaf(node = this.root) {
+          if (!node) return null;
+          let curr = node;
+          while (!curr.isLeaf) {
+            curr = curr.children[0];
+          }
+          return curr;
+        }
+
+        getLeavesInOrder(node = this.root, acc = []) {
+          if (!node) return acc;
+          if (node.isLeaf) {
+            acc.push(node);
+            return acc;
+          }
+          for (const ch of node.children) {
+            this.getLeavesInOrder(ch, acc);
+          }
+          return acc;
+        }
+
+        getAllKeysSorted() {
+          const leaves = this.getLeavesInOrder();
+          const acc = [];
+          for (const leaf of leaves) {
+            acc.push(...leaf.keys);
+          }
+          return acc;
+        }
+
+        rebuildLeafLinks() {
+          const leaves = this.getLeavesInOrder();
+          for (let i = 0; i < leaves.length; i++) {
+            leaves[i].nextId = i < leaves.length - 1 ? leaves[i + 1].id : null;
+          }
+        }
+
+        // -----------------------------------------------------------------------
+        // SEARCH (Descend routing nodes -> check leaf)
+        // -----------------------------------------------------------------------
+        search(key) {
+          this.frames = [];
+          if (!this.root) {
+            this.pushFrame(`Tree is empty. Key ${key} not found.`, 'split');
+            return this.frames;
+          }
+
+          let curr = this.root;
+          while (curr) {
+            if (!curr.isLeaf) {
+              this.pushFrame(
+                `Routing at internal node [${curr.keys.join(', ')}] for key ${key}.`,
+                'visit',
+                { nodes: { [curr.id]: 'visit' } }
+              );
+              let i = 0;
+              while (i < curr.keys.length && key >= curr.keys[i]) i++;
+              const dirNote = i === 0
+                ? `${key} < ${curr.keys[0]}`
+                : i === curr.keys.length
+                  ? `${key} ≥ ${curr.keys[curr.keys.length - 1]}`
+                  : `${curr.keys[i - 1]} ≤ ${key} < ${curr.keys[i]}`;
+              this.pushFrame(
+                `${dirNote} → descending to child #${i}.`,
+                'visit',
+                { nodes: { [curr.id]: 'visit', [curr.children[i].id]: 'visit' } }
+              );
+              curr = curr.children[i];
+            } else {
+              this.pushFrame(
+                `Reached leaf [${curr.keys.join(', ')}] — checking for key ${key}.`,
+                'visit',
+                { nodes: { [curr.id]: 'visit' } }
+              );
+              if (curr.keys.includes(key)) {
+                const recVal = curr.records?.[key];
+                const dataText = (recVal !== undefined && recVal !== null && recVal !== '')
+                  ? ` (data: "${recVal}")`
+                  : '';
+                this.pushFrame(
+                  `Found key ${key}${dataText} in leaf [${curr.keys.join(', ')}]!`,
+                  'found',
+                  {
+                    nodes: { [curr.id]: 'found' },
+                    keys: { [`${curr.id}:${key}`]: 'found' }
+                  }
+                );
+              } else {
+                this.pushFrame(
+                  `Key ${key} not present in leaf [${curr.keys.join(', ')}].`,
+                  'split',
+                  { nodes: { [curr.id]: 'split' } }
+                );
+              }
+              return this.frames;
+            }
+          }
+          return this.frames;
+        }
+
+        // -----------------------------------------------------------------------
+        // SEARCH & DELETE
+        // -----------------------------------------------------------------------
+        searchAndDelete(key) {
+          const searchFrames = this.search(key);
+          const exists = this.findKeyLocation(key) !== null;
+
+          if (!exists) {
+            if (searchFrames.length > 0) {
+              const last = searchFrames[searchFrames.length - 1];
+              last.message = `Search & Delete ${key}: Key ${key} not found in leaves. Nothing deleted.`;
+              last.stepTag = 'Not Found';
+            }
+            this.frames = searchFrames;
+            return this.frames;
+          }
+
+          searchFrames.forEach((f, idx) => {
+            if (idx === searchFrames.length - 1) {
+              f.message = `Search & Delete ${key}: Found ${key} in leaf! Deleting...`;
+              f.stepTag = `Found ${key}`;
+            } else if (!f.stepTag) {
+              f.stepTag = `Search ${key}`;
+            }
+          });
+
+          const deleteFrames = this.delete(key);
+          this.frames = [...searchFrames, ...deleteFrames];
+          return this.frames;
+        }
+
+        // -----------------------------------------------------------------------
+        // SEARCH & REPLACE
+        // -----------------------------------------------------------------------
+        searchAndReplace(oldKey, newKey, showPathOnInsert = false) {
+          const searchFrames = this.search(oldKey);
+          const oldLoc = this.findKeyLocation(oldKey);
+
+          if (!oldLoc) {
+            if (searchFrames.length > 0) {
+              const last = searchFrames[searchFrames.length - 1];
+              last.message = `Search & Replace (${oldKey} → ${newKey}): Key ${oldKey} not found. Aborted.`;
+              last.stepTag = 'Not Found';
+            }
+            this.frames = searchFrames;
+            return this.frames;
+          }
+
+          if (oldKey === newKey) {
+            searchFrames.push({
+              order: this.m,
+              tree: cloneTree(this.root),
+              message: `Search & Replace: New key ${newKey} equals ${oldKey}. No change needed.`,
+              type: 'visit',
+              stepTag: 'No Change',
+              highlights: {
+                nodes: { [oldLoc.nodeId]: 'visit' },
+                keys: { [`${oldLoc.nodeId}:${oldKey}`]: 'visit' },
+                overflowNodes: {},
+                medianKeys: {},
+                activeLeafLinks: {}
+              },
+              sequence: null
+            });
+            this.frames = searchFrames;
+            return this.frames;
+          }
+
+          const dupLoc = this.findKeyLocation(newKey);
+          if (dupLoc) {
+            searchFrames.push({
+              order: this.m,
+              tree: cloneTree(this.root),
+              message: `Search & Replace (${oldKey} → ${newKey}): Key ${newKey} already exists in leaves. Aborted.`,
+              type: 'split',
+              stepTag: 'Duplicate',
+              highlights: {
+                nodes: { [dupLoc.nodeId]: 'split' },
+                keys: { [`${dupLoc.nodeId}:${newKey}`]: 'split' },
+                overflowNodes: {},
+                medianKeys: {},
+                activeLeafLinks: {}
+              },
+              sequence: null
+            });
+            this.frames = searchFrames;
+            return this.frames;
+          }
+
+          searchFrames.forEach((f, idx) => {
+            if (idx === searchFrames.length - 1) {
+              f.message = `Search & Replace (${oldKey} → ${newKey}): Found ${oldKey}! Deleting ${oldKey} then inserting ${newKey}...`;
+              f.stepTag = `Found ${oldKey}`;
+            } else if (!f.stepTag) {
+              f.stepTag = `Search ${oldKey}`;
+            }
+          });
+
+          const oldData = this.getDataAtKey(oldKey);
+          const deleteFrames = this.delete(oldKey);
+          const insertFrames = this.insert(newKey, false, showPathOnInsert, oldData);
+          this.frames = [...searchFrames, ...deleteFrames, ...insertFrames];
+          return this.frames;
+        }
+
+        // -----------------------------------------------------------------------
+        // B+ TREE RANGE SCAN (Descend to first leaf >= minVal, then follow nextId!)
+        // -----------------------------------------------------------------------
+        rangeSearch(minVal, maxVal) {
+          this.frames = [];
+          if (!this.root) {
+            this.pushFrame(`Tree is empty. Range [${minVal}, ${maxVal}] returned 0 keys.`, 'split', {}, []);
+            return this.frames;
+          }
+
+          const matches = [];
+          const persistent = { nodes: {}, keys: {}, activeLeafLinks: {} };
+
+          // 1. Descend from root to the leaf where minVal belongs
+          let curr = this.root;
+          while (!curr.isLeaf) {
+            let i = 0;
+            while (i < curr.keys.length && minVal >= curr.keys[i]) i++;
+            this.pushFrame(
+              `Range [${minVal}, ${maxVal}]: routing at [${curr.keys.join(', ')}] toward min ${minVal}.`,
+              'visit',
+              { nodes: { [curr.id]: 'visit', [curr.children[i].id]: 'visit' } },
+              matches,
+              'Route to Leaf'
+            );
+            curr = curr.children[i];
+          }
+
+          // Build a map of leaf id -> leaf node for fast nextId traversal
+          const leafMap = new Map();
+          for (const lf of this.getLeavesInOrder()) {
+            leafMap.set(lf.id, lf);
+          }
+
+          // 2. Scan sequentially along the leaf linked list!
+          while (curr) {
+            this.pushFrame(
+              `Scanning leaf [${curr.keys.join(', ')}] via leaf chain for keys in [${minVal}, ${maxVal}].`,
+              'visit',
+              {
+                nodes: { ...persistent.nodes, [curr.id]: 'visit' },
+                keys: { ...persistent.keys },
+                activeLeafLinks: { ...persistent.activeLeafLinks }
+              },
+              matches,
+              'Leaf Scan'
+            );
+
+            let stopEarly = false;
+            for (const k of curr.keys) {
+              if (k >= minVal && k <= maxVal) {
+                const recVal = curr.records?.[k];
+                const hasRec = recVal !== undefined && recVal !== null && recVal !== '';
+                matches.push(hasRec ? `${k}: ${recVal}` : k);
+                persistent.nodes[curr.id] = 'found';
+                persistent.keys[`${curr.id}:${k}`] = 'found';
+                this.pushFrame(
+                  `Key ${k}${hasRec ? ` ("${recVal}")` : ''} ∈ [${minVal}, ${maxVal}] → collected from leaf.`,
+                  'found',
+                  {
+                    nodes: { ...persistent.nodes },
+                    keys: { ...persistent.keys },
+                    activeLeafLinks: { ...persistent.activeLeafLinks }
+                  },
+                  matches,
+                  `Match ${k}`
+                );
+              } else if (k > maxVal) {
+                stopEarly = true;
+                this.pushFrame(
+                  `Key ${k} > ${maxVal} → stopping leaf-chain scan.`,
+                  'visit',
+                  {
+                    nodes: { ...persistent.nodes, [curr.id]: 'visit' },
+                    keys: { ...persistent.keys },
+                    activeLeafLinks: { ...persistent.activeLeafLinks }
+                  },
+                  matches,
+                  'Stop Scan'
+                );
+                break;
+              }
+            }
+
+            if (stopEarly || !curr.nextId) break;
+            const nextLeaf = leafMap.get(curr.nextId);
+            if (!nextLeaf) break;
+
+            persistent.activeLeafLinks[`${curr.id}->${nextLeaf.id}`] = true;
+            this.pushFrame(
+              `Following leaf next pointer → [${nextLeaf.keys.join(', ')}].`,
+              'visit',
+              {
+                nodes: { ...persistent.nodes, [nextLeaf.id]: 'visit' },
+                keys: { ...persistent.keys },
+                activeLeafLinks: { ...persistent.activeLeafLinks }
+              },
+              matches,
+              'Next Leaf →'
+            );
+            curr = nextLeaf;
+          }
+
+          this.pushFrame(
+            `B+ Tree Leaf Range Scan [${minVal}, ${maxVal}] complete: ${matches.length} key(s).`,
+            matches.length > 0 ? 'found' : 'split',
+            persistent,
+            matches,
+            'Complete'
+          );
+          return this.frames;
+        }
+
+        // -----------------------------------------------------------------------
+        // TRAVERSALS (leafchain | preorder | postorder)
+        // -----------------------------------------------------------------------
+        traverse(mode = 'leafchain') {
+          this.frames = [];
+          if (!this.root) {
+            this.pushFrame(`Tree is empty. Nothing to traverse.`, 'split', {}, []);
+            return this.frames;
+          }
+
+          const visited = [];
+          const hl = { nodes: {}, keys: {}, activeLeafLinks: {} };
+
+          if (mode === 'leafchain') {
+            const leaves = this.getLeavesInOrder();
+            for (let li = 0; li < leaves.length; li++) {
+              const lf = leaves[li];
+              if (li > 0) {
+                hl.activeLeafLinks[`${leaves[li - 1].id}->${lf.id}`] = true;
+              }
+              for (const k of lf.keys) {
+                const recVal = lf.records?.[k];
+                const hasRec = recVal !== undefined && recVal !== null && recVal !== '';
+                visited.push(hasRec ? `${k}: ${recVal}` : k);
+                hl.nodes[lf.id] = 'found';
+                hl.keys[`${lf.id}:${k}`] = 'found';
+              }
+              this.pushFrame(
+                `Leaf Chain: collected [${lf.keys.join(', ')}]${lf.nextId ? ' → following next pointer' : ' (end of chain)'}.`,
+                'found',
+                {
+                  nodes: { ...hl.nodes },
+                  keys: { ...hl.keys },
+                  activeLeafLinks: { ...hl.activeLeafLinks }
+                },
+                visited
+              );
+            }
+            this.pushFrame(`Leaf Chain scan finished (${visited.length} data keys).`, 'found', hl, visited);
+            return this.frames;
+          }
+
+          const dfs = (node) => {
+            if (!node) return;
+            if (mode === 'preorder') {
+              for (const k of node.keys) {
+                visited.push(k);
+                hl.nodes[node.id] = 'found';
+                hl.keys[`${node.id}:${k}`] = 'found';
+              }
+              this.pushFrame(
+                `Pre-Order: visited ${node.isLeaf ? 'leaf' : 'internal'} [${node.keys.join(', ')}].`,
+                'found',
+                { nodes: { ...hl.nodes }, keys: { ...hl.keys } },
+                visited
+              );
+              if (!node.isLeaf) {
+                for (const child of node.children) dfs(child);
+              }
+            } else {
+              this.pushFrame(
+                `Post-Order: visiting children of [${node.keys.join(', ')}] first.`,
+                'visit',
+                { nodes: { ...hl.nodes, [node.id]: 'visit' }, keys: { ...hl.keys } },
+                visited
+              );
+              if (!node.isLeaf) {
+                for (const child of node.children) dfs(child);
+              }
+              for (const k of node.keys) {
+                visited.push(k);
+                hl.nodes[node.id] = 'found';
+                hl.keys[`${node.id}:${k}`] = 'found';
+              }
+              this.pushFrame(
+                `Post-Order: visited ${node.isLeaf ? 'leaf' : 'internal'} [${node.keys.join(', ')}].`,
+                'found',
+                { nodes: { ...hl.nodes }, keys: { ...hl.keys } },
+                visited
+              );
+            }
+          };
+
+          dfs(this.root);
+          const title = mode === 'preorder' ? 'Pre-Order' : 'Post-Order';
+          this.pushFrame(`${title} traversal finished (${visited.length} node entries).`, 'found', hl, visited);
+          return this.frames;
+        }
+
+        // -----------------------------------------------------------------------
+        // B+ TREE INSERTION (Leaf Copy-Up + Internal Push-Up)
+        // -----------------------------------------------------------------------
+        insert(key, silent = false, showPath = false, value = null) {
+          this.frames = [];
+          const { maxKeys, leafSplitIndex, internalMedianIndex } = getOrderBounds(this.m);
+          const cleanVal = (value !== undefined && value !== null && String(value).trim() !== '') ? String(value).trim() : null;
+
+          if (!this.root) {
+            const recs = cleanVal !== null ? { [key]: cleanVal } : {};
+            this.root = this.createNode(true, [key], [], null, recs);
+            if (!silent) {
+              this.pushFrame(
+                `Insert ${key}${cleanVal !== null ? ` ("${cleanVal}")` : ''}: Created root leaf [${key}].`,
+                'found',
+                {
+                  nodes: { [this.root.id]: 'found' },
+                  keys: { [`${this.root.id}:${key}`]: 'found' }
+                },
+                null,
+                `Insert ${key}`
+              );
+            }
+            return this.frames;
+          }
+
+          const existing = this.findKeyLocation(key);
+          if (existing) {
+            if (cleanVal !== null) {
+              const leaf = this.findLeafForKey(key);
+              if (!leaf.records) leaf.records = {};
+              leaf.records[key] = cleanVal;
+              if (!silent) {
+                this.pushFrame(
+                  `Key ${key} exists → updated data payload to "${cleanVal}".`,
+                  'found',
+                  {
+                    nodes: { [leaf.id]: 'found' },
+                    keys: { [`${leaf.id}:${key}`]: 'found' }
+                  },
+                  null,
+                  `Update ${key}`
+                );
+              }
+              return this.frames;
+            }
+            if (!silent) {
+              this.pushFrame(
+                `Key ${key} already exists in leaf (duplicates ignored).`,
+                'visit',
+                {
+                  nodes: { [existing.nodeId]: 'visit' },
+                  keys: { [`${existing.nodeId}:${key}`]: 'visit' }
+                },
+                null,
+                `Duplicate ${key}`
+              );
+            }
+            return this.frames;
+          }
+
+          // 1. Walk down from root to target leaf
+          const path = [];
+          let curr = this.root;
+          while (!curr.isLeaf) {
+            let idx = 0;
+            while (idx < curr.keys.length && key >= curr.keys[idx]) idx++;
+            if (!silent && showPath) {
+              this.pushFrame(
+                `Insert ${key}: routing at [${curr.keys.join(', ')}], descending to child #${idx}.`,
+                'visit',
+                { nodes: { [curr.id]: 'visit', [curr.children[idx].id]: 'visit' } },
+                null,
+                `Path ${key}`
+              );
+            }
+            path.push({ node: curr, childIdx: idx });
+            curr = curr.children[idx];
+          }
+
+          // 2. Insert key & optional data into leaf in sorted order
+          let pos = 0;
+          while (pos < curr.keys.length && key > curr.keys[pos]) pos++;
+          curr.keys.splice(pos, 0, key);
+          if (!curr.records) curr.records = {};
+          if (cleanVal !== null) {
+            curr.records[key] = cleanVal;
+          }
+
+          // Case A: Leaf fits within maxKeys
+          if (curr.keys.length <= maxKeys) {
+            if (!silent) {
+              this.pushFrame(
+                `Insert ${key}${cleanVal !== null ? ` ("${cleanVal}")` : ''} into leaf → [${curr.keys.join(', ')}] (${curr.keys.length}/${maxKeys} keys).`,
+                'found',
+                {
+                  nodes: { [curr.id]: 'found' },
+                  keys: { [`${curr.id}:${key}`]: 'found' }
+                },
+                null,
+                `Insert ${key}`
+              );
+            }
+            return this.frames;
+          }
+
+          // Case B: Leaf overflows -> split & COPY-UP splitKey!
+          const copyUpKey = curr.keys[leafSplitIndex];
+          if (!silent) {
+            this.pushFrame(
+              `Leaf overflow (${curr.keys.length} > ${maxKeys}) in [${curr.keys.join(', ')}] → splitting & copying up ${copyUpKey}!`,
+              'split',
+              {
+                nodes: { [curr.id]: 'split' },
+                keys: { [`${curr.id}:${copyUpKey}`]: 'split' },
+                overflowNodes: { [curr.id]: { key: copyUpKey, mode: 'copy-up' } },
+                medianKeys: { [`${curr.id}:${copyUpKey}`]: true }
+              },
+              null,
+              `Leaf Overflow (${key})`
+            );
+          }
+
+          const leftLeafKeys = curr.keys.slice(0, leafSplitIndex);
+          const rightLeafKeys = curr.keys.slice(leafSplitIndex); // copyUpKey STAYS in right leaf!
+          const oldRecords = curr.records || {};
+          const leftRecords = {};
+          const rightRecords = {};
+          for (const lk of leftLeafKeys) {
+            if (oldRecords[lk] !== undefined) leftRecords[lk] = oldRecords[lk];
+          }
+          for (const rk of rightLeafKeys) {
+            if (oldRecords[rk] !== undefined) rightRecords[rk] = oldRecords[rk];
+          }
+          curr.keys = leftLeafKeys;
+          curr.records = leftRecords;
+          const rightLeaf = this.createNode(true, rightLeafKeys, [], curr.nextId, rightRecords);
+          curr.nextId = rightLeaf.id;
+
+          let promotedKey = copyUpKey;
+          let leftChild = curr;
+          let rightChild = rightLeaf;
+
+          if (path.length === 0) {
+            const newRoot = this.createNode(false, [promotedKey], [leftChild, rightChild], null);
+            this.root = newRoot;
+            if (!silent) {
+              this.pushFrame(
+                `Copied up ${promotedKey} to new root [${promotedKey}]; linked leaves [${leftChild.keys.join(', ')}] → [${rightChild.keys.join(', ')}].`,
+                'found',
+                {
+                  nodes: { [newRoot.id]: 'found', [leftChild.id]: 'visit', [rightChild.id]: 'visit' },
+                  keys: { [`${newRoot.id}:${promotedKey}`]: 'found', [`${rightChild.id}:${promotedKey}`]: 'found' },
+                  activeLeafLinks: { [`${leftChild.id}->${rightChild.id}`]: true }
+                },
+                null,
+                `Copy-Up ${promotedKey}`
+              );
+            }
+            return this.frames;
+          }
+
+          // Propagate upward through internal nodes (PUSH-UP on internal overflow!)
+          while (path.length > 0) {
+            const { node: parent, childIdx } = path.pop();
+            parent.keys.splice(childIdx, 0, promotedKey);
+            parent.children.splice(childIdx + 1, 0, rightChild);
+
+            if (parent.keys.length <= maxKeys) {
+              if (!silent) {
+                this.pushFrame(
+                  `Inserted routing key ${promotedKey} into parent [${parent.keys.join(', ')}]; split children [${leftChild.keys.join(', ')}] & [${rightChild.keys.join(', ')}].`,
+                  'found',
+                  {
+                    nodes: { [parent.id]: 'found', [leftChild.id]: 'visit', [rightChild.id]: 'visit' },
+                    keys: { [`${parent.id}:${promotedKey}`]: 'found' },
+                    activeLeafLinks: leftChild.isLeaf ? { [`${leftChild.id}->${rightChild.id}`]: true } : {}
+                  },
+                  null,
+                  `Promote ${promotedKey}`
+                );
+              }
+              return this.frames;
+            }
+
+            // Internal node overflow -> PUSH-UP median (do NOT keep median in split children)
+            const pushUpKey = parent.keys[internalMedianIndex];
+            if (!silent) {
+              this.pushFrame(
+                `Internal overflow (${parent.keys.length} > ${maxKeys}) in [${parent.keys.join(', ')}] → pushing up median ${pushUpKey}!`,
+                'split',
+                {
+                  nodes: { [parent.id]: 'split' },
+                  keys: { [`${parent.id}:${pushUpKey}`]: 'split' },
+                  overflowNodes: { [parent.id]: { key: pushUpKey, mode: 'push-up' } },
+                  medianKeys: { [`${parent.id}:${pushUpKey}`]: true }
+                },
+                null,
+                `Internal Overflow`
+              );
+            }
+
+            const pLeftKeys = parent.keys.slice(0, internalMedianIndex);
+            const pRightKeys = parent.keys.slice(internalMedianIndex + 1);
+            const pLeftChildren = parent.children.slice(0, internalMedianIndex + 1);
+            const pRightChildren = parent.children.slice(internalMedianIndex + 1);
+
+            parent.keys = pLeftKeys;
+            parent.children = pLeftChildren;
+            const newRightInternal = this.createNode(false, pRightKeys, pRightChildren, null);
+
+            promotedKey = pushUpKey;
+            leftChild = parent;
+            rightChild = newRightInternal;
+
+            if (path.length === 0) {
+              const newRoot = this.createNode(false, [promotedKey], [leftChild, rightChild], null);
+              this.root = newRoot;
+              if (!silent) {
+                this.pushFrame(
+                  `Pushed up ${promotedKey} to new root [${promotedKey}]; split internal nodes [${leftChild.keys.join(', ')}] & [${rightChild.keys.join(', ')}].`,
+                  'found',
+                  {
+                    nodes: { [newRoot.id]: 'found', [leftChild.id]: 'visit', [rightChild.id]: 'visit' },
+                    keys: { [`${newRoot.id}:${promotedKey}`]: 'found' }
+                  },
+                  null,
+                  `Push-Up ${promotedKey}`
+                );
+              }
+              return this.frames;
+            }
+          }
+
+          return this.frames;
+        }
+
+        // -----------------------------------------------------------------------
+        // B+ TREE DELETION (Leaf-Only Removal + Borrow/Merge + Leaf Link Sync)
+        // -----------------------------------------------------------------------
+        delete(key) {
+          this.frames = [];
+          if (!this.root) {
+            this.pushFrame(`Tree is empty. Cannot delete ${key}.`, 'split');
+            return this.frames;
+          }
+
+          if (!this.findKeyLocation(key)) {
+            return this.search(key);
+          }
+
+          this.deleteRecursive(this.root, key);
+          this.rebuildLeafLinks();
+
+          if (this.root && this.root.keys.length === 0) {
+            if (this.root.isLeaf) {
+              this.root = null;
+              this.pushFrame(`Deleted last key ${key}. B+ Tree is now empty.`, 'found', {}, null, `Delete ${key}`);
+            } else {
+              this.root = this.root.children[0];
+              this.rebuildLeafLinks();
+              this.pushFrame(
+                `Root became empty after merge; promoted [${this.root.keys.join(', ')}] as new root.`,
+                'merge',
+                { nodes: { [this.root.id]: 'merge' } },
+                null,
+                `Root Shrink`
+              );
+            }
+          }
+
+          return this.frames;
+        }
+
+        updateRoutingKeyIfPresent(deletedKey) {
+          // Optional clean sync: if an internal node still holds deletedKey as a separator,
+          // update it to the smallest key in its right subtree so routing keys stay fresh.
+          const walk = (node) => {
+            if (!node || node.isLeaf) return;
+            for (let i = 0; i < node.keys.length; i++) {
+              if (node.keys[i] === deletedKey) {
+                const rightMinLeaf = this.getLeftmostLeaf(node.children[i + 1]);
+                if (rightMinLeaf && rightMinLeaf.keys.length > 0) {
+                  node.keys[i] = rightMinLeaf.keys[0];
+                }
+              }
+              walk(node.children[i]);
+            }
+            walk(node.children[node.keys.length]);
+          };
+          walk(this.root);
+        }
+
+        deleteRecursive(node, key) {
+          const { minKeys } = getOrderBounds(this.m);
+
+          if (node.isLeaf) {
+            const idx = node.keys.indexOf(key);
+            if (idx !== -1) {
+              node.keys.splice(idx, 1);
+              if (node.records) delete node.records[key];
+              this.updateRoutingKeyIfPresent(key);
+              this.pushFrame(
+                `Removed key ${key} from leaf [${node.keys.join(', ') || 'empty'}].`,
+                'found',
+                { nodes: { [node.id]: 'found' } },
+                null,
+                `Delete ${key}`
+              );
+            }
+            return;
+          }
+
+          let idx = 0;
+          while (idx < node.keys.length && key >= node.keys[idx]) idx++;
+
+          this.pushFrame(
+            `Descending from [${node.keys.join(', ')}] into child #${idx} [${node.children[idx].keys.join(', ')}].`,
+            'visit',
+            { nodes: { [node.id]: 'visit', [node.children[idx].id]: 'visit' } }
+          );
+
+          this.deleteRecursive(node.children[idx], key);
+
+          if (node.children[idx].keys.length < minKeys) {
+            this.fixChildUnderflow(node, idx);
+          }
+          this.updateRoutingKeyIfPresent(key);
+        }
+
+        fixChildUnderflow(parent, idx) {
+          const { minKeys } = getOrderBounds(this.m);
+          const child = parent.children[idx];
+
+          if (child.isLeaf) {
+            // LEAF UNDERFLOW
+            // 1. Borrow from left leaf sibling
+            if (idx > 0 && parent.children[idx - 1].keys.length > minKeys) {
+              const leftSib = parent.children[idx - 1];
+              const borrowed = leftSib.keys.pop();
+              child.keys.unshift(borrowed);
+              if (leftSib.records && leftSib.records[borrowed] !== undefined) {
+                if (!child.records) child.records = {};
+                child.records[borrowed] = leftSib.records[borrowed];
+                delete leftSib.records[borrowed];
+              }
+              parent.keys[idx - 1] = child.keys[0];
+
+              this.pushFrame(
+                `Leaf underflow (< ${minKeys} keys): borrowed ${borrowed} from left leaf & updated parent separator to ${child.keys[0]}.`,
+                'merge',
+                {
+                  nodes: { [parent.id]: 'merge', [leftSib.id]: 'visit', [child.id]: 'merge' },
+                  keys: { [`${parent.id}:${child.keys[0]}`]: 'merge', [`${child.id}:${borrowed}`]: 'merge' }
+                },
+                null,
+                `Borrow ${borrowed}`
+              );
+              return;
+            }
+
+            // 2. Borrow from right leaf sibling
+            if (idx < parent.children.length - 1 && parent.children[idx + 1].keys.length > minKeys) {
+              const rightSib = parent.children[idx + 1];
+              const borrowed = rightSib.keys.shift();
+              child.keys.push(borrowed);
+              if (rightSib.records && rightSib.records[borrowed] !== undefined) {
+                if (!child.records) child.records = {};
+                child.records[borrowed] = rightSib.records[borrowed];
+                delete rightSib.records[borrowed];
+              }
+              parent.keys[idx] = rightSib.keys[0];
+
+              this.pushFrame(
+                `Leaf underflow (< ${minKeys} keys): borrowed ${borrowed} from right leaf & updated parent separator to ${rightSib.keys[0]}.`,
+                'merge',
+                {
+                  nodes: { [parent.id]: 'merge', [rightSib.id]: 'visit', [child.id]: 'merge' },
+                  keys: { [`${parent.id}:${rightSib.keys[0]}`]: 'merge', [`${child.id}:${borrowed}`]: 'merge' }
+                },
+                null,
+                `Borrow ${borrowed}`
+              );
+              return;
+            }
+
+            // 3. Merge leaves (discard parent separator key)
+            if (idx < parent.children.length - 1) {
+              const rightSib = parent.children[idx + 1];
+              const removedSep = parent.keys[idx];
+              child.keys.push(...rightSib.keys);
+              if (rightSib.records) {
+                child.records = { ...(child.records || {}), ...rightSib.records };
+              }
+              child.nextId = rightSib.nextId;
+              parent.keys.splice(idx, 1);
+              parent.children.splice(idx + 1, 1);
+
+              this.pushFrame(
+                `Leaf underflow (< ${minKeys} keys): merged with right leaf into [${child.keys.join(', ')}] & dropped separator ${removedSep}.`,
+                'merge',
+                { nodes: { [parent.id]: 'merge', [child.id]: 'merge' } },
+                null,
+                `Merge Leaves`
+              );
+            } else {
+              const leftSib = parent.children[idx - 1];
+              const removedSep = parent.keys[idx - 1];
+              leftSib.keys.push(...child.keys);
+              if (child.records) {
+                leftSib.records = { ...(leftSib.records || {}), ...child.records };
+              }
+              leftSib.nextId = child.nextId;
+              parent.keys.splice(idx - 1, 1);
+              parent.children.splice(idx, 1);
+
+              this.pushFrame(
+                `Leaf underflow (< ${minKeys} keys): merged with left leaf into [${leftSib.keys.join(', ')}] & dropped separator ${removedSep}.`,
+                'merge',
+                { nodes: { [parent.id]: 'merge', [leftSib.id]: 'merge' } },
+                null,
+                `Merge Leaves`
+              );
+            }
+            return;
+          }
+
+          // INTERNAL NODE UNDERFLOW (Standard pull-down / merge with separator)
+          if (idx > 0 && parent.children[idx - 1].keys.length > minKeys) {
+            const leftSib = parent.children[idx - 1];
+            const sep = parent.keys[idx - 1];
+            const borrowed = leftSib.keys.pop();
+
+            child.keys.unshift(sep);
+            parent.keys[idx - 1] = borrowed;
+            child.children.unshift(leftSib.children.pop());
+
+            this.pushFrame(
+              `Internal underflow (< ${minKeys} keys): borrowed ${borrowed} from left sibling via parent separator ${sep}.`,
+              'merge',
+              {
+                nodes: { [parent.id]: 'merge', [leftSib.id]: 'visit', [child.id]: 'merge' },
+                keys: { [`${parent.id}:${borrowed}`]: 'merge', [`${child.id}:${sep}`]: 'merge' }
+              },
+              null,
+              `Borrow ${borrowed}`
+            );
+            return;
+          }
+
+          if (idx < parent.children.length - 1 && parent.children[idx + 1].keys.length > minKeys) {
+            const rightSib = parent.children[idx + 1];
+            const sep = parent.keys[idx];
+            const borrowed = rightSib.keys.shift();
+
+            child.keys.push(sep);
+            parent.keys[idx] = borrowed;
+            child.children.push(rightSib.children.shift());
+
+            this.pushFrame(
+              `Internal underflow (< ${minKeys} keys): borrowed ${borrowed} from right sibling via parent separator ${sep}.`,
+              'merge',
+              {
+                nodes: { [parent.id]: 'merge', [rightSib.id]: 'visit', [child.id]: 'merge' },
+                keys: { [`${parent.id}:${borrowed}`]: 'merge', [`${child.id}:${sep}`]: 'merge' }
+              },
+              null,
+              `Borrow ${borrowed}`
+            );
+            return;
+          }
+
+          if (idx < parent.children.length - 1) {
+            const rightSib = parent.children[idx + 1];
+            const sep = parent.keys[idx];
+            child.keys.push(sep, ...rightSib.keys);
+            child.children.push(...rightSib.children);
+            parent.keys.splice(idx, 1);
+            parent.children.splice(idx + 1, 1);
+
+            this.pushFrame(
+              `Internal underflow (< ${minKeys} keys): merged child, separator ${sep}, and right sibling into [${child.keys.join(', ')}].`,
+              'merge',
+              { nodes: { [parent.id]: 'merge', [child.id]: 'merge' } },
+              null,
+              `Merge (${sep})`
+            );
+          } else {
+            const leftSib = parent.children[idx - 1];
+            const sep = parent.keys[idx - 1];
+            leftSib.keys.push(sep, ...child.keys);
+            leftSib.children.push(...child.children);
+            parent.keys.splice(idx - 1, 1);
+            parent.children.splice(idx, 1);
+
+            this.pushFrame(
+              `Internal underflow (< ${minKeys} keys): merged left sibling, separator ${sep}, and child into [${leftSib.keys.join(', ')}].`,
+              'merge',
+              { nodes: { [parent.id]: 'merge', [leftSib.id]: 'merge' } },
+              null,
+              `Merge (${sep})`
+            );
+          }
+        }
+      }
+
+      // =========================================================================
+      // 3. APPLICATION STATE & DOM REFERENCES
+      // =========================================================================
+      let engine = new BPlusTreeEngine(5);
+      let frames = [];
+      let creationFrames = [];
+      let currentFrameIdx = -1;
+      let isPlaying = false;
+      let playbackDelay = 650;
+      let playbackTimer = null;
+
+      const undoStack = [];
+      const redoStack = [];
+      const MAX_HISTORY = 40;
+
+      let orientation = 'vertical'; // 'vertical' | 'horizontal'
+      let viewMode = 'canvas';      // 'canvas' | 'sheet'
+      let showLeafLinks = true;
+      let showLeafData = true;
+      let showMetadata = false;
+      let showInsertPath = false;
+      let soundEnabled = false;
+      let audioCtx = null;
+      let selectedKeyVal = null;
+
+      const LAYOUT = {
+        keyW: 44,
+        nodeH: 40,
+        hGap: 28,
+        vGap: 90,
+        radius: 9
+      };
+
+      const transform = { x: 0, y: 60, scale: 1 };
+      let latestBounds = { minX: -120, maxX: 120, minY: 0, maxY: 160 };
+
+      const canvasStage = document.getElementById('canvas-stage');
+      const sheetStage = document.getElementById('sheet-stage');
+      const sheetGrid = document.getElementById('sheet-grid');
+      const sheetBadge = document.getElementById('sheet-badge');
+      const btnModeCanvas = document.getElementById('btn-mode-canvas');
+      const btnModeSheet = document.getElementById('btn-mode-sheet');
+
+      const treeSvg = document.getElementById('tree-svg');
+      const panZoomGroup = document.getElementById('pan-zoom-group');
+      const edgesLayer = document.getElementById('edges-layer');
+      const leafLinksLayer = document.getElementById('leaf-links-layer');
+      const nodesLayer = document.getElementById('nodes-layer');
+      const emptyPlaceholder = document.getElementById('empty-placeholder');
+
+      const inputKey = document.getElementById('input-key');
+      const inputData = document.getElementById('input-data');
+      const inputRangeMin = document.getElementById('input-range-min');
+      const inputRangeMax = document.getElementById('input-range-max');
+      const inputReplaceOld = document.getElementById('input-replace-old');
+      const inputReplaceNew = document.getElementById('input-replace-new');
+      const orderSelect = document.getElementById('order-select');
+
+      const btnUndo = document.getElementById('btn-undo');
+      const btnRedo = document.getElementById('btn-redo');
+      const btnStepBack = document.getElementById('btn-step-back');
+      const btnPlayPause = document.getElementById('btn-play-pause');
+      const btnStepForward = document.getElementById('btn-step-forward');
+      const btnReplay = document.getElementById('btn-replay');
+      const iconPlay = document.getElementById('icon-play');
+      const iconPause = document.getElementById('icon-pause');
+      const labelPlayPause = document.getElementById('label-play-pause');
+
+      const narrationDot = document.getElementById('narration-dot');
+      const narrationText = document.getElementById('narration-text');
+      const stepCounter = document.getElementById('step-counter');
+      const zoomLabel = document.getElementById('zoom-label');
+
+      const metricOrder = document.getElementById('metric-order');
+      const metricCapacity = document.getElementById('metric-capacity');
+      const metricChildren = document.getElementById('metric-children');
+      const metricKeys = document.getElementById('metric-keys');
+      const metricNodes = document.getElementById('metric-nodes');
+      const metricHeight = document.getElementById('metric-height');
+      const metricInvariant = document.getElementById('metric-invariant');
+
+      const sequenceBar = document.getElementById('sequence-bar');
+      const sequenceTitle = document.getElementById('sequence-title');
+      const sequencePills = document.getElementById('sequence-pills');
+
+      const keyActionPill = document.getElementById('key-action-pill');
+      const selectedKeyLabel = document.getElementById('selected-key-label');
+      const selectedKeyDataBadge = document.getElementById('selected-key-data-badge');
+      const btnQuickEditData = document.getElementById('btn-quick-edit-data');
+
+      const historyLog = document.getElementById('history-log');
+      const logCount = document.getElementById('log-count');
+      let totalLogEntries = 0;
+      let logEntries = [];
+      let activeLogId = null;
+
+      // =========================================================================
+      // 4. PERSISTENCE, TOASTS & WEB AUDIO
+      // =========================================================================
+      function saveAppState() {
+        try {
+          const payload = {
+            order: engine.m,
+            root: engine.root,
+            creationFrames,
+            theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
+            orientation,
+            showLeafLinks,
+            showLeafData,
+            showMetadata,
+            showInsertPath,
+            soundEnabled,
+            hGap: LAYOUT.hGap,
+            vGap: LAYOUT.vGap
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        } catch (err) {
+          // Ignore storage quota or sandbox restrictions
+        }
+      }
+
+      function loadSavedAppState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== 'object') return null;
+          return parsed;
+        } catch (err) {
+          return null;
+        }
+      }
+
+      function showToast(message, variant = 'info') {
+        const container = document.getElementById('toast-container');
+        const toast = document.createElement('div');
+        const palette = {
+          info: 'bg-slate-900 dark:bg-slate-800 text-white border-slate-700',
+          success: 'bg-emerald-600 text-white border-emerald-500',
+          error: 'bg-rose-600 text-white border-rose-500'
+        };
+        toast.className = `pointer-events-auto px-3.5 py-2.5 rounded-xl border shadow-xl text-xs font-semibold transition-all duration-200 transform translate-y-0 opacity-100 ${palette[variant] || palette.info}`;
+        toast.textContent = message;
+        container.appendChild(toast);
+
+        setTimeout(() => {
+          toast.classList.add('opacity-0', '-translate-y-1');
+          setTimeout(() => toast.remove(), 220);
+        }, 2800);
+      }
+
+      function playChime(type) {
+        if (!soundEnabled) return;
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return;
+            audioCtx = new Ctx();
+          }
+          if (audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(() => {});
+          }
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          const freqMap = { visit: 440, split: 290, merge: 340, found: 620 };
+          osc.type = type === 'found' ? 'triangle' : 'sine';
+          osc.frequency.setValueAtTime(freqMap[type] || 420, audioCtx.currentTime);
+          if (type === 'found') {
+            osc.frequency.exponentialRampToValueAtTime(840, audioCtx.currentTime + 0.09);
+          }
+          gain.gain.setValueAtTime(0.04, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.11);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + 0.12);
+        } catch (err) {
+          // Ignore audio playback restrictions
+        }
+      }
+
+      // =========================================================================
+      // 5. UNDO / REDO & LOGGING
+      // =========================================================================
+      function saveUndoSnapshot(snapshot = null) {
+        undoStack.push(snapshot || {
+          m: engine.m,
+          root: cloneTree(engine.root),
+          creationFrames: [...creationFrames]
+        });
+        if (undoStack.length > MAX_HISTORY) undoStack.shift();
+        redoStack.length = 0;
+        refreshHistoryButtons();
+      }
+
+      function refreshHistoryButtons() {
+        btnUndo.disabled = undoStack.length === 0;
+        btnRedo.disabled = redoStack.length === 0;
+      }
+
+      function performUndo() {
+        if (undoStack.length === 0) return;
+        stopPlaybackTimer();
+        redoStack.push({ m: engine.m, root: cloneTree(engine.root), creationFrames: [...creationFrames] });
+        const prev = undoStack.pop();
+        engine = new BPlusTreeEngine(prev.m);
+        engine.root = cloneTree(prev.root);
+        orderSelect.value = String(prev.m);
+        creationFrames = Array.isArray(prev.creationFrames) ? [...prev.creationFrames] : [];
+
+        if (creationFrames.length > 0) {
+          frames = creationFrames;
+          renderFrame(frames.length - 1);
+        } else {
+          frames = [];
+          renderTree(engine.root, {}, prev.m);
+          narrationText.textContent = 'Undid last operation.';
+          syncPlaybackUI();
+        }
+        rebuildStepSheet();
+        fitTreeToViewport();
+        refreshHistoryButtons();
+        saveAppState();
+        showToast('Undo applied', 'info');
+      }
+
+      function performRedo() {
+        if (redoStack.length === 0) return;
+        stopPlaybackTimer();
+        undoStack.push({ m: engine.m, root: cloneTree(engine.root), creationFrames: [...creationFrames] });
+        const next = redoStack.pop();
+        engine = new BPlusTreeEngine(next.m);
+        engine.root = cloneTree(next.root);
+        orderSelect.value = String(next.m);
+        creationFrames = Array.isArray(next.creationFrames) ? [...next.creationFrames] : [];
+
+        if (creationFrames.length > 0) {
+          frames = creationFrames;
+          renderFrame(frames.length - 1);
+        } else {
+          frames = [];
+          renderTree(engine.root, {}, next.m);
+          narrationText.textContent = 'Redid operation.';
+          syncPlaybackUI();
+        }
+        rebuildStepSheet();
+        fitTreeToViewport();
+        refreshHistoryButtons();
+        saveAppState();
+        showToast('Redo applied', 'info');
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function highlightActiveLogStep() {
+        historyLog.querySelectorAll('.log-step-btn').forEach(btn => {
+          const isMatch = activeLogId !== null &&
+            Number(btn.dataset.logId) === activeLogId &&
+            Number(btn.dataset.stepIdx) === currentFrameIdx;
+          btn.classList.toggle('bg-cyan-600', isMatch);
+          btn.classList.toggle('text-white', isMatch);
+          btn.classList.toggle('border-cyan-500', isMatch);
+        });
+      }
+
+      function loadLogEntryAndJump(entryId, stepIdx = 0, autoReplay = false) {
+        const entry = logEntries.find(e => e.id === entryId);
+        if (!entry || !entry.frames || entry.frames.length === 0) return;
+
+        stopPlaybackTimer();
+        activeLogId = entry.id;
+        frames = entry.frames;
+
+        if (viewMode === 'sheet') {
+          setViewMode('canvas');
+        }
+        rebuildStepSheet();
+
+        const targetIdx = Math.max(0, Math.min(stepIdx, frames.length - 1));
+        if (autoReplay) {
+          startReplayFrom(0);
+        } else {
+          renderFrame(targetIdx);
+          fitTreeToViewport();
+        }
+        highlightActiveLogStep();
+      }
+
+      function appendLog(actionLabel, summaryText, type = 'info', recordedFrames = []) {
+        if (totalLogEntries === 0) {
+          historyLog.innerHTML = '';
+        }
+        totalLogEntries++;
+        logCount.textContent = String(totalLogEntries);
+
+        const entryId = totalLogEntries;
+        const timeStr = new Date().toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        const storedFrames = Array.isArray(recordedFrames) ? [...recordedFrames] : [];
+        logEntries.push({
+          id: entryId,
+          timeStr,
+          actionLabel,
+          summaryText,
+          type,
+          order: engine.m,
+          frames: storedFrames
+        });
+        activeLogId = entryId;
+
+        const badgeStyles = {
+          found: 'text-emerald-600 dark:text-emerald-400',
+          split: 'text-rose-600 dark:text-rose-400',
+          merge: 'text-purple-600 dark:text-purple-400',
+          visit: 'text-amber-600 dark:text-amber-400',
+          info: 'text-cyan-600 dark:text-cyan-400'
+        };
+
+        const row = document.createElement('div');
+        row.className = 'rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800/80 overflow-hidden';
+
+        const stepsHtml = storedFrames.map((f, idx) => {
+          const tagHtml = f.stepTag
+            ? `<span class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-[10px] font-bold shrink-0">${escapeHtml(f.stepTag)}</span>`
+            : '';
+          return `
+            <button type="button" data-log-id="${entryId}" data-step-idx="${idx}" class="log-step-btn w-full text-left flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-transparent hover:bg-cyan-500/10 hover:border-cyan-500/30 transition cursor-pointer">
+              <span class="font-bold text-cyan-500 shrink-0">Step ${idx + 1}</span>
+              ${tagHtml}
+              <span class="truncate opacity-90">${escapeHtml(f.message)}</span>
+            </button>
+          `;
+        }).join('');
+
+        row.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5">
+            <div class="flex items-baseline gap-2 min-w-0 flex-1">
+              <span class="text-[10px] text-slate-400 shrink-0">[${timeStr}]</span>
+              <span class="font-bold shrink-0 ${badgeStyles[type] || badgeStyles.info}">${escapeHtml(actionLabel)}:</span>
+              <span class="text-slate-700 dark:text-slate-300 truncate">${escapeHtml(summaryText)}</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" data-replay-id="${entryId}" class="log-replay-btn px-2 py-0.5 rounded-md bg-cyan-600/15 hover:bg-cyan-600 text-cyan-600 dark:text-cyan-300 hover:text-white text-[10px] font-bold transition cursor-pointer">
+                ▶ Replay
+              </button>
+              <button type="button" data-toggle-steps="${entryId}" class="log-steps-toggle px-2 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[10px] font-bold transition cursor-pointer">
+                Steps (${storedFrames.length}) ▾
+              </button>
+            </div>
+          </div>
+          <div id="log-steps-${entryId}" class="hidden border-t border-slate-200/70 dark:border-slate-800/70 bg-white/60 dark:bg-slate-900/60 p-1.5 flex flex-col gap-0.5 max-h-40 overflow-y-auto">
+            ${stepsHtml}
+          </div>
+        `;
+
+        row.querySelector('.log-replay-btn').addEventListener('click', () => {
+          loadLogEntryAndJump(entryId, 0, true);
+        });
+
+        row.querySelector('.log-steps-toggle').addEventListener('click', (e) => {
+          const drawer = row.querySelector(`#log-steps-${entryId}`);
+          const isHidden = drawer.classList.toggle('hidden');
+          e.currentTarget.textContent = `Steps (${storedFrames.length}) ${isHidden ? '▾' : '▴'}`;
+        });
+
+        row.querySelectorAll('.log-step-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            loadLogEntryAndJump(entryId, Number(btn.dataset.stepIdx), false);
+          });
+        });
+
+        historyLog.prepend(row);
+      }
+
+      // =========================================================================
+      // 6. TREE LAYOUT & SVG BUILDER (With Linked Leaf Chain Arrows!)
+      // =========================================================================
+      function computeLayout(root, highlights = {}) {
+        if (!root) {
+          return {
+            nodes: [],
+            edges: [],
+            leafLinks: [],
+            bounds: { minX: -120, maxX: 120, minY: 0, maxY: 160 },
+            stats: { leafKeys: 0, nodes: 0, height: 0 }
+          };
+        }
+
+        let totalLeafKeys = 0;
+        let totalNodes = 0;
+        let maxDepth = 0;
+        const isHoriz = orientation !== 'vertical';
+        const baseNodeH = showMetadata ? LAYOUT.nodeH + 14 : LAYOUT.nodeH;
+        const overflowMap = highlights.overflowNodes || {};
+        const leafNodes = [];
+
+        function leafHasData(node) {
+          if (!showLeafData || !node.isLeaf || !node.records) return false;
+          return node.keys.some(k => node.records[k] !== undefined && node.records[k] !== null && node.records[k] !== '');
+        }
+
+        function measure(node, depth) {
+          totalNodes++;
+          if (node.isLeaf) totalLeafKeys += node.keys.length;
+          if (depth > maxDepth) maxDepth = depth;
+
+          const hasCallout = overflowMap[node.id] !== undefined;
+          const hasData = leafHasData(node);
+          node._hasData = hasData;
+          node._cellW = hasData ? Math.max(LAYOUT.keyW, 58) : LAYOUT.keyW;
+          node._boxH = baseNodeH + (hasData ? 16 : 0);
+          node._w = Math.max(node._cellW, node.keys.length * node._cellW);
+          node._h = node._boxH + (hasCallout ? 28 : 0);
+          const ownSpan = isHoriz ? node._h : node._w;
+
+          if (node.isLeaf || !node.children || node.children.length === 0) {
+            node._span = ownSpan;
+          } else {
+            let childrenSpan = 0;
+            node.children.forEach((child, idx) => {
+              measure(child, depth + 1);
+              childrenSpan += child._span + (idx > 0 ? LAYOUT.hGap : 0);
+            });
+            node._span = Math.max(ownSpan, childrenSpan);
+          }
+        }
+
+        measure(root, 1);
+
+        const nodes = [];
+        const edges = [];
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+
+        function place(node, spanCenter, depthPos) {
+          const cx = isHoriz ? depthPos + node._w / 2 : spanCenter;
+          const topY = isHoriz ? spanCenter - node._h / 2 : depthPos;
+
+          node._x = cx;
+          node._y = topY;
+
+          const left = cx - node._w / 2;
+          const right = cx + node._w / 2;
+          const boxBottom = topY + node._boxH;
+          const fullBottom = topY + node._h;
+
+          if (left < minX) minX = left;
+          if (right > maxX) maxX = right;
+          if (topY < minY) minY = topY;
+          if (fullBottom > maxY) maxY = fullBottom;
+
+          nodes.push(node);
+          if (node.isLeaf) leafNodes.push(node);
+
+          if (!node.isLeaf && node.children && node.children.length > 0) {
+            let childrenSpan = 0;
+            node.children.forEach((c, idx) => {
+              childrenSpan += c._span + (idx > 0 ? LAYOUT.hGap : 0);
+            });
+
+            let cursor = spanCenter - childrenSpan / 2;
+            const nextDepth = isHoriz
+              ? right + Math.max(54, LAYOUT.vGap * 0.85)
+              : depthPos + LAYOUT.vGap + (showMetadata ? 14 : 0);
+
+            node.children.forEach((child, idx) => {
+              const childCenter = cursor + child._span / 2;
+              if (isHoriz) {
+                const slotY = topY + (baseNodeH * (idx + 0.5)) / node.children.length;
+                edges.push({
+                  x1: right,
+                  y1: slotY,
+                  x2: nextDepth,
+                  y2: childCenter,
+                  horizontal: true,
+                  childId: child.id
+                });
+              } else {
+                let slotX = left + idx * node._cellW;
+                if (idx === 0) slotX += 6;
+                else if (idx === node.children.length - 1) slotX -= 6;
+                edges.push({
+                  x1: slotX,
+                  y1: boxBottom,
+                  x2: childCenter,
+                  y2: nextDepth,
+                  horizontal: false,
+                  childId: child.id
+                });
+              }
+              place(child, childCenter, nextDepth);
+              cursor += child._span + LAYOUT.hGap;
+            });
+          }
+        }
+
+        place(root, 0, 24);
+
+        // Build Leaf-to-Leaf Next Links
+        const leafLinks = [];
+        const nodeById = new Map(leafNodes.map(n => [n.id, n]));
+        for (const lf of leafNodes) {
+          if (lf.nextId && nodeById.has(lf.nextId)) {
+            const nxt = nodeById.get(lf.nextId);
+            if (isHoriz) {
+              leafLinks.push({
+                fromId: lf.id,
+                toId: nxt.id,
+                x1: lf._x,
+                y1: lf._y + lf._boxH,
+                x2: nxt._x,
+                y2: nxt._y,
+                horizontal: true
+              });
+            } else {
+              leafLinks.push({
+                fromId: lf.id,
+                toId: nxt.id,
+                x1: lf._x + lf._w / 2,
+                y1: lf._y + lf._boxH / 2,
+                x2: nxt._x - nxt._w / 2,
+                y2: nxt._y + nxt._boxH / 2,
+                horizontal: false
+              });
+            }
+          }
+        }
+
+        return {
+          nodes,
+          edges,
+          leafLinks,
+          bounds: { minX, maxX, minY, maxY },
+          stats: { leafKeys: totalLeafKeys, nodes: totalNodes, height: maxDepth }
+        };
+      }
+
+      function getNodeStylePalette(isDark) {
+        return {
+          visit: {
+            stroke: '#f59e0b',
+            fill: isDark ? '#451a03' : '#fef3c7',
+            keyFill: '#f59e0b',
+            keyText: '#0f172a'
+          },
+          found: {
+            stroke: '#10b981',
+            fill: isDark ? '#064e3b' : '#d1fae5',
+            keyFill: '#10b981',
+            keyText: '#ffffff'
+          },
+          split: {
+            stroke: '#f43f5e',
+            fill: isDark ? '#4c0519' : '#ffe4e6',
+            keyFill: '#f43f5e',
+            keyText: '#ffffff'
+          },
+          merge: {
+            stroke: '#a855f7',
+            fill: isDark ? '#3b0764' : '#f3e8ff',
+            keyFill: '#a855f7',
+            keyText: '#ffffff'
+          },
+          defaultLeaf: {
+            stroke: isDark ? '#0891b2' : '#06b6d4',
+            fill: isDark ? '#0f172a' : '#ecfeff',
+            keyFill: 'transparent',
+            keyText: isDark ? '#f8fafc' : '#0f172a'
+          },
+          defaultInternal: {
+            stroke: isDark ? '#475569' : '#94a3b8',
+            fill: isDark ? '#1e293b' : '#ffffff',
+            keyFill: 'transparent',
+            keyText: isDark ? '#cbd5e1' : '#334155'
+          }
+        };
+      }
+
+      function buildNodeInnerMarkup(n, highlights, isDark, maxKeys) {
+        const STYLES = getNodeStylePalette(isDark);
+        const overflowMap = highlights.overflowNodes || {};
+        const medianKeys = highlights.medianKeys || {};
+        const overflowInfo = overflowMap[n.id];
+        const isOverflow = overflowInfo !== undefined;
+        const splitVal = isOverflow ? overflowInfo.key : null;
+        const splitMode = isOverflow ? overflowInfo.mode : null;
+
+        const defaultStyle = n.isLeaf ? STYLES.defaultLeaf : STYLES.defaultInternal;
+        const nState = isOverflow ? 'split' : (highlights.nodes?.[n.id] || null);
+        const st = nState ? (STYLES[nState] || defaultStyle) : defaultStyle;
+
+        const w = n._w;
+        const cellW = n._cellW || LAYOUT.keyW;
+        const hasData = Boolean(n._hasData);
+        const h = LAYOUT.nodeH + (hasData ? 16 : 0);
+        const boxH = showMetadata ? h + 14 : h;
+
+        let cells = '';
+        let splitCenterX = w / 2;
+
+        n.keys.forEach((kVal, idx) => {
+          const cx = idx * cellW;
+          const isMedianKey = Boolean(medianKeys[`${n.id}:${kVal}`]);
+          const kState = highlights.keys?.[`${n.id}:${kVal}`] || (isMedianKey ? 'split' : null);
+          const kSt = kState ? STYLES[kState] : null;
+          const rawRec = n.isLeaf && n.records ? n.records[kVal] : null;
+          const hasRec = showLeafData && rawRec !== undefined && rawRec !== null && rawRec !== '';
+          const recStr = hasRec ? String(rawRec) : '';
+          const shortRec = recStr.length > 7 ? recStr.slice(0, 6) + '…' : recStr;
+
+          if (isOverflow && kVal === splitVal) {
+            splitCenterX = cx + cellW / 2;
+          }
+
+          let cellBg = '';
+          if (kSt) {
+            cellBg = `<rect x="${cx + 2}" y="2" width="${cellW - 4}" height="${h - 4}" rx="6" fill="${kSt.keyFill}" />`;
+          }
+          if (idx > 0) {
+            cells += `<line x1="${cx}" y1="0" x2="${cx}" y2="${h}" stroke="${st.stroke}" stroke-width="1.25" stroke-opacity="${isOverflow ? '0.45' : '0.6'}" />`;
+          }
+          const dataLabel = hasRec ? `
+            <text
+              x="${cx + cellW / 2}"
+              y="${h - 10}"
+              text-anchor="middle"
+              dominant-baseline="middle"
+              fill="${kSt ? kSt.keyText : (isDark ? '#2dd4bf' : '#0f766e')}"
+              font-family="JetBrains Mono, monospace"
+              font-weight="600"
+              font-size="9.5"
+            >${escapeHtml(shortRec)}</text>` : '';
+
+          const titleTag = hasRec ? `<title>${kVal}: ${escapeHtml(recStr)}</title>` : '';
+
+          cells += `
+            <g class="btree-key-cell" data-key="${kVal}" data-is-leaf="${n.isLeaf ? '1' : '0'}">
+              ${titleTag}
+              <rect x="${cx}" y="0" width="${cellW}" height="${h}" fill="transparent" />
+              ${cellBg}
+              <text
+                x="${cx + cellW / 2}"
+                y="${hasData ? 16 : h / 2 + 1}"
+                text-anchor="middle"
+                dominant-baseline="middle"
+                fill="${kSt ? kSt.keyText : st.keyText}"
+                font-family="JetBrains Mono, monospace"
+                font-weight="700"
+                font-size="14"
+              >${kVal}</text>
+              ${dataLabel}
+            </g>
+          `;
+        });
+
+        let meta = '';
+        if (showMetadata) {
+          const tag = n.isLeaf ? 'LEAF' : 'IDX';
+          meta = `
+            <line x1="0" y1="${h}" x2="${w}" y2="${h}" stroke="${st.stroke}" stroke-width="1" stroke-opacity="0.4" />
+            <text
+              x="${w / 2}"
+              y="${h + 8}"
+              text-anchor="middle"
+              dominant-baseline="middle"
+              fill="${isDark ? '#94a3b8' : '#64748b'}"
+              font-family="JetBrains Mono, monospace"
+              font-size="9"
+              font-weight="600"
+            >#${n.id} • ${tag} [${n.keys.length}/${maxKeys}]</text>
+          `;
+        }
+
+        // Subtle leaf bottom accent bar to visually distinguish data leaves from internal index nodes
+        let leafAccent = '';
+        if (n.isLeaf && !showMetadata && !isOverflow) {
+          leafAccent = `<line x1="6" y1="${boxH - 2}" x2="${w - 6}" y2="${boxH - 2}" stroke="#06b6d4" stroke-width="2" stroke-opacity="0.55" stroke-linecap="round" />`;
+        }
+
+        let calloutMarkup = '';
+        if (isOverflow) {
+          const arrowTop = boxH + 2;
+          const arrowTip = boxH + 15;
+          const label = splitMode === 'copy-up' ? 'copy-up' : 'push-up';
+          calloutMarkup = `
+            <line x1="${splitCenterX}" y1="${arrowTop}" x2="${splitCenterX}" y2="${arrowTip}" stroke="#f43f5e" stroke-width="2" stroke-linecap="round" />
+            <polyline points="${splitCenterX - 4},${arrowTip - 4} ${splitCenterX},${arrowTip} ${splitCenterX + 4},${arrowTip - 4}" fill="none" stroke="#f43f5e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            <text
+              x="${splitCenterX}"
+              y="${arrowTip + 10}"
+              text-anchor="middle"
+              fill="#f43f5e"
+              font-family="JetBrains Mono, monospace"
+              font-size="10.5"
+              font-weight="700"
+            >${label}</text>
+          `;
+        }
+
+        const rectAttrs = isOverflow
+          ? `class="overflow-dashed-rect" stroke-dasharray="6 4" stroke-width="2.4"`
+          : `stroke-width="${nState ? 2.5 : 1.8}"`;
+
+        return `
+          <rect x="0" y="0" width="${w}" height="${boxH}" rx="${LAYOUT.radius}" fill="${st.fill}" stroke="${st.stroke}" ${rectAttrs} />
+          ${leafAccent}
+          ${cells}
+          ${meta}
+          ${calloutMarkup}
+        `;
+      }
+
+      function buildTreeSVGMarkup(treeSnapshot, highlights = {}, isDark = true, orderOverride = null) {
+        if (!treeSnapshot) {
+          return {
+            edgesMarkup: '',
+            leafLinksMarkup: '',
+            nodesMarkup: '',
+            layout: null,
+            bounds: { minX: -120, maxX: 120, minY: 0, maxY: 160 },
+            stats: { leafKeys: 0, nodes: 0, height: 0 }
+          };
+        }
+
+        const { maxKeys } = getOrderBounds(orderOverride || engine.m);
+        const layout = computeLayout(cloneTree(treeSnapshot), highlights);
+        const STYLES = getNodeStylePalette(isDark);
+
+        // 1. Tree Edges
+        let edgesMarkup = '';
+        for (const e of layout.edges) {
+          const state = highlights.nodes?.[e.childId];
+          const color = state && STYLES[state] ? STYLES[state].stroke : (isDark ? '#475569' : '#94a3b8');
+          const width = state ? 2.5 : 1.75;
+          const d = e.horizontal
+            ? `M ${e.x1} ${e.y1} C ${(e.x1 + e.x2) / 2} ${e.y1}, ${(e.x1 + e.x2) / 2} ${e.y2}, ${e.x2} ${e.y2}`
+            : `M ${e.x1} ${e.y1} C ${e.x1} ${(e.y1 + e.y2) / 2}, ${e.x2} ${(e.y1 + e.y2) / 2}, ${e.x2} ${e.y2}`;
+
+          edgesMarkup += `
+            <path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" />
+            <circle cx="${e.x1}" cy="${e.y1}" r="2.6" fill="${color}" />
+          `;
+        }
+
+        // 2. Leaf-to-Leaf Next Links
+        let leafLinksMarkup = '';
+        if (showLeafLinks) {
+          const activeLinks = highlights.activeLeafLinks || {};
+          for (const lk of layout.leafLinks) {
+            const isActive = Boolean(activeLinks[`${lk.fromId}->${lk.toId}`]);
+            const strokeColor = isActive ? '#10b981' : (isDark ? '#06b6d4' : '#0891b2');
+            const strokeW = isActive ? 2.6 : 1.75;
+            const opacity = isActive ? '1' : '0.7';
+            const dash = isActive ? '' : 'stroke-dasharray="4 3"';
+
+            if (lk.horizontal) {
+              const tipY = lk.y2 - 2;
+              leafLinksMarkup += `
+                <line x1="${lk.x1}" y1="${lk.y1}" x2="${lk.x2}" y2="${tipY}" stroke="${strokeColor}" stroke-width="${strokeW}" stroke-opacity="${opacity}" ${dash} />
+                <polyline points="${lk.x2 - 4},${tipY - 5} ${lk.x2},${tipY} ${lk.x2 + 4},${tipY - 5}" fill="none" stroke="${strokeColor}" stroke-width="${strokeW}" stroke-linecap="round" stroke-linejoin="round" />
+              `;
+            } else {
+              const tipX = lk.x2 - 2;
+              leafLinksMarkup += `
+                <line x1="${lk.x1}" y1="${lk.y1}" x2="${tipX}" y2="${lk.y2}" stroke="${strokeColor}" stroke-width="${strokeW}" stroke-opacity="${opacity}" ${dash} />
+                <polyline points="${tipX - 5},${lk.y2 - 4} ${tipX},${lk.y2} ${tipX - 5},${lk.y2 + 4}" fill="none" stroke="${strokeColor}" stroke-width="${strokeW}" stroke-linecap="round" stroke-linejoin="round" />
+              `;
+            }
+          }
+        }
+
+        // 3. Nodes
+        let nodesMarkup = '';
+        for (const n of layout.nodes) {
+          const x0 = n._x - n._w / 2;
+          const y0 = n._y;
+          nodesMarkup += `
+            <g class="btree-node-group" data-node-id="${n.id}" transform="translate(${x0}, ${y0})">
+              ${buildNodeInnerMarkup(n, highlights, isDark, maxKeys)}
+            </g>
+          `;
+        }
+
+        return {
+          edgesMarkup,
+          leafLinksMarkup,
+          nodesMarkup,
+          layout,
+          bounds: layout.bounds,
+          stats: layout.stats
+        };
+      }
+
+      function reconcileNodesLayer(layout, highlights, isDark, maxKeys) {
+        const existingMap = new Map();
+        Array.from(nodesLayer.children).forEach(el => {
+          const id = el.getAttribute('data-node-id');
+          if (id) existingMap.set(id, el);
+          else el.remove();
+        });
+
+        const nextIds = new Set();
+        const svgNS = 'http://www.w3.org/2000/svg';
+
+        for (const n of layout.nodes) {
+          const idStr = String(n.id);
+          nextIds.add(idStr);
+          const x0 = n._x - n._w / 2;
+          const y0 = n._y;
+          let g = existingMap.get(idStr);
+
+          if (!g) {
+            g = document.createElementNS(svgNS, 'g');
+            g.setAttribute('class', 'btree-node-group');
+            g.setAttribute('data-node-id', idStr);
+            g.setAttribute('transform', `translate(${x0}, ${y0})`);
+            nodesLayer.appendChild(g);
+          } else {
+            g.setAttribute('transform', `translate(${x0}, ${y0})`);
+          }
+          g.innerHTML = buildNodeInnerMarkup(n, highlights, isDark, maxKeys);
+        }
+
+        existingMap.forEach((el, id) => {
+          if (!nextIds.has(id)) el.remove();
+        });
+      }
+
+      function updateInvariantBadge(treeSnapshot, activeOrder) {
+        const overflowCount = frames[currentFrameIdx]?.highlights?.overflowNodes
+          ? Object.keys(frames[currentFrameIdx].highlights.overflowNodes).length
+          : 0;
+        if (overflowCount > 0) {
+          metricInvariant.textContent = 'Overflow Split Pending';
+          metricInvariant.className = 'px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400';
+          return;
+        }
+        const isValid = validateBPlusTreeStructure(treeSnapshot, activeOrder);
+        if (isValid) {
+          metricInvariant.textContent = `✓ Valid m=${activeOrder}`;
+          metricInvariant.className = 'px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400';
+        } else {
+          metricInvariant.textContent = '⚠ Rebalancing';
+          metricInvariant.className = 'px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400';
+        }
+      }
+
+      function renderTree(treeSnapshot, highlights = {}, orderOverride = null) {
+        const activeOrder = orderOverride || engine.m;
+        const { m, maxKeys, minKeys, minChildren, maxChildren } = getOrderBounds(activeOrder);
+        metricOrder.textContent = String(m);
+        metricCapacity.textContent = `${minKeys}..${maxKeys}`;
+        metricChildren.textContent = `${minChildren}..${maxChildren}`;
+        updateInvariantBadge(treeSnapshot, activeOrder);
+
+        if (!treeSnapshot) {
+          edgesLayer.innerHTML = '';
+          leafLinksLayer.innerHTML = '';
+          nodesLayer.innerHTML = '';
+          emptyPlaceholder.classList.remove('hidden');
+          metricKeys.textContent = '0';
+          metricNodes.textContent = '0';
+          metricHeight.textContent = '0';
+          latestBounds = { minX: -120, maxX: 120, minY: 0, maxY: 160 };
+          return;
+        }
+
+        emptyPlaceholder.classList.add('hidden');
+        const isDark = document.documentElement.classList.contains('dark');
+        const rendered = buildTreeSVGMarkup(treeSnapshot, highlights, isDark, activeOrder);
+
+        latestBounds = rendered.bounds;
+        metricKeys.textContent = String(rendered.stats.leafKeys);
+        metricNodes.textContent = String(rendered.stats.nodes);
+        metricHeight.textContent = String(rendered.stats.height);
+
+        edgesLayer.innerHTML = rendered.edgesMarkup;
+        leafLinksLayer.innerHTML = rendered.leafLinksMarkup;
+        reconcileNodesLayer(rendered.layout, highlights, isDark, maxKeys);
+      }
+
+      // =========================================================================
+      // 7. STEP-BY-STEP TRACE SHEET VIEW
+      // =========================================================================
+      function rebuildStepSheet() {
+        sheetBadge.textContent = String(frames.length);
+        if (frames.length === 0) {
+          sheetGrid.innerHTML = `
+            <div class="col-span-full text-center py-10 text-xs text-slate-400">
+              No steps recorded yet. Insert keys or click <strong>▶ Run Example (m=5)</strong>.
+            </div>
+          `;
+          return;
+        }
+
+        const isDark = document.documentElement.classList.contains('dark');
+        const bgHex = isDark ? '#090d16' : '#f8fafc';
+
+        sheetGrid.innerHTML = frames.map((frame, idx) => {
+          const isActive = idx === currentFrameIdx;
+          const borderClass = isActive
+            ? 'border-cyan-500 ring-2 ring-cyan-500/30'
+            : 'border-slate-200 dark:border-slate-800 hover:border-cyan-400';
+
+          const tagColor = frame.type === 'split'
+            ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+            : frame.type === 'merge'
+              ? 'bg-purple-500/15 text-purple-600 dark:text-purple-400'
+              : 'bg-cyan-500/15 text-cyan-600 dark:text-cyan-400';
+
+          let svgBox = '<div class="h-36 flex items-center justify-center text-xs text-slate-400">Empty Tree</div>';
+          if (frame.tree) {
+            const snap = buildTreeSVGMarkup(frame.tree, frame.highlights, isDark, frame.order || engine.m);
+            const pad = 20;
+            const vbX = snap.bounds.minX - pad;
+            const vbY = snap.bounds.minY - pad;
+            const vbW = Math.max(180, snap.bounds.maxX - snap.bounds.minX + pad * 2);
+            const vbH = Math.max(100, snap.bounds.maxY - snap.bounds.minY + pad * 2);
+
+            svgBox = `
+              <svg viewBox="${vbX} ${vbY} ${vbW} ${vbH}" class="w-full h-40 rounded-xl border border-slate-200/80 dark:border-slate-800" style="background:${bgHex}">
+                <g>${snap.edgesMarkup}</g>
+                <g>${snap.leafLinksMarkup}</g>
+                <g>${snap.nodesMarkup}</g>
+              </svg>
+            `;
+          }
+
+          return `
+            <div data-step-idx="${idx}" class="sheet-card cursor-pointer rounded-2xl border ${borderClass} bg-slate-50/70 dark:bg-slate-950/70 p-3 flex flex-col gap-2 transition">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-xs font-extrabold text-cyan-600 dark:text-cyan-400">
+                  Step ${idx + 1}:
+                </span>
+                ${frame.stepTag ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${tagColor}">${escapeHtml(frame.stepTag)}</span>` : ''}
+              </div>
+              ${svgBox}
+              <p class="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">
+                ${escapeHtml(frame.message)}
+              </p>
+            </div>
+          `;
+        }).join('');
+
+        sheetGrid.querySelectorAll('.sheet-card').forEach(card => {
+          card.addEventListener('click', () => {
+            const targetIdx = parseInt(card.dataset.stepIdx, 10);
+            stopPlaybackTimer();
+            setViewMode('canvas');
+            renderFrame(targetIdx);
+            fitTreeToViewport();
+          });
+        });
+      }
+
+      function setViewMode(mode) {
+        viewMode = mode;
+        if (mode === 'sheet') {
+          canvasStage.classList.add('hidden');
+          sheetStage.classList.remove('hidden');
+          sheetStage.classList.add('flex');
+          btnModeSheet.classList.add('bg-cyan-600', 'text-white', 'shadow-sm');
+          btnModeSheet.classList.remove('text-slate-700', 'dark:text-slate-300');
+          btnModeCanvas.classList.remove('bg-cyan-600', 'text-white', 'shadow-sm');
+          btnModeCanvas.classList.add('text-slate-700', 'dark:text-slate-300');
+          rebuildStepSheet();
+        } else {
+          sheetStage.classList.add('hidden');
+          sheetStage.classList.remove('flex');
+          canvasStage.classList.remove('hidden');
+          btnModeCanvas.classList.add('bg-cyan-600', 'text-white', 'shadow-sm');
+          btnModeCanvas.classList.remove('text-slate-700', 'dark:text-slate-300');
+          btnModeSheet.classList.remove('bg-cyan-600', 'text-white', 'shadow-sm');
+          btnModeSheet.classList.add('text-slate-700', 'dark:text-slate-300');
+          requestAnimationFrame(() => fitTreeToViewport());
+        }
+      }
+
+      // =========================================================================
+      // 8. PAN, ZOOM, CLICK-KEY INTERACTION & AUTO-FIT
+      // =========================================================================
+      function applyTransform() {
+        panZoomGroup.setAttribute(
+          'transform',
+          `translate(${transform.x}, ${transform.y}) scale(${transform.scale})`
+        );
+        zoomLabel.textContent = `${Math.round(transform.scale * 100)}%`;
+      }
+
+      function getSvgDimensions() {
+        const rect = treeSvg.getBoundingClientRect();
+        const w = rect.width || canvasStage.clientWidth || window.innerWidth || 800;
+        const h = rect.height || canvasStage.clientHeight || 430;
+        return { w, h };
+      }
+
+      function fitTreeToViewport() {
+        const { w, h } = getSvgDimensions();
+        const usableH = Math.max(180, h - 115);
+        const treeW = Math.max(90, latestBounds.maxX - latestBounds.minX + 64);
+        const treeH = Math.max(70, latestBounds.maxY - latestBounds.minY + 44);
+
+        const scaleX = w / treeW;
+        const scaleY = usableH / treeH;
+        const clampedScale = Math.min(1.25, Math.max(0.28, Math.min(scaleX, scaleY)));
+
+        const treeCenterX = (latestBounds.minX + latestBounds.maxX) / 2;
+        const treeCenterY = (latestBounds.minY + latestBounds.maxY) / 2;
+
+        transform.scale = clampedScale;
+        transform.x = w / 2 - treeCenterX * clampedScale;
+        transform.y = (usableH / 2 + 44) - treeCenterY * clampedScale;
+        applyTransform();
+      }
+
+      function zoomAt(factor, clientX = null, clientY = null) {
+        const rect = treeSvg.getBoundingClientRect();
+        const cx = clientX !== null ? clientX - rect.left : rect.width / 2;
+        const cy = clientY !== null ? clientY - rect.top : rect.height / 2;
+
+        const newScale = Math.min(2.6, Math.max(0.2, transform.scale * factor));
+        const ratio = newScale / transform.scale;
+        transform.x = cx - (cx - transform.x) * ratio;
+        transform.y = cy - (cy - transform.y) * ratio;
+        transform.scale = newScale;
+        applyTransform();
+      }
+
+      function showQuickKeyActions(keyVal) {
+        selectedKeyVal = keyVal;
+        selectedKeyLabel.textContent = String(keyVal);
+        inputKey.value = String(keyVal);
+        const dataVal = engine.getDataAtKey(keyVal);
+        if (dataVal !== null) {
+          selectedKeyDataBadge.textContent = `Data: "${dataVal}"`;
+          selectedKeyDataBadge.classList.remove('hidden');
+        } else {
+          selectedKeyDataBadge.classList.add('hidden');
+        }
+        const inLeaf = engine.findKeyLocation(keyVal) !== null;
+        btnQuickEditData.classList.toggle('hidden', !inLeaf);
+        keyActionPill.classList.remove('hidden');
+      }
+
+      function hideQuickKeyActions() {
+        selectedKeyVal = null;
+        keyActionPill.classList.add('hidden');
+      }
+
+      let isDragging = false;
+      let dragStart = { x: 0, y: 0 };
+      let pointerDownPos = { x: 0, y: 0 };
+      let lastPinchDist = null;
+
+      treeSvg.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        isDragging = true;
+        pointerDownPos = { x: e.clientX, y: e.clientY };
+        dragStart = { x: e.clientX - transform.x, y: e.clientY - transform.y };
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!isDragging) return;
+        transform.x = e.clientX - dragStart.x;
+        transform.y = e.clientY - dragStart.y;
+        applyTransform();
+      });
+
+      window.addEventListener('mouseup', (e) => {
+        if (isDragging) {
+          const moved = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+          if (moved < 5) {
+            const keyCell = e.target.closest?.('.btree-key-cell');
+            if (keyCell && keyCell.dataset.key !== undefined) {
+              showQuickKeyActions(parseInt(keyCell.dataset.key, 10));
+            } else if (e.target === treeSvg) {
+              hideQuickKeyActions();
+            }
+          }
+        }
+        isDragging = false;
+      });
+
+      treeSvg.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.12 : 0.89;
+        zoomAt(factor, e.clientX, e.clientY);
+      }, { passive: false });
+
+      treeSvg.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+          isDragging = true;
+          pointerDownPos = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+          dragStart = {
+            x: e.touches[0].clientX - transform.x,
+            y: e.touches[0].clientY - transform.y
+          };
+          lastPinchDist = null;
+        } else if (e.touches.length === 2) {
+          isDragging = false;
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          lastPinchDist = Math.hypot(dx, dy);
+        }
+      }, { passive: true });
+
+      treeSvg.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 1 && isDragging) {
+          e.preventDefault();
+          transform.x = e.touches[0].clientX - dragStart.x;
+          transform.y = e.touches[0].clientY - dragStart.y;
+          applyTransform();
+        } else if (e.touches.length === 2 && lastPinchDist) {
+          e.preventDefault();
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          const dist = Math.hypot(dx, dy);
+          const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+          const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+          zoomAt(dist / lastPinchDist, midX, midY);
+          lastPinchDist = dist;
+        }
+      }, { passive: false });
+
+      treeSvg.addEventListener('touchend', (e) => {
+        if (isDragging && e.changedTouches.length === 1) {
+          const t = e.changedTouches[0];
+          const moved = Math.hypot(t.clientX - pointerDownPos.x, t.clientY - pointerDownPos.y);
+          if (moved < 8) {
+            const keyCell = e.target.closest?.('.btree-key-cell');
+            if (keyCell && keyCell.dataset.key !== undefined) {
+              showQuickKeyActions(parseInt(keyCell.dataset.key, 10));
+            }
+          }
+        }
+        isDragging = false;
+        lastPinchDist = null;
+      });
+
+      if (typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(() => applyTransform());
+        ro.observe(canvasStage);
+      }
+
+      // =========================================================================
+      // 9. PLAYBACK CONTROLLER
+      // =========================================================================
+      function stopPlaybackTimer() {
+        if (playbackTimer !== null) {
+          clearTimeout(playbackTimer);
+          playbackTimer = null;
+        }
+        isPlaying = false;
+        syncPlaybackUI();
+      }
+
+      function syncPlaybackUI() {
+        const hasFrames = frames.length > 0;
+        btnStepBack.disabled = !hasFrames || currentFrameIdx <= 0;
+        btnStepForward.disabled = !hasFrames || currentFrameIdx >= frames.length - 1;
+        btnReplay.disabled = !hasFrames;
+
+        if (isPlaying) {
+          iconPlay.classList.add('hidden');
+          iconPause.classList.remove('hidden');
+          labelPlayPause.textContent = 'Pause';
+        } else {
+          iconPlay.classList.remove('hidden');
+          iconPause.classList.add('hidden');
+          labelPlayPause.textContent = 'Play';
+        }
+
+        stepCounter.textContent = hasFrames
+          ? `Step ${currentFrameIdx + 1} / ${frames.length}`
+          : 'Step 0 / 0';
+        sheetBadge.textContent = String(frames.length);
+      }
+
+      function renderFrame(index) {
+        if (index < 0 || index >= frames.length) return;
+        currentFrameIdx = index;
+        const frame = frames[index];
+
+        renderTree(frame.tree, frame.highlights, frame.order || engine.m);
+        narrationText.textContent = `Step ${index + 1}: ${frame.message}`;
+        highlightActiveLogStep();
+        playChime(frame.type);
+
+        const dotPalette = {
+          visit: 'bg-amber-400',
+          found: 'bg-emerald-500',
+          split: 'bg-rose-500',
+          merge: 'bg-purple-500'
+        };
+        narrationDot.className = `w-2.5 h-2.5 rounded-full shrink-0 ${dotPalette[frame.type] || 'bg-cyan-500'}`;
+
+        if (Array.isArray(frame.sequence)) {
+          sequenceBar.classList.remove('hidden');
+          sequenceBar.classList.add('flex');
+          sequencePills.innerHTML = frame.sequence.length === 0
+            ? '<span class="text-xs font-mono text-slate-400 italic">none yet</span>'
+            : frame.sequence.map(k => `<span class="px-2 py-0.5 rounded-md bg-emerald-600 text-white font-mono text-xs font-bold">${k}</span>`).join('');
+        } else {
+          sequenceBar.classList.add('hidden');
+          sequenceBar.classList.remove('flex');
+        }
+
+        syncPlaybackUI();
+      }
+
+      let activeReplayDelayOverride = null;
+
+      function scheduleNextFrame() {
+        if (!isPlaying) return;
+        if (currentFrameIdx >= frames.length - 1) {
+          isPlaying = false;
+          activeReplayDelayOverride = null;
+          syncPlaybackUI();
+          fitTreeToViewport();
+          return;
+        }
+        const delay = activeReplayDelayOverride !== null ? activeReplayDelayOverride : playbackDelay;
+        playbackTimer = setTimeout(() => {
+          renderFrame(currentFrameIdx + 1);
+          fitTreeToViewport();
+          scheduleNextFrame();
+        }, delay);
+      }
+
+      function startReplayFrom(startIdx = 0) {
+        stopPlaybackTimer();
+        if (frames.length === 0) return;
+        activeReplayDelayOverride = playbackDelay === 0 ? 500 : null;
+        isPlaying = true;
+        renderFrame(startIdx);
+        fitTreeToViewport();
+        scheduleNextFrame();
+      }
+
+      function playSequence(newFrames, logActionTitle = null, autoStart = true, appendToCreation = false) {
+        stopPlaybackTimer();
+        activeReplayDelayOverride = null;
+        if (!Array.isArray(newFrames) || newFrames.length === 0) return;
+
+        const lastNewFrame = newFrames[newFrames.length - 1];
+        if (logActionTitle) {
+          appendLog(logActionTitle, lastNewFrame.message, lastNewFrame.type, newFrames);
+        }
+
+        let startIdx = 0;
+        if (appendToCreation) {
+          startIdx = creationFrames.length;
+          creationFrames = [...creationFrames, ...newFrames];
+          frames = creationFrames;
+        } else {
+          frames = newFrames;
+        }
+
+        saveAppState();
+
+        if (viewMode === 'sheet') {
+          rebuildStepSheet();
+        }
+
+        if (!autoStart || playbackDelay === 0) {
+          renderFrame(frames.length - 1);
+          fitTreeToViewport();
+          return;
+        }
+
+        isPlaying = true;
+        renderFrame(startIdx);
+        fitTreeToViewport();
+        scheduleNextFrame();
+      }
+
+      // =========================================================================
+      // 10. OPERATION HANDLERS & PRESETS
+      // =========================================================================
+      function parseKeyList(raw) {
+        const cleaned = raw.trim();
+        if (!cleaned) return null;
+        const parts = cleaned.split(/[\s,]+/).filter(Boolean);
+        const nums = [];
+        for (const p of parts) {
+          if (!/^-?\d+$/.test(p)) {
+            return { error: `"${p}" is not a valid integer.` };
+          }
+          const val = parseInt(p, 10);
+          if (val < -9999 || val > 99999) {
+            return { error: `Keep numbers between -9999 and 99999.` };
+          }
+          nums.push(val);
+        }
+        return { nums };
+      }
+
+      function parseKeyDataList(raw, defaultData = null) {
+        const cleaned = raw.trim();
+        if (!cleaned) return null;
+        const parts = (cleaned.includes(',') ? cleaned.split(/\s*,\s*/) : cleaned.split(/\s+/)).filter(Boolean);
+        const entries = [];
+        for (const p of parts) {
+          const sepMatch = p.match(/^(-?\d+)[:=](.+)$/);
+          if (sepMatch) {
+            const val = parseInt(sepMatch[1], 10);
+            if (val < -9999 || val > 99999) {
+              return { error: `Keep keys between -9999 and 99999.` };
+            }
+            entries.push({ key: val, data: sepMatch[2] });
+          } else if (/^-?\d+$/.test(p)) {
+            const val = parseInt(p, 10);
+            if (val < -9999 || val > 99999) {
+              return { error: `Keep keys between -9999 and 99999.` };
+            }
+            entries.push({ key: val, data: defaultData });
+          } else {
+            return { error: `"${p}" is not valid. Use integers (65) or key:data (65:Alice).` };
+          }
+        }
+        return { entries };
+      }
+
+      function runInsert() {
+        const defaultData = inputData.value.trim() || null;
+        const parsed = parseKeyDataList(inputKey.value, defaultData);
+        if (!parsed) {
+          showToast('Enter key(s) like "65, 19" or "65:Alice, 19:Bob".', 'info');
+          inputKey.focus();
+          return;
+        }
+        if (parsed.error) {
+          showToast(parsed.error, 'error');
+          return;
+        }
+
+        const beforeSnapshot = { m: engine.m, root: cloneTree(engine.root), creationFrames: [...creationFrames] };
+        const beforeSerialized = JSON.stringify(beforeSnapshot.root);
+        inputKey.value = '';
+        inputData.value = '';
+        hideQuickKeyActions();
+
+        const allFrames = [];
+        for (const item of parsed.entries) {
+          allFrames.push(...engine.insert(item.key, false, showInsertPath, item.data));
+        }
+
+        const changed = JSON.stringify(engine.root) !== beforeSerialized;
+        if (changed) {
+          saveUndoSnapshot(beforeSnapshot);
+        }
+        const logLabel = parsed.entries.map(e => e.data ? `${e.key}:${e.data}` : e.key).join(', ');
+        playSequence(allFrames, `Insert (${logLabel})`, true, changed);
+      }
+
+      function runDelete() {
+        const parsed = parseKeyList(inputKey.value);
+        if (!parsed) {
+          showToast('Enter an integer to delete.', 'info');
+          inputKey.focus();
+          return;
+        }
+        if (parsed.error) {
+          showToast(parsed.error, 'error');
+          return;
+        }
+
+        const beforeSnapshot = { m: engine.m, root: cloneTree(engine.root), creationFrames: [...creationFrames] };
+        const beforeSerialized = JSON.stringify(beforeSnapshot.root);
+        inputKey.value = '';
+        hideQuickKeyActions();
+
+        const allFrames = [];
+        for (const k of parsed.nums) {
+          allFrames.push(...engine.delete(k));
+        }
+
+        const changed = JSON.stringify(engine.root) !== beforeSerialized;
+        if (changed) {
+          saveUndoSnapshot(beforeSnapshot);
+        }
+        playSequence(allFrames, `Delete (${parsed.nums.join(', ')})`, true, changed);
+      }
+
+      function runSearch() {
+        const parsed = parseKeyList(inputKey.value);
+        if (!parsed) {
+          showToast('Enter an integer to search.', 'info');
+          inputKey.focus();
+          return;
+        }
+        if (parsed.error) {
+          showToast(parsed.error, 'error');
+          return;
+        }
+        hideQuickKeyActions();
+        const target = parsed.nums[0];
+        playSequence(engine.search(target), `Search (${target})`, true);
+      }
+
+      function runSearchAndDelete() {
+        const parsed = parseKeyList(inputKey.value);
+        if (!parsed) {
+          showToast('Enter an integer to search and delete.', 'info');
+          inputKey.focus();
+          return;
+        }
+        if (parsed.error) {
+          showToast(parsed.error, 'error');
+          return;
+        }
+
+        const beforeSnapshot = { m: engine.m, root: cloneTree(engine.root), creationFrames: [...creationFrames] };
+        const beforeSerialized = JSON.stringify(beforeSnapshot.root);
+        inputKey.value = '';
+        hideQuickKeyActions();
+
+        const allFrames = [];
+        for (const k of parsed.nums) {
+          allFrames.push(...engine.searchAndDelete(k));
+        }
+
+        const changed = JSON.stringify(engine.root) !== beforeSerialized;
+        if (changed) {
+          saveUndoSnapshot(beforeSnapshot);
+        }
+        playSequence(allFrames, `Search & Delete (${parsed.nums.join(', ')})`, true, changed);
+      }
+
+      function runSearchAndReplace() {
+        const rawOld = inputReplaceOld.value.trim();
+        const rawNew = inputReplaceNew.value.trim();
+        if (rawOld === '' || rawNew === '') {
+          showToast('Enter both Old and New integer keys to replace.', 'info');
+          if (rawOld === '') inputReplaceOld.focus();
+          else inputReplaceNew.focus();
+          return;
+        }
+        if (!/^-?\d+$/.test(rawOld) || !/^-?\d+$/.test(rawNew)) {
+          showToast('Old and New keys must be valid integers.', 'error');
+          return;
+        }
+        const oldKey = parseInt(rawOld, 10);
+        const newKey = parseInt(rawNew, 10);
+        if (oldKey < -9999 || oldKey > 99999 || newKey < -9999 || newKey > 99999) {
+          showToast('Keep numbers between -9999 and 99999.', 'error');
+          return;
+        }
+
+        const beforeSnapshot = { m: engine.m, root: cloneTree(engine.root), creationFrames: [...creationFrames] };
+        const beforeSerialized = JSON.stringify(beforeSnapshot.root);
+        inputReplaceOld.value = '';
+        inputReplaceNew.value = '';
+        hideQuickKeyActions();
+
+        const replaceFrames = engine.searchAndReplace(oldKey, newKey, showInsertPath);
+        const changed = JSON.stringify(engine.root) !== beforeSerialized;
+        if (changed) {
+          saveUndoSnapshot(beforeSnapshot);
+        }
+        playSequence(replaceFrames, `Search & Replace (${oldKey} → ${newKey})`, true, changed);
+      }
+
+      function runRangeSearch() {
+        const rawMin = inputRangeMin.value.trim();
+        const rawMax = inputRangeMax.value.trim();
+        if (rawMin === '' || rawMax === '') {
+          showToast('Enter both Min and Max values for range query.', 'info');
+          return;
+        }
+        const minV = parseInt(rawMin, 10);
+        const maxV = parseInt(rawMax, 10);
+        if (Number.isNaN(minV) || Number.isNaN(maxV) || minV > maxV) {
+          showToast('Ensure Min ≤ Max with valid integers.', 'error');
+          return;
+        }
+        sequenceTitle.textContent = `Leaf Scan [${minV}, ${maxV}]:`;
+        playSequence(engine.rangeSearch(minV, maxV), `Leaf Scan [${minV}..${maxV}]`, true);
+      }
+
+      function runTraversal(mode) {
+        const labels = { leafchain: 'Leaf Chain:', preorder: 'Pre-Order:', postorder: 'Post-Order:' };
+        sequenceTitle.textContent = labels[mode] || 'Result:';
+        playSequence(engine.traverse(mode), `${labels[mode].replace(':', '')}`, true);
+      }
+
+      function runRandomBatch(count) {
+        const existingSet = new Set(engine.getAllKeysSorted());
+        const candidates = [];
+        for (let n = 1; n <= 99; n++) {
+          if (!existingSet.has(n)) candidates.push(n);
+        }
+        if (candidates.length === 0) {
+          showToast('All keys 1..99 are already in the tree!', 'info');
+          return;
+        }
+
+        saveUndoSnapshot();
+        const picked = [];
+        const batchSize = Math.min(count, candidates.length);
+        for (let i = 0; i < batchSize; i++) {
+          const randIdx = Math.floor(Math.random() * candidates.length);
+          picked.push(candidates[randIdx]);
+          candidates.splice(randIdx, 1);
+        }
+
+        const allFrames = [];
+        for (const k of picked) {
+          allFrames.push(...engine.insert(k, false, showInsertPath));
+        }
+        playSequence(allFrames, `Random +${picked.length} (${picked.join(', ')})`, true, true);
+      }
+
+      function resetTree(newOrder = engine.m, recordUndo = true) {
+        stopPlaybackTimer();
+        hideQuickKeyActions();
+        if (recordUndo && engine.root) {
+          saveUndoSnapshot();
+        }
+        engine = new BPlusTreeEngine(newOrder);
+        frames = [];
+        creationFrames = [];
+        currentFrameIdx = -1;
+        sequenceBar.classList.add('hidden');
+        sequenceBar.classList.remove('flex');
+        renderTree(null);
+        rebuildStepSheet();
+        fitTreeToViewport();
+        saveAppState();
+        const { maxKeys, minKeys } = getOrderBounds(newOrder);
+        narrationText.textContent = `Initialized empty B+ Tree of Order m = ${newOrder} (min ${minKeys}, max ${maxKeys} keys per node).`;
+        narrationDot.className = 'w-2.5 h-2.5 rounded-full bg-cyan-500 shrink-0';
+        syncPlaybackUI();
+      }
+
+      function runExampleSequence(autoPlay = true) {
+        if (engine.root) {
+          saveUndoSnapshot();
+        }
+        orderSelect.value = '5';
+        resetTree(5, false);
+
+        const allFrames = [];
+        for (const k of EXAMPLE_KEYS) {
+          allFrames.push(...engine.insert(k, false, showInsertPath));
+        }
+
+        playSequence(allFrames, `Example Order-5 Sequence`, autoPlay, true);
+        showToast('Simulating B+ Tree Order 5: 65, 19, 20, 2, 90, 50, 40, 30, 35, 15, 9, 11, 5', 'success');
+      }
+
+      function loadPresetDataset(presetName) {
+        if (presetName === 'notebook5') {
+          runExampleSequence(true);
+          return;
+        }
+
+        if (presetName === 'recordsDemo') {
+          const pairs = [
+            [10, 'Alice'], [20, 'Bob'], [30, 'Carol'], [40, 'Dave'],
+            [50, 'Eve'], [25, 'Frank'], [35, 'Grace'], [15, 'Heidi'],
+            [5, 'Ivan'], [45, 'Judy']
+          ];
+          if (engine.root) saveUndoSnapshot();
+          resetTree(engine.m, false);
+          const allFrames = [];
+          for (const [k, v] of pairs) {
+            allFrames.push(...engine.insert(k, false, showInsertPath, v));
+          }
+          playSequence(allFrames, `Preset (Key:Data Records)`, true, true);
+          return;
+        }
+
+        const datasets = {
+          balanced: [50, 25, 75, 10, 35, 60, 90, 5, 15, 30, 42, 85],
+          sorted15: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+          reverse15: [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1],
+          mergeDemo: [10, 20, 30, 40, 50, 60, 5, 15, 25, 35]
+        };
+        const keys = datasets[presetName];
+        if (!keys) return;
+
+        if (engine.root) {
+          saveUndoSnapshot();
+        }
+        resetTree(engine.m, false);
+
+        const allFrames = [];
+        for (const k of keys) {
+          allFrames.push(...engine.insert(k, false, showInsertPath));
+        }
+
+        playSequence(allFrames, `Preset (${presetName})`, true, true);
+      }
+
+      // =========================================================================
+      // 11. IMPORT / EXPORT & SNAPSHOTS
+      // =========================================================================
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        let ok = false;
+        try {
+          ok = document.execCommand('copy');
+        } catch (err) {
+          ok = false;
+        }
+        document.body.removeChild(ta);
+        return ok;
+      }
+
+      function copySortedKeys() {
+        const keys = engine.getAllKeysSorted();
+        if (keys.length === 0) {
+          showToast('Tree is empty—nothing to copy.', 'info');
+          return;
+        }
+        const text = keys.join(', ');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text)
+            .then(() => showToast(`Copied ${keys.length} sorted leaf keys to clipboard!`, 'success'))
+            .catch(() => {
+              if (fallbackCopy(text)) showToast(`Copied ${keys.length} sorted leaf keys to clipboard!`, 'success');
+              else showToast('Could not copy keys.', 'error');
+            });
+        } else {
+          if (fallbackCopy(text)) showToast(`Copied ${keys.length} sorted leaf keys to clipboard!`, 'success');
+          else showToast('Could not copy keys.', 'error');
+        }
+      }
+
+      function exportJSON() {
+        const data = {
+          app: 'B+ Tree Visualizer (Order m)',
+          order: engine.m,
+          exportedAt: new Date().toISOString(),
+          tree: cloneTree(engine.root)
+        };
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `bplus-tree-order-m${engine.m}-${Date.now()}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Exported B+ Tree JSON file.', 'success');
+      }
+
+      function loadJSONPayload(rawText) {
+        try {
+          const parsed = JSON.parse(rawText);
+          const ord = parseInt(parsed.order ?? parsed.degree, 10);
+          if (Number.isNaN(ord) || ord < 3 || ord > 7) {
+            showToast('Invalid JSON: "order" must be between 3 and 7.', 'error');
+            return false;
+          }
+          if (parsed.tree !== null && !validateBPlusTreeStructure(parsed.tree, ord)) {
+            showToast(`Invalid JSON: tree violates B+ Tree invariants for Order m=${ord}.`, 'error');
+            return false;
+          }
+
+          saveUndoSnapshot();
+          stopPlaybackTimer();
+          hideQuickKeyActions();
+          engine = new BPlusTreeEngine(ord);
+          engine.root = cloneTree(parsed.tree);
+          syncNextNodeId(engine.root);
+          orderSelect.value = String(ord);
+
+          frames = [{
+            order: ord,
+            tree: cloneTree(engine.root),
+            message: `Imported B+ Tree (Order m = ${ord}) from JSON.`,
+            type: 'found',
+            stepTag: 'Import',
+            highlights: { nodes: {}, keys: {}, overflowNodes: {}, medianKeys: {}, activeLeafLinks: {} },
+            sequence: null
+          }];
+          renderFrame(0);
+          rebuildStepSheet();
+          fitTreeToViewport();
+          saveAppState();
+          appendLog('Import JSON', `Loaded valid B+ Tree (Order m=${ord})`, 'found', frames);
+          showToast('B+ Tree imported successfully!', 'success');
+          return true;
+        } catch (err) {
+          showToast('Malformed JSON syntax. Check brackets and quotes.', 'error');
+          return false;
+        }
+      }
+
+      function buildStandaloneSVG() {
+        const pad = 32;
+        const w = Math.max(320, Math.round(latestBounds.maxX - latestBounds.minX + pad * 2));
+        const h = Math.max(200, Math.round(latestBounds.maxY - latestBounds.minY + pad * 2));
+        const isDark = document.documentElement.classList.contains('dark');
+        const bgColor = isDark ? '#090d16' : '#f8fafc';
+
+        return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${latestBounds.minX - pad} ${latestBounds.minY - pad} ${w} ${h}">
+  <rect x="${latestBounds.minX - pad}" y="${latestBounds.minY - pad}" width="${w}" height="${h}" fill="${bgColor}" />
+  <g>${edgesLayer.innerHTML}</g>
+  <g>${leafLinksLayer.innerHTML}</g>
+  <g>${nodesLayer.innerHTML}</g>
+</svg>`;
+      }
+
+      function saveSVG() {
+        if (!engine.root) {
+          showToast('Tree is empty—nothing to export.', 'info');
+          return;
+        }
+        const svgStr = buildStandaloneSVG();
+        const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `bplus-tree-order-m${engine.m}-${Date.now()}.svg`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Saved SVG snapshot!', 'success');
+      }
+
+      function savePNG() {
+        if (!engine.root) {
+          showToast('Tree is empty—nothing to export.', 'info');
+          return;
+        }
+        const svgStr = buildStandaloneSVG();
+        const svgBlob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+        const url = URL.createObjectURL(svgBlob);
+        const img = new Image();
+
+        img.onload = () => {
+          try {
+            const scale = 2;
+            const canvas = document.createElement('canvas');
+            canvas.width = img.width * scale;
+            canvas.height = img.height * scale;
+            const ctx = canvas.getContext('2d');
+            ctx.scale(scale, scale);
+            ctx.drawImage(img, 0, 0);
+            URL.revokeObjectURL(url);
+
+            canvas.toBlob((pngBlob) => {
+              if (!pngBlob) {
+                showToast('PNG rendering failed.', 'error');
+                return;
+              }
+              const pngUrl = URL.createObjectURL(pngBlob);
+              const a = document.createElement('a');
+              a.href = pngUrl;
+              a.download = `bplus-tree-order-m${engine.m}-${Date.now()}.png`;
+              a.click();
+              URL.revokeObjectURL(pngUrl);
+              showToast('Saved high-res PNG snapshot!', 'success');
+            }, 'image/png');
+          } catch (err) {
+            showToast('Could not export PNG on this browser.', 'error');
+          }
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          showToast('Failed to render SVG image for PNG export.', 'error');
+        };
+        img.src = url;
+      }
+
+      // =========================================================================
+      // 12. WIRE UP ALL UI EVENTS & KEYBOARD SHORTCUTS
+      // =========================================================================
+      document.getElementById('btn-insert').addEventListener('click', runInsert);
+      document.getElementById('btn-delete').addEventListener('click', runDelete);
+      document.getElementById('btn-search').addEventListener('click', runSearch);
+      document.getElementById('btn-search-delete').addEventListener('click', runSearchAndDelete);
+      document.getElementById('btn-search-replace').addEventListener('click', runSearchAndReplace);
+      document.getElementById('btn-range').addEventListener('click', runRangeSearch);
+
+      document.getElementById('btn-quick-search').addEventListener('click', () => {
+        if (selectedKeyVal === null) return;
+        inputKey.value = String(selectedKeyVal);
+        runSearch();
+      });
+      document.getElementById('btn-quick-delete').addEventListener('click', () => {
+        if (selectedKeyVal === null) return;
+        inputKey.value = String(selectedKeyVal);
+        runDelete();
+      });
+      document.getElementById('btn-quick-replace').addEventListener('click', () => {
+        if (selectedKeyVal === null) return;
+        inputReplaceOld.value = String(selectedKeyVal);
+        hideQuickKeyActions();
+        inputReplaceNew.focus();
+      });
+      document.getElementById('btn-quick-close').addEventListener('click', hideQuickKeyActions);
+
+      const modalEditData = document.getElementById('modal-edit-data');
+      const editDataKeyTitle = document.getElementById('edit-data-key-title');
+      const inputEditDataVal = document.getElementById('input-edit-data-val');
+      let editingDataKey = null;
+
+      btnQuickEditData.addEventListener('click', () => {
+        if (selectedKeyVal === null) return;
+        editingDataKey = selectedKeyVal;
+        editDataKeyTitle.textContent = String(editingDataKey);
+        inputEditDataVal.value = engine.getDataAtKey(editingDataKey) || '';
+        modalEditData.classList.remove('hidden');
+        inputEditDataVal.focus();
+      });
+
+      ['btn-close-edit-data', 'btn-cancel-edit-data'].forEach(id => {
+        document.getElementById(id).addEventListener('click', () => modalEditData.classList.add('hidden'));
+      });
+      modalEditData.addEventListener('click', (e) => {
+        if (e.target === modalEditData) modalEditData.classList.add('hidden');
+      });
+
+      function saveEditedLeafData() {
+        if (editingDataKey === null) return;
+        const beforeSnapshot = { m: engine.m, root: cloneTree(engine.root), creationFrames: [...creationFrames] };
+        const newVal = inputEditDataVal.value;
+        const updFrames = engine.updateLeafData(editingDataKey, newVal);
+        saveUndoSnapshot(beforeSnapshot);
+        modalEditData.classList.add('hidden');
+        hideQuickKeyActions();
+        playSequence(updFrames, `Edit Data (${editingDataKey})`, true, true);
+      }
+
+      document.getElementById('btn-save-edit-data').addEventListener('click', saveEditedLeafData);
+      inputEditDataVal.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          saveEditedLeafData();
+        }
+      });
+
+      document.getElementById('btn-toggle-insert-path').addEventListener('click', () => {
+        showInsertPath = !showInsertPath;
+        document.getElementById('insert-path-indicator').className = `w-2 h-2 rounded-full ${showInsertPath ? 'bg-emerald-500' : 'bg-slate-400'}`;
+        saveAppState();
+        showToast(showInsertPath ? 'Insert traversal path animation enabled' : 'Compact insert mode enabled', 'info');
+      });
+
+      document.getElementById('btn-run-notebook').addEventListener('click', () => runExampleSequence(true));
+      document.getElementById('btn-rand-1').addEventListener('click', () => runRandomBatch(1));
+      document.getElementById('btn-rand-5').addEventListener('click', () => runRandomBatch(5));
+      document.getElementById('btn-clear').addEventListener('click', () => {
+        resetTree(engine.m, true);
+        showToast('Tree cleared.', 'info');
+      });
+
+      document.getElementById('btn-trav-leaf').addEventListener('click', () => runTraversal('leafchain'));
+      document.getElementById('btn-trav-pre').addEventListener('click', () => runTraversal('preorder'));
+      document.getElementById('btn-trav-post').addEventListener('click', () => runTraversal('postorder'));
+
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => loadPresetDataset(btn.dataset.preset));
+      });
+
+      btnModeCanvas.addEventListener('click', () => setViewMode('canvas'));
+      btnModeSheet.addEventListener('click', () => setViewMode('sheet'));
+      document.getElementById('btn-sheet-print').addEventListener('click', () => window.print());
+      document.getElementById('btn-sheet-replay').addEventListener('click', () => {
+        if (frames.length === 0) return;
+        setViewMode('canvas');
+        isPlaying = true;
+        renderFrame(0);
+        fitTreeToViewport();
+        scheduleNextFrame();
+      });
+
+      [inputKey, inputData].forEach(inp => {
+        inp.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            runInsert();
+          }
+        });
+      });
+      [inputRangeMin, inputRangeMax].forEach(inp => {
+        inp.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            runRangeSearch();
+          }
+        });
+      });
+      [inputReplaceOld, inputReplaceNew].forEach(inp => {
+        inp.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            runSearchAndReplace();
+          }
+        });
+      });
+
+      orderSelect.addEventListener('change', (e) => {
+        const newM = parseInt(e.target.value, 10);
+        resetTree(newM, true);
+        const { maxKeys, minKeys } = getOrderBounds(newM);
+        showToast(`Order set to m = ${newM} (Min ${minKeys}, Max ${maxKeys} keys/node).`, 'success');
+      });
+
+      btnUndo.addEventListener('click', performUndo);
+      btnRedo.addEventListener('click', performRedo);
+
+      btnStepBack.addEventListener('click', () => {
+        stopPlaybackTimer();
+        if (currentFrameIdx > 0) {
+          renderFrame(currentFrameIdx - 1);
+          fitTreeToViewport();
+        }
+      });
+
+      btnStepForward.addEventListener('click', () => {
+        stopPlaybackTimer();
+        if (currentFrameIdx < frames.length - 1) {
+          renderFrame(currentFrameIdx + 1);
+          fitTreeToViewport();
+        }
+      });
+
+      btnPlayPause.addEventListener('click', () => {
+        if (isPlaying) {
+          stopPlaybackTimer();
+          return;
+        }
+        if (frames.length === 0) {
+          if (creationFrames.length > 0) {
+            frames = creationFrames;
+            startReplayFrom(0);
+          } else {
+            showToast('Tree is empty—insert keys or run the Example to play.', 'info');
+          }
+          return;
+        }
+        if (currentFrameIdx >= frames.length - 1) {
+          if (creationFrames.length > 0) {
+            frames = creationFrames;
+          }
+          startReplayFrom(0);
+        } else {
+          isPlaying = true;
+          syncPlaybackUI();
+          scheduleNextFrame();
+        }
+      });
+
+      btnReplay.addEventListener('click', () => {
+        if (frames.length === 0) return;
+        startReplayFrom(0);
+      });
+
+      document.querySelectorAll('.speed-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          playbackDelay = parseInt(btn.dataset.speed, 10);
+          document.querySelectorAll('.speed-btn').forEach(b => {
+            b.classList.remove('active', 'bg-white', 'dark:bg-slate-950', 'text-cyan-600', 'dark:text-cyan-400', 'shadow-sm');
+            b.classList.add('text-slate-600', 'dark:text-slate-300');
+          });
+          btn.classList.add('active', 'bg-white', 'dark:bg-slate-950', 'text-cyan-600', 'dark:text-cyan-400', 'shadow-sm');
+          btn.classList.remove('text-slate-600', 'dark:text-slate-300');
+
+          if (playbackDelay === 0 && isPlaying && frames.length > 0) {
+            stopPlaybackTimer();
+            renderFrame(frames.length - 1);
+            fitTreeToViewport();
+          }
+        });
+      });
+
+      document.getElementById('btn-zoom-in').addEventListener('click', () => zoomAt(1.2));
+      document.getElementById('btn-zoom-out').addEventListener('click', () => zoomAt(0.82));
+      document.getElementById('btn-fit-view').addEventListener('click', fitTreeToViewport);
+
+      document.getElementById('btn-orientation').addEventListener('click', (e) => {
+        orientation = orientation === 'vertical' ? 'horizontal' : 'vertical';
+        e.currentTarget.textContent = orientation === 'vertical' ? 'Layout: Top-Down' : 'Layout: Left-to-Right';
+        const f = frames[currentFrameIdx];
+        renderTree(f ? f.tree : cloneTree(engine.root), f ? f.highlights : {}, f?.order || engine.m);
+        if (viewMode === 'sheet') rebuildStepSheet();
+        fitTreeToViewport();
+        saveAppState();
+      });
+
+      document.getElementById('btn-leaf-links').addEventListener('click', () => {
+        showLeafLinks = !showLeafLinks;
+        document.getElementById('leaf-links-indicator').className = `w-2 h-2 rounded-full ${showLeafLinks ? 'bg-cyan-500' : 'bg-slate-400'}`;
+        const f = frames[currentFrameIdx];
+        renderTree(f ? f.tree : cloneTree(engine.root), f ? f.highlights : {}, f?.order || engine.m);
+        if (viewMode === 'sheet') rebuildStepSheet();
+        saveAppState();
+      });
+
+      document.getElementById('btn-leaf-data').addEventListener('click', () => {
+        showLeafData = !showLeafData;
+        document.getElementById('leaf-data-indicator').className = `w-2 h-2 rounded-full ${showLeafData ? 'bg-emerald-500' : 'bg-slate-400'}`;
+        const f = frames[currentFrameIdx];
+        renderTree(f ? f.tree : cloneTree(engine.root), f ? f.highlights : {}, f?.order || engine.m);
+        if (viewMode === 'sheet') rebuildStepSheet();
+        saveAppState();
+      });
+
+      document.getElementById('btn-meta').addEventListener('click', () => {
+        showMetadata = !showMetadata;
+        document.getElementById('meta-indicator').className = `w-2 h-2 rounded-full ${showMetadata ? 'bg-emerald-500' : 'bg-slate-400'}`;
+        const f = frames[currentFrameIdx];
+        renderTree(f ? f.tree : cloneTree(engine.root), f ? f.highlights : {}, f?.order || engine.m);
+        if (viewMode === 'sheet') rebuildStepSheet();
+        saveAppState();
+      });
+
+      document.getElementById('slider-hgap').addEventListener('input', (e) => {
+        LAYOUT.hGap = parseInt(e.target.value, 10);
+        const f = frames[currentFrameIdx];
+        renderTree(f ? f.tree : cloneTree(engine.root), f ? f.highlights : {}, f?.order || engine.m);
+        saveAppState();
+      });
+
+      document.getElementById('slider-vgap').addEventListener('input', (e) => {
+        LAYOUT.vGap = parseInt(e.target.value, 10);
+        const f = frames[currentFrameIdx];
+        renderTree(f ? f.tree : cloneTree(engine.root), f ? f.highlights : {}, f?.order || engine.m);
+        saveAppState();
+      });
+
+      document.getElementById('btn-copy-keys').addEventListener('click', copySortedKeys);
+      document.getElementById('btn-export-json').addEventListener('click', exportJSON);
+
+      const fileJsonInput = document.getElementById('file-json-input');
+      document.getElementById('btn-import-json').addEventListener('click', () => fileJsonInput.click());
+      fileJsonInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => loadJSONPayload(ev.target.result);
+        reader.readAsText(file);
+        fileJsonInput.value = '';
+      });
+
+      const modalPaste = document.getElementById('modal-paste-json');
+      const textareaPaste = document.getElementById('textarea-paste-json');
+      document.getElementById('btn-paste-json').addEventListener('click', () => {
+        textareaPaste.value = '';
+        modalPaste.classList.remove('hidden');
+        textareaPaste.focus();
+      });
+      ['btn-close-paste', 'btn-cancel-paste'].forEach(id => {
+        document.getElementById(id).addEventListener('click', () => modalPaste.classList.add('hidden'));
+      });
+      modalPaste.addEventListener('click', (e) => {
+        if (e.target === modalPaste) modalPaste.classList.add('hidden');
+      });
+      document.getElementById('btn-confirm-paste').addEventListener('click', () => {
+        if (loadJSONPayload(textareaPaste.value)) {
+          modalPaste.classList.add('hidden');
+        }
+      });
+
+      document.getElementById('btn-save-svg').addEventListener('click', saveSVG);
+      document.getElementById('btn-save-png').addEventListener('click', savePNG);
+
+      const deckTabs = document.querySelectorAll('.deck-tab');
+      const deckPanels = document.querySelectorAll('.deck-panel');
+      const deckPanelsWrapper = document.getElementById('deck-panels');
+      const deckChevron = document.getElementById('deck-chevron');
+
+      deckTabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+          deckPanelsWrapper.classList.remove('hidden');
+          deckChevron.classList.remove('rotate-180');
+
+          deckTabs.forEach(t => {
+            t.classList.remove('active', 'bg-white', 'dark:bg-slate-950', 'text-cyan-600', 'dark:text-cyan-400', 'shadow-sm');
+            t.classList.add('text-slate-600', 'dark:text-slate-300');
+          });
+          tab.classList.add('active', 'bg-white', 'dark:bg-slate-950', 'text-cyan-600', 'dark:text-cyan-400', 'shadow-sm');
+          tab.classList.remove('text-slate-600', 'dark:text-slate-300');
+
+          const target = `tab-${tab.dataset.tab}`;
+          deckPanels.forEach(p => p.classList.toggle('hidden', p.id !== target));
+        });
+      });
+
+      document.getElementById('btn-collapse-deck').addEventListener('click', () => {
+        const hidden = deckPanelsWrapper.classList.toggle('hidden');
+        deckChevron.classList.toggle('rotate-180', hidden);
+      });
+
+      function applyThemeClass(isDark) {
+        document.documentElement.classList.toggle('dark', isDark);
+        canvasStage.classList.toggle('canvas-grid-dark', isDark);
+        canvasStage.classList.toggle('canvas-grid-light', !isDark);
+      }
+
+      document.getElementById('btn-sound').addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        document.getElementById('icon-sound-off').classList.toggle('hidden', soundEnabled);
+        document.getElementById('icon-sound-on').classList.toggle('hidden', !soundEnabled);
+        if (soundEnabled) playChime('found');
+        saveAppState();
+        showToast(soundEnabled ? 'Sound chimes enabled' : 'Sound chimes muted', 'info');
+      });
+
+      document.getElementById('btn-theme').addEventListener('click', () => {
+        const isDark = !document.documentElement.classList.contains('dark');
+        applyThemeClass(isDark);
+        const f = frames[currentFrameIdx];
+        renderTree(f ? f.tree : cloneTree(engine.root), f ? f.highlights : {}, f?.order || engine.m);
+        if (viewMode === 'sheet') rebuildStepSheet();
+        saveAppState();
+      });
+
+      const modalGuide = document.getElementById('modal-guide');
+      document.getElementById('btn-guide').addEventListener('click', () => modalGuide.classList.remove('hidden'));
+      ['btn-close-guide', 'btn-ok-guide'].forEach(id => {
+        document.getElementById(id).addEventListener('click', () => modalGuide.classList.add('hidden'));
+      });
+      modalGuide.addEventListener('click', (e) => {
+        if (e.target === modalGuide) modalGuide.classList.add('hidden');
+      });
+
+      document.getElementById('btn-clear-log').addEventListener('click', () => {
+        totalLogEntries = 0;
+        logEntries = [];
+        activeLogId = null;
+        logCount.textContent = '0';
+        historyLog.innerHTML = '<div class="text-slate-400 italic px-2 py-1">No operations logged yet.</div>';
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          modalGuide.classList.add('hidden');
+          modalPaste.classList.add('hidden');
+          modalEditData.classList.add('hidden');
+          hideQuickKeyActions();
+          return;
+        }
+
+        const tag = document.activeElement?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+        if (e.code === 'Space') {
+          e.preventDefault();
+          btnPlayPause.click();
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          btnStepBack.click();
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          btnStepForward.click();
+        } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+          e.preventDefault();
+          if (e.shiftKey) performRedo();
+          else performUndo();
+        } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+          e.preventDefault();
+          performRedo();
+        } else if (e.key.toLowerCase() === 'r') {
+          e.preventDefault();
+          fitTreeToViewport();
+        }
+      });
+
+      // =========================================================================
+      // 13. BUILT-IN INVARIANT SELF-TEST & INITIAL BOOTSTRAP
+      // =========================================================================
+      window.runBPlusTreeSelfTest = () => {
+        for (const m of [3, 4, 5, 6, 7]) {
+          const testEngine = new BPlusTreeEngine(m);
+          const pool = Array.from({ length: 45 }, (_, i) => i + 1);
+          for (let i = pool.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [pool[i], pool[j]] = [pool[j], pool[i]];
+          }
+          for (const k of pool) {
+            testEngine.insert(k, true);
+            if (!validateBPlusTreeStructure(testEngine.root, m)) {
+              throw new Error(`Insert invariant failed for m=${m}, key=${k}`);
+            }
+          }
+          for (const k of pool) {
+            testEngine.delete(k);
+            if (!validateBPlusTreeStructure(testEngine.root, m)) {
+              throw new Error(`Delete invariant failed for m=${m}, key=${k}`);
+            }
+          }
+        }
+        return true;
+      };
+
+      function initApp() {
+        const saved = loadSavedAppState();
+        if (saved) {
+          if (saved.theme === 'light') applyThemeClass(false);
+          else applyThemeClass(true);
+
+          if (saved.orientation === 'horizontal') {
+            orientation = 'horizontal';
+            document.getElementById('btn-orientation').textContent = 'Layout: Left-to-Right';
+          }
+          if (saved.showLeafLinks === false) {
+            showLeafLinks = false;
+            document.getElementById('leaf-links-indicator').className = 'w-2 h-2 rounded-full bg-slate-400';
+          }
+          if (saved.showLeafData === false) {
+            showLeafData = false;
+            document.getElementById('leaf-data-indicator').className = 'w-2 h-2 rounded-full bg-slate-400';
+          }
+          if (saved.showMetadata) {
+            showMetadata = true;
+            document.getElementById('meta-indicator').className = 'w-2 h-2 rounded-full bg-emerald-500';
+          }
+          if (saved.showInsertPath) {
+            showInsertPath = true;
+            document.getElementById('insert-path-indicator').className = 'w-2 h-2 rounded-full bg-emerald-500';
+          }
+          if (saved.soundEnabled) {
+            soundEnabled = true;
+            document.getElementById('icon-sound-off').classList.add('hidden');
+            document.getElementById('icon-sound-on').classList.remove('hidden');
+          }
+          if (typeof saved.hGap === 'number') {
+            LAYOUT.hGap = saved.hGap;
+            document.getElementById('slider-hgap').value = String(saved.hGap);
+          }
+          if (typeof saved.vGap === 'number') {
+            LAYOUT.vGap = saved.vGap;
+            document.getElementById('slider-vgap').value = String(saved.vGap);
+          }
+
+          const ord = parseInt(saved.order, 10);
+          if (!Number.isNaN(ord) && ord >= 3 && ord <= 7 && (saved.root === null || validateBPlusTreeStructure(saved.root, ord))) {
+            engine = new BPlusTreeEngine(ord);
+            engine.root = cloneTree(saved.root);
+            syncNextNodeId(engine.root);
+            orderSelect.value = String(ord);
+            creationFrames = Array.isArray(saved.creationFrames) && saved.creationFrames.length > 0
+              ? saved.creationFrames
+              : [{
+                  order: ord,
+                  tree: cloneTree(engine.root),
+                  message: `Restored saved B+ Tree (Order m = ${ord}).`,
+                  type: 'found',
+                  highlights: { nodes: {}, keys: {}, overflowNodes: {}, medianKeys: {}, activeLeafLinks: {} },
+                  sequence: null
+                }];
+            frames = creationFrames;
+            renderFrame(frames.length - 1);
+            rebuildStepSheet();
+            requestAnimationFrame(() => fitTreeToViewport());
+            return;
+          }
+        }
+
+        resetTree(5, false);
+        requestAnimationFrame(() => fitTreeToViewport());
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initApp);
+      } else {
+        initApp();
+      }
+      window.addEventListener('load', () => fitTreeToViewport());
+    })();
+  </script>
+</body>
+</html>
