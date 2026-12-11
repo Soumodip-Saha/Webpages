@@ -408,19 +408,29 @@ export default {
         const normPhrase = normalizeWord(rawPhrase);
         const languageHint = String(body.languageHint || 'Auto');
         const exampleCount = Number(body.exampleCount) || 3;
+        const forceRefresh = Boolean(body.forceRefresh);
 
         if (!normPhrase) {
           return jsonResponse({ error: 'Phrase is required' }, 400);
         }
 
         let definition = null;
-        const cachedRaw = await env.LEXIVAULT_KV.get(`def:${normPhrase}`);
-        if (cachedRaw) {
-          try {
-            const parsed = JSON.parse(cachedRaw);
-            if (parsed && parsed.isPhrase) definition = parsed;
-          } catch {
-            definition = null;
+        if (!forceRefresh) {
+          const cachedRaw = await env.LEXIVAULT_KV.get(`def:${normPhrase}`);
+          if (cachedRaw) {
+            try {
+              const parsed = JSON.parse(cachedRaw);
+              if (
+                parsed &&
+                parsed.isPhrase &&
+                Array.isArray(parsed.examples) &&
+                parsed.examples.length >= Math.min(exampleCount, 3)
+              ) {
+                definition = parsed;
+              }
+            } catch {
+              definition = null;
+            }
           }
         }
 

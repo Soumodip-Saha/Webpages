@@ -1062,6 +1062,24 @@
       accent-color: var(--emerald);
     }
 
+    .range-num-input {
+      width: 54px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 700;
+      text-align: center;
+      font-family: inherit;
+    }
+
+    .range-num-input:focus {
+      outline: none;
+      border-color: var(--emerald);
+    }
+
     .toggle-row {
       display: flex;
       align-items: center;
@@ -1298,12 +1316,14 @@
 
       <div class="divider-line"></div>
       <div class="range-row">
-        <span>Synonyms: <strong id="synCountVal">4</strong></span>
+        <span>Synonyms</span>
         <input id="synCountRange" type="range" min="2" max="6" value="4" />
+        <input id="synCountInput" class="range-num-input" type="number" min="2" max="6" value="4" aria-label="Synonyms count" />
       </div>
       <div class="range-row">
-        <span>Examples: <strong id="exCountVal">3</strong></span>
+        <span>Examples</span>
         <input id="exCountRange" type="range" min="1" max="5" value="3" />
+        <input id="exCountInput" class="range-num-input" type="number" min="1" max="5" value="3" aria-label="Examples count" />
       </div>
       <label class="toggle-row">
         <input id="applyExistingToggle" type="checkbox" />
@@ -1537,9 +1557,9 @@
       closeSettingsBtn: document.getElementById('closeSettingsBtn'),
       saveSettingsBtn: document.getElementById('saveSettingsBtn'),
       synCountRange: document.getElementById('synCountRange'),
-      synCountVal: document.getElementById('synCountVal'),
+      synCountInput: document.getElementById('synCountInput'),
       exCountRange: document.getElementById('exCountRange'),
-      exCountVal: document.getElementById('exCountVal'),
+      exCountInput: document.getElementById('exCountInput'),
       applyExistingToggle: document.getElementById('applyExistingToggle'),
       pinSettingsSection: document.getElementById('pinSettingsSection'),
       newPinInput: document.getElementById('newPinInput'),
@@ -1616,6 +1636,51 @@
       state.username = cleanUser;
       lsSet('lexivault_user', cleanUser);
   
+    updateUserPill();
+
+      const cachedDefs = await idbGetAll('definitions');
+      cachedDefs.forEach((d) => {
+        if (d && d.key) state.definitions[d.key] = d;
+      });
+
+      const storageKey = cleanUser || '_local';
+      const localUser = await idbGet('userState', storageKey);
+      if (localUser && !forceRemote) {
+        state.history = Array.isArray(localUser.history) ? localUser.history : [];
+        state.bookmarks = Array.isArray(localUser.bookmarks) ? localUser.bookmarks : [];
+        renderAll();
+      } else if (!localUser) {
+        state.history = [];
+        state.bookmarks = [];
+      }
+
+      const apiBase = getApiBase();
+      if (apiBase !== null && cleanUser) {
+        try {
+          const res = await fetch(`${apiBase}/api/sync?username=${encodeURIComponent(cleanUser)}`, { headers: state.userPin ? { 'X-User-Pin': state.userPin } : {} });
+          if (res.status === 401) { showToast('PIN required or incorrect for this username'); return; }
+          if (res.ok) {
+            const data = await res.json();
+            state.history = Array.isArray(data.history) ? data.history : [];
+            state.bookmarks = Array.isArray(data.bookmarks) ? data.bookmarks : [];
+            if (data.definitions) {
+              Object.keys(data.definitions).forEach((k) => {
+                state.definitions[k] = data.definitions[k];
+              });
+            }
+            await persistLocalState();
+            renderAll();
+            if (forceRemote) showToast(`Synced "${cleanUser}" from cloud`);
+            return;
+          }
+        } catch {
+          if (forceRemote) showToast('Cloud unreachable — using local cache');
+        }
+      }
+      renderAll();
+    }
+
+
     // Flashcard Revision Mode
     let quizQueue = [];
     let quizMastered = 0;
@@ -1726,6 +1791,25 @@
       showToast('Exported Anki CSV');
     });
 
+    async function parseApiResponse(res, fallbackMsg) {
+      const rawText = await res.text();
+      let data = null;
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        data = null;
+      }
+      if (!res.ok) {
+        if (data && data.error) throw new Error(data.error);
+        const snippet = rawText ? rawText.replace(/<[^>]+>/g, ' ').trim().slice(0, 120) : '';
+        throw new Error(`${fallbackMsg} (HTTP ${res.status}${snippet ? `: ${snippet}` : ''})`);
+      }
+      if (!data) {
+        throw new Error(`${fallbackMsg}: Server returned non-JSON response (HTTP ${res.status})`);
+      }
+      return data;
+    }
+
     async function lookupPhrase(rawPhrase) {
       const phrase = rawPhrase.trim();
       if (!phrase) return;
@@ -1737,8 +1821,12 @@
       el.searchSubmitBtn.disabled = true;
       el.searchSubmitBtn.textContent = '...';
 
-      if (state.definitions[key] && state.definitions[key].isPhrase) {
-        state.currentDef = { ...state.definitions[key], _fromCache: true };
+      const existingPhrase = state.definitions[key];
+      const needsCountRefresh = state.applyToExisting && existingPhrase && (
+        (existingPhrase.examples || []).length < state.exampleCount
+      );
+      if (existingPhrase && existingPhrase.isPhrase && !needsCountRefresh) {
+        state.currentDef = { ...existingPhrase, _fromCache: true };
         addToHistoryLocal(state.currentDef.word, state.currentDef.language);
         state.loading = false;
         el.searchSubmitBtn.disabled = false;
@@ -1758,11 +1846,11 @@
               username: state.username,
               phrase,
               languageHint: state.languageHint,
-              exampleCount: state.exampleCount
+              exampleCount: state.exampleCount,
+              forceRefresh: Boolean(state.applyToExisting)
             })
           });
-          const data = await res.json();
-          if (!res.ok) throw new Error(data.error || 'Phrase lookup failed');
+          const data = await parseApiResponse(res, 'Phrase lookup failed');
           const def = data.definition;
           state.definitions[key] = def;
           state.currentDef = { ...def, _fromCache: false };
@@ -1815,8 +1903,7 @@
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ word: def.word, definition: def.definition, question })
           });
-          const data = await res.json();
-          if (!res.ok) throw new Error(data.error || 'Failed');
+          const data = await parseApiResponse(res, 'Follow-up Q&A failed');
           answer = data.answer;
         } catch (err) {
           showToast(`Error: ${err.message}`);
@@ -1902,27 +1989,73 @@
       showToast(`Exported ${chosen.length} word(s) with info`);
     });
 
-    // Settings Sliders & Change PIN
-    el.synCountRange.addEventListener('input', () => { el.synCountVal.textContent = el.synCountRange.value; });
-    el.exCountRange.addEventListener('input', () => { el.exCountVal.textContent = el.exCountRange.value; });
+    // Settings Sliders & Number Inputs & Change PIN
+    function clampCount(val, min, max, fallback) {
+      const n = parseInt(val, 10);
+      if (Number.isNaN(n)) return fallback;
+      return Math.min(max, Math.max(min, n));
+    }
+
+    el.synCountRange.addEventListener('input', () => {
+      el.synCountInput.value = el.synCountRange.value;
+    });
+    el.synCountInput.addEventListener('input', () => {
+      const raw = el.synCountInput.value.trim();
+      if (raw !== '') {
+        const n = parseInt(raw, 10);
+        if (!Number.isNaN(n) && n >= 2 && n <= 6) {
+          el.synCountRange.value = String(n);
+        }
+      }
+    });
+    el.synCountInput.addEventListener('change', () => {
+      const clamped = clampCount(el.synCountInput.value, 2, 6, 4);
+      el.synCountInput.value = String(clamped);
+      el.synCountRange.value = String(clamped);
+    });
+
+    el.exCountRange.addEventListener('input', () => {
+      el.exCountInput.value = el.exCountRange.value;
+    });
+    el.exCountInput.addEventListener('input', () => {
+      const raw = el.exCountInput.value.trim();
+      if (raw !== '') {
+        const n = parseInt(raw, 10);
+        if (!Number.isNaN(n) && n >= 1 && n <= 5) {
+          el.exCountRange.value = String(n);
+        }
+      }
+    });
+    el.exCountInput.addEventListener('change', () => {
+      const clamped = clampCount(el.exCountInput.value, 1, 5, 3);
+      el.exCountInput.value = String(clamped);
+      el.exCountRange.value = String(clamped);
+    });
 
     el.settingsBtn.addEventListener('click', () => {
       el.synCountRange.value = String(state.synonymCount);
-      el.synCountVal.textContent = String(state.synonymCount);
+      el.synCountInput.value = String(state.synonymCount);
       el.exCountRange.value = String(state.exampleCount);
-      el.exCountVal.textContent = String(state.exampleCount);
+      el.exCountInput.value = String(state.exampleCount);
       el.applyExistingToggle.checked = state.applyToExisting;
       el.pinSettingsSection.classList.toggle('hidden', !state.username);
       el.newPinInput.value = '';
     });
 
     el.saveSettingsBtn.addEventListener('click', () => {
-      state.synonymCount = Number(el.synCountRange.value) || 4;
-      state.exampleCount = Number(el.exCountRange.value) || 3;
+      state.synonymCount = clampCount(el.synCountInput.value, 2, 6, 4);
+      state.exampleCount = clampCount(el.exCountInput.value, 1, 5, 3);
+      el.synCountRange.value = String(state.synonymCount);
+      el.synCountInput.value = String(state.synonymCount);
+      el.exCountRange.value = String(state.exampleCount);
+      el.exCountInput.value = String(state.exampleCount);
       state.applyToExisting = el.applyExistingToggle.checked;
       lsSet('lexivault_syn_count', String(state.synonymCount));
       lsSet('lexivault_ex_count', String(state.exampleCount));
       lsSet('lexivault_apply_existing', state.applyToExisting ? '1' : '0');
+      if (state.applyToExisting && state.currentDef && state.activeTab === 'search') {
+        openWordDetail(state.currentDef.word);
+      }
     });
 
     el.updatePinBtn.addEventListener('click', async () => {
@@ -2025,50 +2158,6 @@
       }
     });
 
-    updateUserPill();
-
-      const cachedDefs = await idbGetAll('definitions');
-      cachedDefs.forEach((d) => {
-        if (d && d.key) state.definitions[d.key] = d;
-      });
-
-      const storageKey = cleanUser || '_local';
-      const localUser = await idbGet('userState', storageKey);
-      if (localUser && !forceRemote) {
-        state.history = Array.isArray(localUser.history) ? localUser.history : [];
-        state.bookmarks = Array.isArray(localUser.bookmarks) ? localUser.bookmarks : [];
-        renderAll();
-      } else if (!localUser) {
-        state.history = [];
-        state.bookmarks = [];
-      }
-
-      const apiBase = getApiBase();
-      if (apiBase !== null && cleanUser) {
-        try {
-          const res = await fetch(`${apiBase}/api/sync?username=${encodeURIComponent(cleanUser)}`, { headers: state.userPin ? { 'X-User-Pin': state.userPin } : {} });
-          if (res.status === 401) { showToast('PIN required or incorrect for this username'); return; }
-          if (res.ok) {
-            const data = await res.json();
-            state.history = Array.isArray(data.history) ? data.history : [];
-            state.bookmarks = Array.isArray(data.bookmarks) ? data.bookmarks : [];
-            if (data.definitions) {
-              Object.keys(data.definitions).forEach((k) => {
-                state.definitions[k] = data.definitions[k];
-              });
-            }
-            await persistLocalState();
-            renderAll();
-            if (forceRemote) showToast(`Synced "${cleanUser}" from cloud`);
-            return;
-          }
-        } catch {
-          if (forceRemote) showToast('Cloud unreachable — using local cache');
-        }
-      }
-      renderAll();
-    }
-
     async function lookupWord(rawWord) {
       const word = rawWord.trim();
       if (!word) return;
@@ -2124,10 +2213,7 @@
               forceRefresh: Boolean(state.applyToExisting)
             })
           });
-          const data = await res.json();
-          if (!res.ok) {
-            throw new Error(data.error || 'Lookup failed');
-          }
+          const data = await parseApiResponse(res, 'Lookup failed');
           const def = data.definition;
           if (!def.valid) {
             state.currentDef = null;
@@ -2225,8 +2311,7 @@
               targetLanguage: targetLang
             })
           });
-          const data = await res.json();
-          if (!res.ok) throw new Error(data.error || 'Translation failed');
+          const data = await parseApiResponse(res, 'Translation failed');
           state.translations[cacheKey] = data.translation;
           state.currentTranslation = { ...data.translation, _fromCache: false };
         } catch (err) {
@@ -2385,15 +2470,22 @@
     function openWordDetail(word) {
       const key = normalizeWord(word);
       const def = state.definitions[key];
-      setSearchMode('dictionary');
+      const isPhrase = Boolean(def && def.isPhrase);
+      setSearchMode(isPhrase ? 'phrase' : 'dictionary');
       switchTab('search');
       el.searchInput.value = word;
       el.clearSearchBtn.classList.add('visible');
-      if (def) {
+      const needsCountRefresh = state.applyToExisting && def && (
+        (!isPhrase && (def.synonyms || []).length < state.synonymCount) ||
+        (def.examples || []).length < state.exampleCount
+      );
+      if (def && !needsCountRefresh) {
         state.currentError = null;
         state.currentTranslation = null;
         state.currentDef = { ...def, _fromCache: true };
         renderResult();
+      } else if (isPhrase) {
+        lookupPhrase(word);
       } else {
         lookupWord(word);
       }
@@ -2569,7 +2661,10 @@
       }
 
       const saved = isBookmarked(def.word);
-      const synsHtml = (def.synonyms || [])
+      const synList = state.applyToExisting
+        ? (def.synonyms || []).slice(0, state.synonymCount)
+        : (def.synonyms || []);
+      const synsHtml = synList
         .map((s) => `<button type="button" class="syn-chip" data-syn="${escapeHtml(s)}">${escapeHtml(s)}</button>`)
         .join('');
 
@@ -2611,9 +2706,10 @@
           </div>` : ''}
 
           ${(() => {
-            const exList = Array.isArray(def.examples) && def.examples.length > 0
+            const rawExList = Array.isArray(def.examples) && def.examples.length > 0
               ? def.examples
               : (def.example ? [def.example] : []);
+            const exList = state.applyToExisting ? rawExList.slice(0, state.exampleCount) : rawExList;
             if (exList.length === 0) return '';
             return `
           <div class="def-block">
