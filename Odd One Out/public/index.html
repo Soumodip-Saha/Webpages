@@ -48,6 +48,36 @@
   <!-- Toast Container -->
   <div id="toast-container" class="fixed top-4 right-4 left-4 sm:left-auto sm:w-80 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
+  <!-- Host Join Request Banner -->
+  <div id="host-req-bar" class="hidden fixed bottom-4 left-4 right-4 sm:left-auto sm:right-4 sm:w-96 z-50 glass-strong rounded-2xl p-4 border border-indigo-400/50 shadow-2xl space-y-2.5 animate-pop"></div>
+
+  <!-- Ongoing Lobby Modal -->
+  <div id="ongoing-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-strong rounded-2xl p-5 max-w-md w-full space-y-4 shadow-2xl animate-pop">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold uppercase tracking-wider" id="om-status">Ongoing</span>
+          <h3 class="text-xl font-mono font-black text-white mt-1" id="om-code">----</h3>
+          <p class="text-xs text-slate-400" id="om-host">Host: --</p>
+        </div>
+        <button type="button" id="btn-close-om" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">✕</button>
+      </div>
+      <div>
+        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Active Players</p>
+        <div id="om-players" class="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto"></div>
+      </div>
+      <div class="space-y-2 pt-1 border-t border-slate-800">
+        <input id="om-name" type="text" maxlength="16" placeholder="Enter your name to request join..."
+          class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 focus:border-indigo-500 outline-none text-sm text-white placeholder-slate-500" />
+        <button type="button" id="btn-req-join"
+          class="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-pink-600 hover:from-indigo-500 hover:to-pink-500 text-white font-bold text-sm transition btn-tap">
+          Request to Join Next Round
+        </button>
+        <p id="om-msg" class="text-xs text-center text-indigo-300 hidden"></p>
+      </div>
+    </div>
+  </div>
+
   <!-- Top Bar -->
   <header class="w-full border-b border-slate-800/80 bg-slate-950/70 backdrop-blur-md sticky top-0 z-40">
     <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
@@ -70,6 +100,12 @@
       </div>
 
       <div class="flex items-center gap-2 shrink-0">
+        <span id="header-round-pill" class="hidden items-center px-2.5 py-1.5 rounded-lg bg-purple-500/15 border border-purple-400/30 text-purple-200 text-xs font-bold tracking-wide">
+          Round 0
+        </span>
+        <button id="btn-host-end-game" class="hidden px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 text-xs font-black tracking-wider transition btn-tap" title="End game & show final results">
+          END
+        </button>
         <button id="room-pill" class="hidden items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-500/15 border border-indigo-400/30 text-indigo-200 text-xs font-bold tracking-wider hover:bg-indigo-500/25 transition btn-tap" title="Tap to copy room code">
           <span id="room-pill-code">----</span>
           <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -101,13 +137,13 @@
     <section id="screen-home" class="animate-pop space-y-6 my-auto">
       <div class="text-center space-y-2 max-w-xl mx-auto">
         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-400/25 text-indigo-300 text-xs font-semibold">
-          Up to 12 Players • Live Low-Data P2P
+          Default Max 16 Players • Live Low-Data P2P
         </span>
         <h2 class="text-3xl sm:text-4xl font-black tracking-tight bg-gradient-to-r from-white via-indigo-100 to-pink-200 bg-clip-text text-transparent">
           Find the Odd One Out
         </h2>
         <p class="text-sm text-slate-400">
-          Everyone gets a question—except 1 secret Odd One who gets a slightly different one. Minimum 3 players. Answer in turns, spot the fake in a live poll, and score big.
+          Everyone gets a question—except 1 secret Odd One who gets a slightly different one. Minimum 4 players. Answer in turns, spot the fake in a live poll, and score big.
         </p>
       </div>
 
@@ -178,6 +214,20 @@
               class="w-full px-4 py-3 rounded-xl bg-slate-900/90 border border-slate-700 focus:border-pink-500 focus:ring-2 focus:ring-pink-500/30 outline-none text-white placeholder-slate-500 font-mono font-bold tracking-widest uppercase" />
             <p class="text-[11px] text-slate-500 mt-1">Type 3–14 random letters or numbers from your keyboard.</p>
           </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Max Players</label>
+              <input id="host-max-players" type="number" min="4" max="50" value="16"
+                class="w-full px-4 py-3 rounded-xl bg-slate-900/90 border border-slate-700 focus:border-pink-500 focus:ring-2 focus:ring-pink-500/30 outline-none text-white placeholder-slate-500 font-medium" />
+              <p class="text-[11px] text-slate-500 mt-1">Default 16 (4–50). &gt;16 adds +30s poll time.</p>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Number of Rounds <span class="text-slate-500 font-normal normal-case">(Optional)</span></label>
+              <input id="host-rounds" type="number" min="1" max="50" placeholder="Endless (END btn)"
+                class="w-full px-4 py-3 rounded-xl bg-slate-900/90 border border-slate-700 focus:border-pink-500 focus:ring-2 focus:ring-pink-500/30 outline-none text-white placeholder-slate-500 font-medium" />
+              <p class="text-[11px] text-slate-500 mt-1">Blank = endless until END.</p>
+            </div>
+          </div>
           <p class="text-[11px] text-slate-400 text-center" id="mode-desc">Live across all devices via WebRTC P2P</p>
           <button type="submit" id="btn-host-submit"
             class="w-full py-3.5 rounded-xl bg-gradient-to-r from-pink-600 to-indigo-600 hover:from-pink-500 hover:to-indigo-500 text-white font-bold text-base shadow-lg shadow-pink-600/25 transition btn-tap">
@@ -190,7 +240,7 @@
       <!-- Quick Rules -->
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 max-w-2xl mx-auto text-center">
         <div class="glass rounded-xl p-3">
-          <div class="text-lg font-black text-indigo-400">3–12</div>
+          <div class="text-lg font-black text-indigo-400">4–16+</div>
           <div class="text-[11px] text-slate-400">Players (1 Odd One)</div>
         </div>
         <div class="glass rounded-xl p-3">
@@ -238,18 +288,21 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
           <div>
             <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Waiting Room</p>
-            <div class="flex items-center gap-3 mt-1">
+            <div class="flex flex-wrap items-center gap-2.5 mt-1">
               <span id="wait-room-code" class="text-2xl sm:text-3xl font-mono font-black tracking-widest text-white">----</span>
               <button id="btn-copy-code" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-indigo-300 transition btn-tap">
                 Copy Code
               </button>
+              <span id="wait-rounds-badge" class="px-2.5 py-1 rounded-lg bg-purple-500/20 border border-purple-400/30 text-purple-200 text-xs font-bold">
+                Endless
+              </span>
             </div>
           </div>
 
           <!-- Counts: Joined, Spots Left, Players Left -->
           <div class="grid grid-cols-3 gap-2 sm:gap-3 text-center">
             <div class="px-3 py-2 rounded-xl bg-indigo-500/15 border border-indigo-500/25">
-              <div id="stat-joined" class="text-lg sm:text-xl font-black text-indigo-300">1/12</div>
+              <div id="stat-joined" class="text-lg sm:text-xl font-black text-indigo-300">1/16</div>
               <div class="text-[10px] uppercase tracking-wider text-slate-400">Joined</div>
             </div>
             <div class="px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/25">
@@ -282,6 +335,15 @@
             class="py-3.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-sm transition btn-tap">
             + Add Bot
           </button>
+          <div class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700">
+            <label for="wait-max-players" class="text-[11px] font-bold uppercase tracking-wider text-slate-400 shrink-0">Max</label>
+            <input id="wait-max-players" type="number" min="4" max="50" value="16"
+              class="w-14 px-2 py-1 rounded-lg bg-slate-800 border border-slate-600 text-xs font-bold text-white text-center outline-none focus:border-indigo-400" />
+            <button id="btn-set-max-players" type="button"
+              class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition btn-tap">
+              Set
+            </button>
+          </div>
         </div>
 
         <div id="guest-wait-msg" class="hidden text-center py-2 text-sm text-slate-400">
@@ -362,11 +424,14 @@
     <section id="screen-poll" class="hidden animate-pop space-y-4">
       <div class="glass rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-pink-400">
-            🗳️ Live Poll • Vote Only 1 (Locked)
-          </span>
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="poll-round-badge" class="px-2 py-0.5 rounded-md bg-indigo-500/20 text-indigo-200 text-[11px] font-bold">Round 1</span>
+            <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-pink-400">
+              🗳️ Live Poll • Vote Only 1 (Locked)
+            </span>
+          </div>
           <h2 class="text-lg sm:text-xl font-black text-white mt-0.5">Who is the Odd One Out?</h2>
-          <p class="text-xs text-slate-400">Pick 1 player. Once you vote, it is locked and cannot be changed!</p>
+          <p class="text-xs text-slate-400">Voting is compulsory for all (abstain = -30). Pick 1 player; once cast, it is locked!</p>
         </div>
         <div class="flex items-center gap-3 shrink-0">
           <div class="text-right">
@@ -391,6 +456,10 @@
 
     <!-- SCREEN 5: RESULTS & SCOREBOARD -->
     <section id="screen-results" class="hidden animate-pop space-y-5">
+      <div class="flex items-center justify-between">
+        <span id="results-round-badge" class="px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 text-xs font-bold">Round 1</span>
+        <span class="text-xs text-slate-400">Round Results</span>
+      </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <!-- 1) Decided by others -->
         <div class="glass rounded-2xl p-5 border-t-4 border-t-amber-400">
@@ -423,16 +492,20 @@
       <div class="glass rounded-2xl p-4 sm:p-6">
         <div class="flex items-center justify-between mb-3">
           <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-200">Total Scoreboard</h3>
-          <span class="text-[11px] text-slate-400">+12 right • -10 wrong • +20 hidden / -24 caught</span>
+          <span class="text-[11px] text-slate-400">+12 right • -10 wrong • -30 abstain • +20/-24 odd</span>
         </div>
         <div id="res-scoreboard" class="space-y-2"></div>
       </div>
 
-      <!-- Host Next Button -->
-      <div id="host-next-wrap" class="hidden">
+      <!-- Host Next / End Buttons -->
+      <div id="host-next-wrap" class="hidden flex flex-col sm:flex-row gap-3">
         <button id="btn-next-round"
-          class="w-full py-4 rounded-xl bg-gradient-to-r from-indigo-600 to-pink-600 hover:from-indigo-500 hover:to-pink-500 text-white font-black text-base shadow-xl shadow-indigo-600/25 transition btn-tap">
+          class="flex-1 py-4 rounded-xl bg-gradient-to-r from-indigo-600 to-pink-600 hover:from-indigo-500 hover:to-pink-500 text-white font-black text-base shadow-xl shadow-indigo-600/25 transition btn-tap">
           Next Question →
+        </button>
+        <button id="btn-end-game-results" type="button"
+          class="hidden sm:w-44 py-4 px-5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 font-black text-base transition btn-tap">
+          END Game
         </button>
       </div>
       <div id="guest-next-msg" class="hidden text-center text-sm text-slate-400 py-2">
@@ -440,10 +513,58 @@
       </div>
     </section>
 
+    <!-- SCREEN 7: FINAL GAME OVER RESULTS -->
+    <section id="screen-gameover" class="hidden animate-pop space-y-5 my-auto">
+      <div class="glass rounded-2xl p-5 sm:p-7 space-y-5 border-t-4 border-t-amber-400 shadow-2xl">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+          <div>
+            <p class="text-xs font-bold uppercase tracking-widest text-amber-300">Game Over • Final Results</p>
+            <h2 class="text-2xl sm:text-3xl font-black text-white mt-0.5">🏆 Final Standings</h2>
+            <p id="gameover-rounds-summary" class="text-xs text-slate-400 mt-0.5">Completed</p>
+          </div>
+          <div class="flex items-center gap-3 shrink-0">
+            <div class="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-center">
+              <div class="text-[10px] uppercase tracking-wider text-slate-400">Home in</div>
+              <div id="gameover-countdown" class="text-xl font-mono font-black text-amber-400">30s</div>
+            </div>
+            <button id="btn-skip-gameover" type="button"
+              class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition btn-tap">
+              Skip → Home
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-amber-300 mb-2.5">Top 3 Players</h3>
+          <div id="gameover-top3" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+        </div>
+
+        <div>
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-300 mb-2.5">All Players (Sorted Descending by Score)</h3>
+          <div id="gameover-all-asc" class="space-y-2"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCREEN 6: QUEUED FOR NEXT ROUND -->
+    <section id="screen-queued" class="hidden animate-pop space-y-5 my-auto">
+      <div class="glass rounded-2xl p-6 text-center space-y-3 max-w-lg mx-auto w-full border-t-4 border-t-indigo-500">
+        <div class="w-12 h-12 rounded-2xl bg-indigo-500/20 border border-indigo-400/40 flex items-center justify-center mx-auto text-2xl">⏳</div>
+        <h2 class="text-xl font-black text-white">Approved! Waiting for Next Round</h2>
+        <p class="text-sm text-slate-300">
+          You've joined room <span id="queued-room-code" class="font-mono font-bold text-indigo-300">----</span>. You'll enter the game automatically when the host starts the next round!
+        </p>
+        <p id="queued-round-status" class="text-xs font-semibold text-amber-300">Current round in progress...</p>
+        <div class="pt-2 text-left">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Active Players</p>
+          <div id="queued-players-list" class="grid grid-cols-2 gap-2"></div>
+        </div>
+      </div>
+    </section>
   </main>
 
-  <script>window.__OOO_HOSTED__ = true;</script>
   <script>
+  window.__OOO_HOSTED__ = true;
   (() => {
     'use strict';
 
@@ -553,7 +674,7 @@
     ];
 
     // ==================== STATE ====================
-    const MIN_PLAYERS = 3;
+    const MIN_PLAYERS = 4;
     const BOT_ROSTER = ["Riya", "Kabir", "Ananya", "Dev", "Meera", "Zoya", "Rohan", "Tara", "Arjun", "Neha", "Vikram", "Ishaan", "Kavya", "Samir", "Nisha", "Aryan"];
     
     const BOT_STYLE_TAGS = [
@@ -604,7 +725,8 @@
       return pool[Math.floor(Math.random() * pool.length)];
     }
 
-    const MAX_PLAYERS = 12;
+    const DEFAULT_MAX_PLAYERS = 16;
+    const MAX_PLAYERS_CAP = 50;
     const PEER_PREFIX = 'ooo-party-v1-';
     const AVATAR_COLORS = [
       'bg-indigo-500', 'bg-pink-500', 'bg-emerald-500', 'bg-amber-500',
@@ -626,12 +748,17 @@
       players: [], // [{id, name, score, isHost, isBot, color}]
       leftCount: 0,
       round: 0,
+      maxRounds: 0,
+      maxPlayers: DEFAULT_MAX_PLAYERS,
       oddCount: 1,
       turnOrder: [],
       turnIndex: 0,
       answers: {}, // {playerId: text}
       votes: {}, // {voterId: [targetId, ...]}
       lockedVoters: [], // [voterId, ...]
+      queuedPlayers: [], // [{id, name, color}]
+      joinRequests: [], // [{reqId, name}]
+      isQueued: false,
       timeLeft: 0,
       results: null, // {votedOddIds, realOddIds, normalQ, oddQ, deltas}
 
@@ -658,7 +785,7 @@
 
     // ==================== DOM HELPERS ====================
     const $ = (id) => document.getElementById(id);
-    const screens = ['home', 'waiting', 'question', 'poll', 'results'];
+    const screens = ['home', 'waiting', 'question', 'poll', 'results', 'queued', 'gameover'];
 
     function showScreen(name) {
       screens.forEach((s) => {
@@ -740,6 +867,43 @@
     function sfxLeave() { playTone(392, 0.1, 'sine'); setTimeout(() => playTone(293.66, 0.16, 'sine'), 90); }
     function sfxTick() { playTone(880, 0.06, 'sine', 0.05); }
     function sfxStart() { playTone(523, 0.1); setTimeout(() => playTone(659, 0.1), 90); setTimeout(() => playTone(784, 0.2), 180); }
+    function sfxBusted() {
+      // Punchy siren chirp + triumphant catch chord
+      playTone(660, 0.11, 'sawtooth', 0.08);
+      setTimeout(() => playTone(880, 0.11, 'sawtooth', 0.08), 110);
+      setTimeout(() => playTone(660, 0.11, 'sawtooth', 0.08), 220);
+      setTimeout(() => { playTone(523.25, 0.28, 'triangle', 0.09); playTone(659.25, 0.28, 'triangle', 0.08); playTone(783.99, 0.32, 'triangle', 0.09); }, 340);
+    }
+    function sfxOhNo() {
+      // Classic descending "Oh noo!!" sad trombone slide
+      if (state.muted) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const notes = [
+          { f: 392.0, t: 0.0, d: 0.22 },
+          { f: 369.99, t: 0.24, d: 0.22 },
+          { f: 349.23, t: 0.48, d: 0.22 },
+          { f: 329.63, t: 0.72, d: 0.55, slideTo: 246.94 }
+        ];
+        const base = audioCtx.currentTime;
+        notes.forEach((n) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(n.f, base + n.t);
+          if (n.slideTo) {
+            osc.frequency.exponentialRampToValueAtTime(n.slideTo, base + n.t + n.d);
+          }
+          gain.gain.setValueAtTime(0.08, base + n.t);
+          gain.gain.exponentialRampToValueAtTime(0.001, base + n.t + n.d);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(base + n.t);
+          osc.stop(base + n.t + n.d);
+        });
+      } catch (_) {}
+    }
 
     // ==================== ODD ONE COUNT RULE ====================
     function calcOddCount() {
@@ -790,6 +954,8 @@
         pl: state.players,
         lc: state.leftCount,
         rd: state.round,
+        mr: state.maxRounds,
+        mp: state.maxPlayers,
         oc: state.oddCount,
         to: state.turnOrder,
         ti: state.turnIndex,
@@ -807,7 +973,7 @@
     }
 
     // ==================== HOST LOGIC ====================
-    function createLobby(name, code, mode) {
+    function createLobby(name, code, mode, maxRounds = 0, maxPlayers = DEFAULT_MAX_PLAYERS) {
       cleanupNetwork();
       state.role = 'host';
       state.mode = mode;
@@ -824,6 +990,8 @@
       }];
       state.leftCount = 0;
       state.round = 0;
+      state.maxRounds = maxRounds > 0 ? maxRounds : 0;
+      state.maxPlayers = Math.max(MIN_PLAYERS, Math.min(MAX_PLAYERS_CAP, maxPlayers || DEFAULT_MAX_PLAYERS));
       state.phase = 'waiting';
 
       $('room-pill-code').textContent = state.roomCode;
@@ -840,7 +1008,7 @@
           return;
         }
         connectWebSocket(url, () => {
-          const pkt = JSON.stringify({ t: 'CREATE', n: state.myName, c: state.roomCode });
+          const pkt = JSON.stringify({ t: 'CREATE', n: state.myName, c: state.roomCode, mr: state.maxRounds, mp: state.maxPlayers });
           addBytes(pkt);
           ws.send(pkt);
         });
@@ -875,8 +1043,8 @@
           try { msg = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch { return; }
 
           if (msg.t === 'J') {
-            if (state.players.length >= MAX_PLAYERS) {
-              const err = JSON.stringify({ t: 'E', m: 'Lobby is full (12/12 players).' });
+            if (state.players.length >= state.maxPlayers) {
+              const err = JSON.stringify({ t: 'E', m: `Lobby is full (${state.maxPlayers}/${state.maxPlayers} players).` });
               addBytes(err);
               conn.send(err);
               setTimeout(() => conn.close(), 200);
@@ -1003,6 +1171,10 @@
     function startNewRound() {
       clearInterval(timerInterval);
       clearTimeout(botTimeout);
+      if (state.queuedPlayers.length > 0) {
+        state.players.push(...state.queuedPlayers);
+        state.queuedPlayers = [];
+      }
 
       // Pick non-repeated random question pair
       let available = QUESTION_BANK.map((_, i) => i).filter((i) => !state.usedQIndices.includes(i));
@@ -1069,7 +1241,7 @@
       clearInterval(timerInterval);
       clearTimeout(botTimeout);
       state.phase = 'poll';
-      state.timeLeft = 45;
+      state.timeLeft = state.players.length > 16 ? 75 : 45;
       state.votes = {};
       state.lockedVoters = [];
       syncAll();
@@ -1100,6 +1272,13 @@
       }, 1000);
     }
 
+    function endGame() {
+      clearInterval(timerInterval);
+      clearTimeout(botTimeout);
+      state.phase = 'gameover';
+      syncAll();
+    }
+
     function endPollAndScore() {
       clearInterval(timerInterval);
       clearTimeout(botTimeout);
@@ -1122,20 +1301,21 @@
       const votedSet = new Set(votedOddIds);
       const deltas = {};
 
-      const someoneGuessedRight = state.players.some(
-        (p) => !realOddSet.has(p.id) && (state.votes[p.id] || []).some((tid) => realOddSet.has(tid))
-      );
-
       state.players.forEach((p) => {
         let d = 0;
         if (realOddSet.has(p.id)) {
-          d += someoneGuessedRight ? -24 : 20;
+          // Odd one is busted ONLY if it gets the maximum votes
+          d += votedSet.has(p.id) ? -24 : 20;
         }
         const theirVotes = state.votes[p.id] || [];
-        theirVotes.forEach((tid) => {
-          if (realOddSet.has(tid)) d += 12;
-          else d -= 10;
-        });
+        if (theirVotes.length === 0) {
+          d -= 30;
+        } else {
+          theirVotes.forEach((tid) => {
+            if (realOddSet.has(tid)) d += 12;
+            else d -= 10;
+          });
+        }
         deltas[p.id] = d;
         p.score += d;
       });
@@ -1288,9 +1468,11 @@
         return;
       }
       if (msg.t === 'W') {
+        state.isQueued = false;
         state.myId = msg.id;
         state.roomCode = msg.rc;
         if (msg.role) state.role = msg.role;
+        $('ongoing-modal').classList.add('hidden');
         $('room-pill-code').textContent = state.roomCode;
         $('room-pill').classList.remove('hidden');
         $('room-pill').classList.add('inline-flex');
@@ -1298,6 +1480,32 @@
         $('wait-room-code').textContent = state.roomCode;
         setConnStatus('Live', 'bg-emerald-400');
         showScreen('waiting');
+        return;
+      }
+      if (msg.t === 'W_QUEUED') {
+        state.isQueued = true;
+        state.myId = msg.id;
+        state.roomCode = msg.rc;
+        state.role = 'guest';
+        $('ongoing-modal').classList.add('hidden');
+        $('room-pill-code').textContent = state.roomCode;
+        $('room-pill').classList.remove('hidden');
+        $('room-pill').classList.add('inline-flex');
+        $('leave-btn').classList.remove('hidden');
+        $('queued-room-code').textContent = state.roomCode;
+        setConnStatus('Queued', 'bg-amber-400');
+        showScreen('queued');
+        return;
+      }
+      if (msg.t === 'JOIN_DENIED') {
+        const m = $('om-msg');
+        if (m) {
+          m.textContent = msg.m || 'Host declined your request.';
+          m.className = 'text-xs text-center text-rose-400';
+          m.classList.remove('hidden');
+        }
+        const btn = $('btn-req-join');
+        if (btn) btn.disabled = false;
         return;
       }
       if (msg.t === 'N') {
@@ -1308,6 +1516,7 @@
         return;
       }
       if (msg.t === 'Q') {
+        state.isQueued = false;
         state.myQuestion = msg.q;
         state.myVotes = new Set();
         startLocalQuestionStep();
@@ -1325,7 +1534,10 @@
         state.players = msg.pl || [];
         state.leftCount = msg.lc || 0;
         state.round = msg.rd || 0;
+        state.maxRounds = msg.mr || 0;
+        state.maxPlayers = msg.mp || DEFAULT_MAX_PLAYERS;
         state.oddCount = msg.oc || 1;
+        updateRoundHeaderUI();
         state.turnOrder = msg.to || [];
         state.turnIndex = msg.ti || 0;
         state.answers = msg.an || {};
@@ -1333,6 +1545,18 @@
         state.lockedVoters = msg.lv || [];
         state.timeLeft = msg.tl || 0;
         state.results = msg.rs || null;
+        state.queuedPlayers = msg.qp || [];
+        state.joinRequests = msg.jr || [];
+
+        renderHostJoinRequests();
+
+        const amActive = state.players.some((p) => p.id === state.myId);
+        if (state.isQueued && !amActive) {
+          showScreen('queued');
+          renderQueued();
+          return;
+        }
+        if (amActive) state.isQueued = false;
 
         if (state.phase === 'waiting' || state.phase === 'starting') {
           showScreen('waiting');
@@ -1345,18 +1569,59 @@
           showScreen('poll');
           renderPoll();
         } else if (state.phase === 'results') {
-          if (prevPhase !== 'results') sfxStart();
+          if (prevPhase !== 'results') {
+            const r = state.results;
+            const busted = r && r.realOddIds && r.votedOddIds && r.realOddIds.some((id) => r.votedOddIds.includes(id));
+            if (busted) sfxBusted();
+            else sfxOhNo();
+          }
           showScreen('results');
           renderResults();
+        } else if (state.phase === 'gameover') {
+          stopLocalStepTimer();
+          if (prevPhase !== 'gameover') sfxStart();
+          showScreen('gameover');
+          renderGameOver();
         }
       }
     }
 
     // ==================== RENDERERS ====================
+    function formatRoundText(round, maxRounds) {
+      if (maxRounds > 0) return round > 0 ? `Round ${round} / ${maxRounds}` : `0 / ${maxRounds} Rounds`;
+      return round > 0 ? `Round ${round}` : 'Endless';
+    }
+
+    function updateRoundHeaderUI() {
+      const pill = $('header-round-pill');
+      const endBtn = $('btn-host-end-game');
+      const inLobby = state.phase !== 'home';
+      if (pill) {
+        pill.classList.toggle('hidden', !inLobby);
+        pill.classList.toggle('inline-flex', inLobby);
+        pill.textContent = formatRoundText(state.round, state.maxRounds);
+      }
+      if (endBtn) {
+        const showEnd = state.role === 'host' && state.maxRounds === 0 && ['question', 'poll', 'results'].includes(state.phase);
+        endBtn.classList.toggle('hidden', !showEnd);
+      }
+    }
+
     function renderWaiting() {
+      updateRoundHeaderUI();
+      const wrb = $('wait-rounds-badge');
+      if (wrb) {
+        wrb.textContent = state.maxRounds > 0 ? `Pre-set: ${state.maxRounds} Rounds` : 'Endless (Host END)';
+      }
       const total = state.players.length;
-      const slotsLeft = MAX_PLAYERS - total;
-      $('stat-joined').textContent = `${total}/${MAX_PLAYERS}`;
+      const maxP = state.maxPlayers || DEFAULT_MAX_PLAYERS;
+      const slotsLeft = Math.max(0, maxP - total);
+      $('stat-joined').textContent = `${total}/${maxP}`;
+      const wmp = $('wait-max-players');
+      if (wmp && document.activeElement !== wmp) {
+        wmp.min = Math.max(MIN_PLAYERS, total);
+        wmp.value = maxP;
+      }
       $('stat-remaining').textContent = `${slotsLeft}`;
       $('stat-left').textContent = `${state.leftCount}`;
       const oddN = 1;
@@ -1471,7 +1736,8 @@
     }
 
     function renderQuestion() {
-      $('round-label').textContent = `Round ${state.round}`;
+      updateRoundHeaderUI();
+      $('round-label').textContent = formatRoundText(state.round, state.maxRounds);
       $('odd-count-label').textContent = `🕵️ 1 Odd One hidden among ${state.players.length} players`;
       $('my-question-text').textContent = state.myQuestion;
       if (state.answers[state.myId] !== undefined) state.localStep = 'done';
@@ -1500,6 +1766,9 @@
     }
 
     function renderPoll() {
+      updateRoundHeaderUI();
+      const prb = $('poll-round-badge');
+      if (prb) prb.textContent = formatRoundText(state.round, state.maxRounds);
       updateTimersOnly();
       // Tally live votes
       const tally = {};
@@ -1557,6 +1826,9 @@
     }
 
     function renderResults() {
+      updateRoundHeaderUI();
+      const rrb = $('results-round-badge');
+      if (rrb) rrb.textContent = formatRoundText(state.round, state.maxRounds);
       const r = state.results;
       if (!r) return;
 
@@ -1569,7 +1841,10 @@
       $('res-odd-q').textContent = r.oddQ;
 
       const sorted = [...state.players].sort((a, b) => b.score - a.score);
+      let prevResRank = 1;
       $('res-scoreboard').innerHTML = sorted.map((p, idx) => {
+        const rank = (idx === 0) ? 1 : (p.score === sorted[idx - 1].score ? prevResRank : prevResRank + 1);
+        prevResRank = rank;
         const d = r.deltas[p.id] ?? 0;
         const isRealOdd = r.realOddIds.includes(p.id);
         const deltaBadge = d > 0
@@ -1581,7 +1856,7 @@
         return `
           <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-900/75 border ${isRealOdd ? 'border-pink-500/40' : 'border-slate-800'}">
             <div class="flex items-center gap-2.5 min-w-0">
-              <span class="w-5 text-xs font-black text-slate-500">#${idx + 1}</span>
+              <span class="w-5 text-xs font-black text-slate-500">#${rank}</span>
               <div class="w-8 h-8 rounded-full ${p.color} flex items-center justify-center text-xs font-black text-white shrink-0">
                 ${esc(p.name.slice(0, 2).toUpperCase())}
               </div>
@@ -1602,8 +1877,116 @@
       }).join('');
 
       const isHost = state.role === 'host';
+      const roundsDone = state.maxRounds > 0 && state.round >= state.maxRounds;
       $('host-next-wrap').classList.toggle('hidden', !isHost);
       $('guest-next-msg').classList.toggle('hidden', isHost);
+      if (isHost) {
+        $('btn-next-round').textContent = roundsDone ? 'View Final Results 🏆' : 'Next Question →';
+        $('btn-end-game-results').classList.toggle('hidden', state.maxRounds > 0);
+      }
+      if (!isHost && roundsDone) {
+        $('guest-next-msg').textContent = 'Final round complete! Waiting for host to show Final Results...';
+      } else if (!isHost) {
+        $('guest-next-msg').textContent = 'Waiting for host to click Next...';
+      }
+    }
+
+    let gameOverInterval = null;
+    let gameOverSeconds = 30;
+    function stopGameOverTimer() {
+      if (gameOverInterval) { clearInterval(gameOverInterval); gameOverInterval = null; }
+    }
+
+    function exitToHomeFromGameOver() {
+      stopGameOverTimer();
+      state.isQueued = false;
+      $('host-req-bar').classList.add('hidden');
+      if (state.mode === 'ws' && ws && ws.readyState === 1) {
+        sendToHost({ t: 'LEAVE' });
+      } else {
+        cleanupNetwork();
+      }
+      state.phase = 'home';
+      state.round = 0;
+      state.maxRounds = 0;
+      updateRoundHeaderUI();
+      $('room-pill').classList.add('hidden');
+      $('room-pill').classList.remove('inline-flex');
+      $('leave-btn').classList.add('hidden');
+      $('activity-log').innerHTML = '';
+      showScreen('home');
+    }
+
+    function renderGameOver() {
+      updateRoundHeaderUI();
+      $('gameover-rounds-summary').textContent = state.maxRounds > 0
+        ? `Completed ${state.round} of ${state.maxRounds} pre-set rounds`
+        : `Completed ${state.round} round${state.round === 1 ? '' : 's'}`;
+
+      const desc = [...state.players].sort((a, b) => b.score - a.score);
+      let prevGoRank = 1;
+      const ranked = desc.map((p, idx) => {
+        const rank = (idx === 0) ? 1 : (p.score === desc[idx - 1].score ? prevGoRank : prevGoRank + 1);
+        prevGoRank = rank;
+        return { ...p, rank };
+      });
+
+      const medals = { 1: '🥇 1st', 2: '🥈 2nd', 3: '🥉 3rd' };
+      const topBorders = {
+        1: 'border-amber-400/60 bg-amber-500/10',
+        2: 'border-slate-300/40 bg-slate-800/70',
+        3: 'border-orange-400/40 bg-orange-500/10'
+      };
+      const podiumGroups = [];
+      ranked.filter((p) => p.rank <= 3).forEach((p) => {
+        let g = podiumGroups.find((x) => x.rank === p.rank);
+        if (!g) { g = { rank: p.rank, score: p.score, players: [] }; podiumGroups.push(g); }
+        g.players.push(p);
+      });
+
+      $('gameover-top3').innerHTML = podiumGroups.map((g) => {
+        const tieLabel = g.players.length > 1 ? ' (Tie)' : '';
+        const avatars = g.players.map((p) => `
+          <div class="flex flex-col items-center gap-1 min-w-0">
+            <div class="w-10 h-10 rounded-full ${p.color} flex items-center justify-center text-xs font-black text-white">
+              ${esc(p.name.slice(0, 2).toUpperCase())}
+            </div>
+            <p class="text-xs sm:text-sm font-extrabold text-white truncate max-w-[110px]">${esc(p.name)}</p>
+          </div>
+        `).join('');
+        return `
+          <div class="p-4 rounded-2xl border ${topBorders[g.rank] || 'border-slate-800 bg-slate-900/80'} flex flex-col items-center text-center gap-2">
+            <span class="text-xs font-black uppercase tracking-wider text-amber-300">${medals[g.rank] || ('#' + g.rank)}${tieLabel}</span>
+            <div class="flex flex-wrap items-center justify-center gap-3">${avatars}</div>
+            <p class="text-lg font-black text-emerald-300">${g.score} pts</p>
+          </div>
+        `;
+      }).join('');
+
+      $('gameover-all-asc').innerHTML = ranked.map((p) => `
+        <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-900/75 border ${p.id === state.myId ? 'border-indigo-400/60' : 'border-slate-800'}">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-6 text-xs font-bold text-slate-500">${p.rank}.</span>
+            <div class="w-8 h-8 rounded-full ${p.color} flex items-center justify-center text-xs font-black text-white shrink-0">
+              ${esc(p.name.slice(0, 2).toUpperCase())}
+            </div>
+            <span class="text-sm font-bold text-white truncate">${esc(p.name)} ${p.id === state.myId ? '<span class="text-indigo-300">(You)</span>' : ''}</span>
+          </div>
+          <span class="text-base font-black text-white shrink-0">${p.score}</span>
+        </div>
+      `).join('');
+
+      if (!gameOverInterval) {
+        gameOverSeconds = 30;
+        $('gameover-countdown').textContent = `${gameOverSeconds}s`;
+        gameOverInterval = setInterval(() => {
+          gameOverSeconds -= 1;
+          $('gameover-countdown').textContent = `${Math.max(0, gameOverSeconds)}s`;
+          if (gameOverSeconds <= 0) {
+            exitToHomeFromGameOver();
+          }
+        }, 1000);
+      }
     }
 
     // ==================== LIVE / ONGOING LOBBIES DIRECTORY ====================
@@ -1650,9 +2033,10 @@
         code: state.roomCode,
         host: state.myName,
         count: state.players.length,
-        max: MAX_PLAYERS,
+        max: state.maxPlayers || DEFAULT_MAX_PLAYERS,
         phase: state.phase,
         round: state.round,
+        maxRounds: state.maxRounds,
         mode: state.mode,
         seenAt: Date.now()
       };
@@ -1691,12 +2075,14 @@
       }
       container.innerHTML = entries.map((l) => {
         const isWaiting = l.phase === 'waiting';
+        const roundsTag = l.maxRounds > 0 ? ` / ${l.maxRounds} Rds` : '';
         const statusBadge = isWaiting
-          ? `<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">Waiting</span>`
-          : `<span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold">Ongoing • R${l.round || 1}</span>`;
+          ? `<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">Waiting${l.maxRounds > 0 ? ` • ${l.maxRounds} Rds` : ''}</span>`
+          : `<span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold">Ongoing • R${l.round || 1}${roundsTag}</span>`;
         const canJoin = isWaiting && l.count < l.max && l.mode !== 'solo';
+        const isOngoing = !isWaiting && l.mode !== 'solo';
         return `
-          <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-900/80 border border-slate-800">
+          <div ${isOngoing ? `data-view-ongoing="${esc(l.code)}"` : ''} class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-900/80 border border-slate-800 ${isOngoing ? 'cursor-pointer hover:border-amber-400/50 transition' : ''}">
             <div class="min-w-0">
               <div class="flex items-center gap-2">
                 <span class="font-mono font-black text-sm text-white tracking-wider">${esc(l.code)}</span>
@@ -1706,7 +2092,9 @@
             </div>
             ${canJoin
               ? `<button type="button" data-quick-join="${esc(l.code)}" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition btn-tap shrink-0">Join</button>`
-              : `<span class="text-[11px] font-semibold text-slate-500 shrink-0">${l.mode === 'solo' ? 'Demo' : isWaiting ? 'Full' : 'In Game'}</span>`
+              : isOngoing
+                ? `<span class="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-400/30 text-amber-200 text-[11px] font-bold shrink-0">View / Request</span>`
+                : `<span class="text-[11px] font-semibold text-slate-500 shrink-0">${l.mode === 'solo' ? 'Demo' : 'Full'}</span>`
             }
           </div>
         `;
@@ -1720,6 +2108,81 @@
           $('join-name').focus();
           showToast(`Selected room ${code}. Enter your name to join!`, 'info');
         });
+      });
+
+      container.querySelectorAll('[data-view-ongoing]').forEach((card) => {
+        card.addEventListener('click', () => {
+          const code = card.getAttribute('data-view-ongoing');
+          openOngoingModal(code);
+        });
+      });
+    }
+
+    let selectedOngoingCode = '';
+    function openOngoingModal(code) {
+      const lobby = lobbyRegistry.get(code);
+      if (!lobby) return;
+      selectedOngoingCode = code;
+      $('om-code').textContent = lobby.code;
+      $('om-host').textContent = `👑 Host: ${lobby.host} • ${lobby.count}/${lobby.max} players`;
+      $('om-status').textContent = `Ongoing • ${formatRoundText(lobby.round || 1, lobby.maxRounds || 0)} (${lobby.phase})`;
+      const plist = lobby.players || [];
+      $('om-players').innerHTML = plist.length
+        ? plist.map((p) => `
+            <div class="flex items-center gap-2 p-2 rounded-xl bg-slate-900/80 border border-slate-800">
+              <div class="w-6 h-6 rounded-full ${esc(p.color || 'bg-indigo-500')} flex items-center justify-center text-[10px] font-black text-white shrink-0">
+                ${esc((p.name || '?').slice(0, 2).toUpperCase())}
+              </div>
+              <span class="text-xs font-semibold text-white truncate">${esc(p.name)} ${p.isHost ? '👑' : ''}</span>
+            </div>
+          `).join('')
+        : '<p class="text-xs text-slate-400 col-span-2">Players active in round.</p>';
+
+      $('om-name').value = $('join-name').value.trim();
+      $('om-msg').classList.add('hidden');
+      const full = lobby.count >= lobby.max;
+      $('btn-req-join').disabled = full;
+      $('btn-req-join').textContent = full ? `Lobby Full (${lobby.count}/${lobby.max})` : 'Request to Join Next Round';
+      $('ongoing-modal').classList.remove('hidden');
+    }
+
+    function renderQueued() {
+      $('queued-room-code').textContent = state.roomCode;
+      $('queued-round-status').textContent = `${formatRoundText(state.round || 1, state.maxRounds)} in progress (${state.phase})...`;
+      $('queued-players-list').innerHTML = state.players.map((p) => `
+        <div class="flex items-center gap-2 p-2 rounded-xl bg-slate-900/80 border border-slate-800">
+          <div class="w-6 h-6 rounded-full ${p.color} flex items-center justify-center text-[10px] font-black text-white shrink-0">
+            ${esc(p.name.slice(0, 2).toUpperCase())}
+          </div>
+          <span class="text-xs font-semibold text-white truncate">${esc(p.name)} ${p.isHost ? '👑' : ''}</span>
+        </div>
+      `).join('');
+    }
+
+    function renderHostJoinRequests() {
+      const bar = $('host-req-bar');
+      if (state.role !== 'host' || !state.joinRequests || state.joinRequests.length === 0) {
+        bar.classList.add('hidden');
+        bar.innerHTML = '';
+        return;
+      }
+      const req = state.joinRequests[0];
+      bar.classList.remove('hidden');
+      bar.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <p class="text-xs font-bold text-white">🔔 <span class="text-indigo-300">${esc(req.name)}</span> requests to join next round</p>
+          <span class="text-[10px] text-slate-400">${state.joinRequests.length} pending</span>
+        </div>
+        <div class="flex gap-2">
+          <button type="button" data-allow-req="${esc(req.reqId)}" class="flex-1 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black transition btn-tap">Allow</button>
+          <button type="button" data-deny-req="${esc(req.reqId)}" class="flex-1 py-2 rounded-xl bg-rose-500/25 hover:bg-rose-500/40 border border-rose-400/40 text-rose-200 text-xs font-bold transition btn-tap">Deny</button>
+        </div>
+      `;
+      bar.querySelector('[data-allow-req]').addEventListener('click', () => {
+        sendToHost({ t: 'RESP_JOIN', reqId: req.reqId, allow: true });
+      });
+      bar.querySelector('[data-deny-req]').addEventListener('click', () => {
+        sendToHost({ t: 'RESP_JOIN', reqId: req.reqId, allow: false });
       });
     }
 
@@ -1803,7 +2266,11 @@
           $('host-error').classList.remove('hidden');
           return;
         }
-        createLobby(name, code, $('net-driver').value);
+        const rawRounds = parseInt(($('host-rounds')?.value || '').trim(), 10);
+        const maxRounds = (!isNaN(rawRounds) && rawRounds > 0) ? Math.min(50, rawRounds) : 0;
+        const rawMaxP = parseInt(($('host-max-players')?.value || '').trim(), 10);
+        const maxPlayers = (!isNaN(rawMaxP) && rawMaxP >= MIN_PLAYERS) ? Math.min(MAX_PLAYERS_CAP, rawMaxP) : DEFAULT_MAX_PLAYERS;
+        createLobby(name, code, $('net-driver').value, maxRounds, maxPlayers);
       });
 
       $('form-join').addEventListener('submit', (e) => {
@@ -1817,8 +2284,23 @@
 
       $('btn-start-game').addEventListener('click', hostStartGame);
 
+      $('btn-set-max-players').addEventListener('click', () => {
+        if (state.role !== 'host') return;
+        const raw = parseInt(($('wait-max-players')?.value || '').trim(), 10);
+        const minAllowed = Math.max(MIN_PLAYERS, state.players.length);
+        const nextMax = Math.max(minAllowed, Math.min(MAX_PLAYERS_CAP, isNaN(raw) ? DEFAULT_MAX_PLAYERS : raw));
+        $('wait-max-players').value = nextMax;
+        if (state.mode === 'ws') {
+          sendToHost({ t: 'SET_MAX', mp: nextMax });
+        } else {
+          state.maxPlayers = nextMax;
+          broadcast({ t: 'N', k: 'info', m: `Host set max players to ${nextMax}.` });
+          syncAll();
+        }
+      });
+
       $('btn-add-bot').addEventListener('click', () => {
-        if (state.role !== 'host' || state.players.length >= MAX_PLAYERS) return;
+        if (state.role !== 'host' || state.players.length >= (state.maxPlayers || DEFAULT_MAX_PLAYERS)) return;
         if (state.mode === 'ws') {
           sendToHost({ t: 'ADD_BOT' });
           return;
@@ -1860,9 +2342,22 @@
 
       $('btn-next-round').addEventListener('click', () => {
         if (state.role !== 'host') return;
-        if (state.mode === 'ws') sendToHost({ t: 'NEXT' });
-        else startNewRound();
+        if (state.mode === 'ws') {
+          sendToHost({ t: 'NEXT' });
+        } else {
+          if (state.maxRounds > 0 && state.round >= state.maxRounds) endGame();
+          else startNewRound();
+        }
       });
+
+      function triggerHostEndGame() {
+        if (state.role !== 'host') return;
+        if (state.mode === 'ws') sendToHost({ t: 'END_GAME' });
+        else endGame();
+      }
+      $('btn-host-end-game').addEventListener('click', triggerHostEndGame);
+      $('btn-end-game-results').addEventListener('click', triggerHostEndGame);
+      $('btn-skip-gameover').addEventListener('click', exitToHomeFromGameOver);
 
       function copyRoomCode() {
         const code = state.roomCode;
@@ -1892,7 +2387,45 @@
         $('icon-sound-off').classList.toggle('hidden', !state.muted);
       });
 
+      $('btn-close-om').addEventListener('click', () => {
+        $('ongoing-modal').classList.add('hidden');
+      });
+
+      $('btn-req-join').addEventListener('click', () => {
+        const name = $('om-name').value.trim();
+        if (!name) {
+          $('om-msg').textContent = 'Please enter your name first.';
+          $('om-msg').className = 'text-xs text-center text-rose-400';
+          $('om-msg').classList.remove('hidden');
+          return;
+        }
+        const url = getActiveWsUrl();
+        if (!url) {
+          $('om-msg').textContent = 'Connect to Backend Server (WebSocket) to request joining.';
+          $('om-msg').className = 'text-xs text-center text-rose-400';
+          $('om-msg').classList.remove('hidden');
+          return;
+        }
+        $('btn-req-join').disabled = true;
+        $('om-msg').textContent = 'Request sent! Waiting for host approval...';
+        $('om-msg').className = 'text-xs text-center text-indigo-300';
+        $('om-msg').classList.remove('hidden');
+        state.mode = 'ws';
+        state.myName = name;
+        connectWebSocket(url, () => {
+          const pkt = JSON.stringify({ t: 'REQ_JOIN', c: selectedOngoingCode, n: name });
+          addBytes(pkt);
+          ws.send(pkt);
+        });
+      });
+
       $('leave-btn').addEventListener('click', () => {
+        stopGameOverTimer();
+        state.isQueued = false;
+        state.round = 0;
+        state.maxRounds = 0;
+        updateRoundHeaderUI();
+        $('host-req-bar').classList.add('hidden');
         if (state.mode === 'ws' && ws && ws.readyState === 1) {
           sendToHost({ t: 'LEAVE' });
         } else {

@@ -1,7 +1,8 @@
 import { DurableObject } from 'cloudflare:workers';
 
-const MIN_PLAYERS = 3;
-const MAX_PLAYERS = 12;
+const MIN_PLAYERS = 4;
+const DEFAULT_MAX_PLAYERS = 16;
+const MAX_PLAYERS_CAP = 50;
 
 const AVATAR_COLORS = [
   'bg-indigo-500', 'bg-pink-500', 'bg-emerald-500', 'bg-amber-500',
@@ -184,7 +185,7 @@ export class GameHub extends DurableObject {
       const saved = await this.ctx.storage.get('lobbies');
       if (Array.isArray(saved)) {
         for (const item of saved) {
-          this.lobbies.set(item.code, { ...item, sockets: new Map() });
+          this.lobbies.set(item.code, { ...item, sockets: new Map(), pendingReqSockets: new Map(), queuedPlayers: item.queuedPlayers || [], joinRequests: item.joinRequests || [] });
         }
       }
       for (const ws of this.ctx.getWebSockets()) {
@@ -200,7 +201,7 @@ export class GameHub extends DurableObject {
   async saveLobbies() {
     const arr = [];
     this.lobbies.forEach((l) => {
-      const { sockets, ...rest } = l;
+      const { sockets, pendingReqSockets, ...rest } = l;
       arr.push(rest);
     });
     await this.ctx.storage.put('lobbies', arr);
@@ -240,11 +241,13 @@ export class GameHub extends DurableObject {
       list.push({
         code: l.code,
         host: host ? host.name : 'Host',
-        count: l.players.length,
-        max: MAX_PLAYERS,
+        count: l.players.length + (l.queuedPlayers ? l.queuedPlayers.length : 0),
+        max: l.maxPlayers || DEFAULT_MAX_PLAYERS,
         phase: l.phase,
         round: l.round,
-        mode: 'ws'
+        maxRounds: l.maxRounds || 0,
+        mode: 'ws',
+        players: l.players.map((p) => ({ id: p.id, name: p.name, isHost: p.isHost, isBot: p.isBot, color: p.color }))
       });
     });
     return { t: 'LOBBIES', list };
@@ -271,6 +274,8 @@ export class GameHub extends DurableObject {
       pl: lobby.players,
       lc: lobby.leftCount,
       rd: lobby.round,
+      mr: lobby.maxRounds || 0,
+      mp: lobby.maxPlayers || DEFAULT_MAX_PLAYERS,
       oc: 1,
       to: lobby.turnOrder,
       ti: lobby.turnIndex,
@@ -278,7 +283,9 @@ export class GameHub extends DurableObject {
       vo: lobby.votes,
       lv: lobby.lockedVoters,
       tl: lobby.timeLeft,
-      rs: lobby.results
+      rs: lobby.results,
+      qp: (lobby.queuedPlayers || []).map((p) => ({ id: p.id, name: p.name, color: p.color })),
+      jr: (lobby.joinRequests || []).map((r) => ({ reqId: r.reqId, name: r.name }))
     });
     this.broadcastLobbyDirectory();
     this.saveLobbies();
@@ -343,6 +350,10 @@ export class GameHub extends DurableObject {
   }
 
   startNewRound(lobby) {
+    if (lobby.queuedPlayers && lobby.queuedPlayers.length > 0) {
+      lobby.players.push(...lobby.queuedPlayers);
+      lobby.queuedPlayers = [];
+    }
     let available = QUESTION_BANK.map((_, i) => i).filter((i) => !lobby.usedQIndices.includes(i));
     if (available.length === 0) {
       lobby.usedQIndices = [];
@@ -377,7 +388,7 @@ export class GameHub extends DurableObject {
 
   startPollPhase(lobby) {
     lobby.phase = 'poll';
-    lobby.timeLeft = 45;
+    lobby.timeLeft = lobby.players.length > 16 ? 75 : 45;
     lobby.votes = {};
     lobby.lockedVoters = [];
     lobby.botActionAt = lobby.players.some((p) => p.isBot) ? Date.now() + 1500 : 0;
@@ -400,21 +411,23 @@ export class GameHub extends DurableObject {
       : [];
 
     const realOddSet = new Set(lobby.currentOddIds);
-    const someoneGuessedRight = lobby.players.some(
-      (p) => !realOddSet.has(p.id) && (lobby.votes[p.id] || []).some((tid) => realOddSet.has(tid))
-    );
+    const votedSet = new Set(votedOddIds);
 
     const deltas = {};
     lobby.players.forEach((p) => {
       let d = 0;
       if (realOddSet.has(p.id)) {
-        d += someoneGuessedRight ? -24 : 20;
+        d += votedSet.has(p.id) ? -24 : 20;
       }
       const theirVotes = lobby.votes[p.id] || [];
-      theirVotes.forEach((tid) => {
-        if (realOddSet.has(tid)) d += 12;
-        else d -= 10;
-      });
+      if (theirVotes.length === 0) {
+        d -= 30;
+      } else {
+        theirVotes.forEach((tid) => {
+          if (realOddSet.has(tid)) d += 12;
+          else d -= 10;
+        });
+      }
       deltas[p.id] = d;
       p.score += d;
     });
@@ -439,6 +452,13 @@ export class GameHub extends DurableObject {
     if (!lobby) return;
 
     lobby.sockets.delete(playerId);
+    const qIdx = (lobby.queuedPlayers || []).findIndex((p) => p.id === playerId);
+    if (qIdx !== -1) {
+      const [qRemoved] = lobby.queuedPlayers.splice(qIdx, 1);
+      this.broadcastRoom(lobby, { t: 'N', k: 'leave', m: `${qRemoved.name} left the queue.` });
+      this.syncRoom(lobby);
+      return;
+    }
     const idx = lobby.players.findIndex((p) => p.id === playerId);
     if (idx === -1) return;
     const [removed] = lobby.players.splice(idx, 1);
@@ -462,7 +482,7 @@ export class GameHub extends DurableObject {
 
     if (lobby.phase === 'starting' && lobby.players.length < MIN_PLAYERS) {
       lobby.phase = 'waiting';
-      this.broadcastRoom(lobby, { t: 'N', k: 'warn', m: 'Countdown cancelled (need 3+ players).' });
+      this.broadcastRoom(lobby, { t: 'N', k: 'warn', m: 'Countdown cancelled (need 4+ players).' });
     }
     this.syncRoom(lobby);
   }
@@ -487,6 +507,10 @@ export class GameHub extends DurableObject {
         this.send(ws, { t: 'E', m: `Room "${code}" already exists.` });
         return;
       }
+      const rawMr = parseInt(msg.mr, 10);
+      const maxRounds = (!isNaN(rawMr) && rawMr > 0) ? Math.min(50, rawMr) : 0;
+      const rawMp = parseInt(msg.mp, 10);
+      const maxPlayers = (!isNaN(rawMp) && rawMp >= MIN_PLAYERS) ? Math.min(MAX_PLAYERS_CAP, rawMp) : DEFAULT_MAX_PLAYERS;
       const pid = 'p_' + Math.random().toString(36).slice(2, 8);
       const lobby = {
         code,
@@ -495,6 +519,8 @@ export class GameHub extends DurableObject {
         sockets: new Map([[pid, ws]]),
         leftCount: 0,
         round: 0,
+        maxRounds,
+        maxPlayers,
         turnOrder: [],
         turnIndex: 0,
         answers: {},
@@ -505,11 +531,36 @@ export class GameHub extends DurableObject {
         usedQIndices: [],
         currentQIndex: -1,
         currentOddIds: [],
-        botActionAt: 0
+        botActionAt: 0,
+        queuedPlayers: [],
+        joinRequests: [],
+        pendingReqSockets: new Map()
       };
       this.lobbies.set(code, lobby);
       this.setMeta(ws, { roomCode: code, playerId: pid });
       this.send(ws, { t: 'W', id: pid, rc: code, role: 'host' });
+      this.syncRoom(lobby);
+      return;
+    }
+
+    if (msg.t === 'REQ_JOIN') {
+      const code = String(msg.c || '').toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+      const name = String(msg.n || 'Player').trim().slice(0, 16) || 'Player';
+      const lobby = this.lobbies.get(code);
+      if (!lobby) {
+        this.send(ws, { t: 'JOIN_DENIED', m: `Lobby "${code}" not found.` });
+        return;
+      }
+      const maxP = lobby.maxPlayers || DEFAULT_MAX_PLAYERS;
+      if (lobby.players.length + (lobby.queuedPlayers ? lobby.queuedPlayers.length : 0) >= maxP) {
+        this.send(ws, { t: 'JOIN_DENIED', m: `Lobby is full (${maxP}/${maxP} players).` });
+        return;
+      }
+      const reqId = 'req_' + Math.random().toString(36).slice(2, 8);
+      if (!lobby.joinRequests) lobby.joinRequests = [];
+      if (!lobby.pendingReqSockets) lobby.pendingReqSockets = new Map();
+      lobby.joinRequests.push({ reqId, name });
+      lobby.pendingReqSockets.set(reqId, ws);
       this.syncRoom(lobby);
       return;
     }
@@ -522,8 +573,9 @@ export class GameHub extends DurableObject {
         this.send(ws, { t: 'E', m: `Lobby "${code}" not found.` });
         return;
       }
-      if (lobby.players.length >= MAX_PLAYERS) {
-        this.send(ws, { t: 'E', m: 'Lobby is full (12/12 players).' });
+      const maxP = lobby.maxPlayers || DEFAULT_MAX_PLAYERS;
+      if (lobby.players.length >= maxP) {
+        this.send(ws, { t: 'E', m: `Lobby is full (${maxP}/${maxP} players).` });
         return;
       }
       if (lobby.phase !== 'waiting') {
@@ -554,8 +606,15 @@ export class GameHub extends DurableObject {
     const sender = lobby.players.find((p) => p.id === playerId);
     if (!sender) return;
 
-    if (msg.t === 'ADD_BOT' && sender.isHost && lobby.phase === 'waiting') {
-      if (lobby.players.length >= MAX_PLAYERS) return;
+    if (msg.t === 'SET_MAX' && sender.isHost && lobby.phase === 'waiting') {
+      const rawMp = parseInt(msg.mp, 10);
+      const minAllowed = Math.max(MIN_PLAYERS, lobby.players.length);
+      const nextMax = Math.max(minAllowed, Math.min(MAX_PLAYERS_CAP, isNaN(rawMp) ? DEFAULT_MAX_PLAYERS : rawMp));
+      lobby.maxPlayers = nextMax;
+      this.broadcastRoom(lobby, { t: 'N', k: 'info', m: `Host set max players to ${nextMax}.` });
+      this.syncRoom(lobby);
+    } else if (msg.t === 'ADD_BOT' && sender.isHost && lobby.phase === 'waiting') {
+      if (lobby.players.length >= (lobby.maxPlayers || DEFAULT_MAX_PLAYERS)) return;
       const used = new Set(lobby.players.map((p) => p.name));
       const available = BOT_ROSTER.filter((n) => !used.has(n));
       const name = available.length
@@ -604,8 +663,61 @@ export class GameHub extends DurableObject {
     } else if (msg.t === 'END_POLL' && sender.isHost && lobby.phase === 'poll') {
       this.endPollAndScore(lobby);
     } else if (msg.t === 'NEXT' && sender.isHost && lobby.phase === 'results') {
-      this.startNewRound(lobby);
-      await this.scheduleNextTick();
+      if (lobby.maxRounds > 0 && lobby.round >= lobby.maxRounds) {
+        lobby.botActionAt = 0;
+        lobby.phase = 'gameover';
+        this.syncRoom(lobby);
+      } else {
+        this.startNewRound(lobby);
+        await this.scheduleNextTick();
+      }
+    } else if (msg.t === 'END_GAME' && sender.isHost && lobby.phase !== 'home' && lobby.phase !== 'gameover') {
+      lobby.botActionAt = 0;
+      lobby.phase = 'gameover';
+      this.syncRoom(lobby);
+    } else if (msg.t === 'RESP_JOIN' && sender.isHost) {
+      const reqId = msg.reqId;
+      const rIdx = (lobby.joinRequests || []).findIndex((r) => r.reqId === reqId);
+      if (rIdx === -1) return;
+      const [req] = lobby.joinRequests.splice(rIdx, 1);
+      const reqWs = lobby.pendingReqSockets ? lobby.pendingReqSockets.get(reqId) : null;
+      if (lobby.pendingReqSockets) lobby.pendingReqSockets.delete(reqId);
+
+      const maxP = lobby.maxPlayers || DEFAULT_MAX_PLAYERS;
+      if (!msg.allow || lobby.players.length + lobby.queuedPlayers.length >= maxP) {
+        if (reqWs) this.send(reqWs, { t: 'JOIN_DENIED', m: msg.allow ? `Lobby is full (${maxP}/${maxP}).` : 'Host declined your join request.' });
+        this.syncRoom(lobby);
+        return;
+      }
+
+      const pid = 'p_' + Math.random().toString(36).slice(2, 8);
+      const total = lobby.players.length + lobby.queuedPlayers.length;
+      const newPlayer = {
+        id: pid,
+        name: req.name,
+        score: 0,
+        isHost: false,
+        isBot: false,
+        color: AVATAR_COLORS[total % AVATAR_COLORS.length]
+      };
+      if (lobby.phase === 'waiting') {
+        lobby.players.push(newPlayer);
+        if (reqWs) {
+          lobby.sockets.set(pid, reqWs);
+          this.setMeta(reqWs, { roomCode: lobby.code, playerId: pid });
+          this.send(reqWs, { t: 'W', id: pid, rc: lobby.code, role: 'guest' });
+        }
+        this.broadcastRoom(lobby, { t: 'N', k: 'join', m: `${newPlayer.name} joined the lobby!` });
+      } else {
+        lobby.queuedPlayers.push(newPlayer);
+        if (reqWs) {
+          lobby.sockets.set(pid, reqWs);
+          this.setMeta(reqWs, { roomCode: lobby.code, playerId: pid });
+          this.send(reqWs, { t: 'W_QUEUED', id: pid, rc: lobby.code, role: 'guest' });
+        }
+        this.broadcastRoom(lobby, { t: 'N', k: 'join', m: `${newPlayer.name} joined! Joining from next round.` });
+      }
+      this.syncRoom(lobby);
     } else if (msg.t === 'LEAVE') {
       this.removePlayerFromLobby(ws);
       this.setMeta(ws, { roomCode: null, playerId: null });
