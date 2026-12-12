@@ -2,7 +2,7 @@
 
 A full-stack, offline-first AI dictionary, phrase guide, translator, and spaced-repetition vocabulary vault built with **Cloudflare Workers**, **Workers KV**, **IndexedDB**, and **Google Gemini (`gemini-3.5-flash-lite`)**.
 
-Live App: [lexivault-pwa.soumodipsaha8e.workers.dev](https://www.google.com/search?q=https%3A%2F%2Flexivault-pwa.soumodipsaha8e.workers.dev)
+Live App: [LexiVault](https://lexivault-pwa.soumodipsaha8e.workers.dev/)
 
 ## Architecture
 
