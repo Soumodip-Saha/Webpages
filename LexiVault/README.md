@@ -1,28 +1,22 @@
-# LexiVault PWA (Cloudflare Worker + KV)
+# LexiVault PWA
 
-AI-powered vocabulary & dictionary PWA with automatic language detection, structured Gemini definitions, separate **History** and **Bookmarks** lists, IndexedDB local caching, and username-based Cloudflare KV sync.
+Multilingual AI dictionary, phrase guide, translator, and spaced-repetition flashcard & quiz vault powered by Cloudflare Workers, Workers KV, and Gemini (`gemini-3.5-flash-lite`).
 
-## Deploy in 4 Steps
+## Deploy to Cloudflare Workers
 
-1. **Install dependencies:**
+1. Install dependencies:
    ```bash
    npm install
    ```
-
-2. **Create a Cloudflare KV namespace:**
+2. Log in to Cloudflare:
    ```bash
-   npx wrangler kv namespace create LEXIVAULT_KV
+   npx wrangler login
    ```
-   Copy the returned `id` into `wrangler.toml` (`id = "..."`).
-
-3. **Set your Gemini API key as a Worker secret:**
+3. Set your Gemini API key secret (if not already set):
    ```bash
    npx wrangler secret put GEMINI_API_KEY
    ```
-
-4. **Deploy:**
+4. Deploy:
    ```bash
    npm run deploy
    ```
-
-Once deployed, open the `*.workers.dev` URL on your phone and tap **Add to Home Screen** to install it as a PWA. The frontend automatically talks to `/api/*` on the same Worker origin.

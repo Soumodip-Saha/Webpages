@@ -1,8 +1,6 @@
 name = "lexivault-pwa"
 main = "src/worker.js"
-compatibility_date = "2026-12-01"
-workers_dev = true
-preview_urls = true
+compatibility_date = "2024-11-01"
 
 [assets]
 directory = "./public"
@@ -10,4 +8,4 @@ binding = "ASSETS"
 
 [[kv_namespaces]]
 binding = "LEXIVAULT_KV"
-id = "aa65aa00efb64092ae149a3b31f332ee"
+id = "aecbbdeaf9d442f097d1b5deb55f2c8d"

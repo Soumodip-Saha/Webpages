@@ -4,6 +4,8 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Headers': 'Content-Type, X-User-Pin',
 };
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -40,7 +42,7 @@ async function getUserData(kv, username) {
   const key = `user:${username}`;
   const raw = await kv.get(key);
   if (!raw) {
-    return { history: [], bookmarks: [], pinHash: '' };
+    return { history: [], bookmarks: [], pinHash: '', srs: {} };
   }
   try {
     const parsed = JSON.parse(raw);
@@ -48,14 +50,67 @@ async function getUserData(kv, username) {
       history: Array.isArray(parsed.history) ? parsed.history : [],
       bookmarks: Array.isArray(parsed.bookmarks) ? parsed.bookmarks : [],
       pinHash: String(parsed.pinHash || ''),
+      srs: parsed.srs && typeof parsed.srs === 'object' ? parsed.srs : {},
     };
   } catch {
-    return { history: [], bookmarks: [], pinHash: '' };
+    return { history: [], bookmarks: [], pinHash: '', srs: {} };
   }
 }
 
 async function saveUserData(kv, username, data) {
   await kv.put(`user:${username}`, JSON.stringify(data));
+}
+
+function computeNextSrs(prev, rating) {
+  const now = Date.now();
+  const prevReps = Number(prev?.reps) || 0;
+  const prevInterval = Number(prev?.interval) || 0;
+  let ease = Number(prev?.ease) || 2.5;
+  let lapses = Number(prev?.lapses) || 0;
+  let reps = prevReps;
+  let interval = prevInterval;
+
+  if (rating === 'again') {
+    reps = 0;
+    interval = 0;
+    lapses += 1;
+    ease = Math.max(1.3, ease - 0.2);
+    return {
+      interval,
+      ease: Number(ease.toFixed(2)),
+      reps,
+      lapses,
+      lastReviewed: now,
+      dueAt: now + 10 * 60 * 1000,
+    };
+  }
+
+  if (rating === 'hard') {
+    reps = Math.max(1, prevReps);
+    interval = prevInterval > 0 ? Math.max(1, Math.round(prevInterval * 1.2)) : 1;
+    ease = Math.max(1.3, ease - 0.15);
+  } else if (rating === 'easy') {
+    reps = prevReps + 1;
+    if (prevReps === 0) interval = 4;
+    else if (prevReps === 1) interval = 7;
+    else interval = Math.max(4, Math.round(prevInterval * ease * 1.3));
+    ease = Math.min(3.0, ease + 0.15);
+  } else {
+    // 'good'
+    reps = prevReps + 1;
+    if (prevReps === 0) interval = 1;
+    else if (prevReps === 1) interval = 3;
+    else interval = Math.max(2, Math.round(prevInterval * ease));
+  }
+
+  return {
+    interval,
+    ease: Number(ease.toFixed(2)),
+    reps,
+    lapses,
+    lastReviewed: now,
+    dueAt: now + interval * DAY_MS,
+  };
 }
 
 async function callGeminiJson(apiKey, prompt) {
@@ -67,7 +122,7 @@ async function callGeminiJson(apiKey, prompt) {
       contents: [{ parts: [{ text: prompt }] }],
       generationConfig: {
         responseMimeType: 'application/json',
-        temperature: 0.2,
+        temperature: 0.25,
       },
     }),
   });
@@ -86,7 +141,7 @@ async function callGeminiJson(apiKey, prompt) {
 }
 
 async function fetchGeminiDefinition(apiKey, word, languageHint, synonymCount = 4, exampleCount = 3) {
-  const synN = Math.min(6, Math.max(1, Number(synonymCount) || 4));
+  const synN = Math.min(6, Math.max(2, Number(synonymCount) || 4));
   const exN = Math.min(5, Math.max(1, Number(exampleCount) || 3));
   const hintClause =
     languageHint && languageHint !== 'Auto'
@@ -102,13 +157,14 @@ Rules:
 2. If valid is true:
    - "word": canonical casing of the word.
    - "language": exact language name in English.
-   - "partOfSpeech": e.g., "noun", "verb", "adjective", "adverb", "phrase".
+   - "partOfSpeech": e.g., "noun", "verb", "adjective", "adverb", "phrase", "proper noun".
    - "ipa": IPA phonetic transcription.
-   - "etymology": concise 1-2 sentence word origin.
-   - "definition": concise primary definition in 10 to 15 words.
-   - "meanings": array of 1 to 3 numbered senses, each with { "definition": string, "example": string }.
+   - "etymology": rich 2-3 sentence word origin, root language(s), and historical evolution.
+   - "definition": clear, elaborate primary definition in 25 to 45 words explaining core meaning, nuance, and register (e.g., formal, literary, everyday).
+   - "usageNote": practical 1-2 sentence note on tone, common collocations, grammar patterns, or how it differs from close synonyms.
+   - "meanings": array of 1 to 4 distinct numbered senses (covering different parts of speech or nuances if applicable), each with { "partOfSpeech": string, "definition": string (15-30 words), "example": string }.
    - "synonyms": an array of ${synN} accurate synonyms.
-   - "examples": an array of ${exN} natural sentences showing the word used in context.
+   - "examples": an array of ${exN} vivid, natural sentences showing the word used in varied contexts.
    - "example": the primary example sentence.
 
 Return ONLY valid JSON matching this schema:
@@ -120,7 +176,8 @@ Return ONLY valid JSON matching this schema:
   "ipa": string,
   "etymology": string,
   "definition": string,
-  "meanings": [{ "definition": string, "example": string }],
+  "usageNote": string,
+  "meanings": [{ "partOfSpeech": string, "definition": string, "example": string }],
   "synonyms": string[],
   "examples": string[],
   "example": string,
@@ -129,7 +186,8 @@ Return ONLY valid JSON matching this schema:
 
   const parsed = await callGeminiJson(apiKey, prompt);
   const meanings = Array.isArray(parsed.meanings)
-    ? parsed.meanings.slice(0, 3).map((m) => ({
+    ? parsed.meanings.slice(0, 4).map((m) => ({
+        partOfSpeech: String(m?.partOfSpeech || '').trim(),
         definition: String(m?.definition || '').trim(),
         example: String(m?.example || '').trim(),
       })).filter((m) => m.definition)
@@ -137,12 +195,14 @@ Return ONLY valid JSON matching this schema:
 
   return {
     valid: Boolean(parsed.valid),
+    richVersion: 2,
     word: String(parsed.word || word).trim(),
     language: String(parsed.language || 'Unknown').trim(),
     partOfSpeech: String(parsed.partOfSpeech || '').trim(),
     ipa: String(parsed.ipa || '').trim(),
     etymology: String(parsed.etymology || '').trim(),
     definition: String(parsed.definition || meanings[0]?.definition || '').trim(),
+    usageNote: String(parsed.usageNote || '').trim(),
     meanings,
     synonyms: Array.isArray(parsed.synonyms) ? parsed.synonyms.slice(0, synN).map(String) : [],
     examples: Array.isArray(parsed.examples)
@@ -174,6 +234,7 @@ Return ONLY valid JSON matching this schema:
   "ipa": string,
   "literalMeaning": string,
   "definition": string,
+  "usageNote": string,
   "etymology": string,
   "synonyms": string[],
   "examples": string[],
@@ -181,7 +242,8 @@ Return ONLY valid JSON matching this schema:
   "suggestion": string
 }
 Where:
-- "definition" explains the real/idiomatic meaning clearly.
+- "definition" gives a thorough 25-45 word explanation of the real/idiomatic meaning, nuance, and when native speakers use it.
+- "usageNote" gives 1-2 sentences on register (formal/casual/slang), cultural context, or common variations.
 - "literalMeaning" gives the word-for-word translation if non-English or idiomatic (or empty string if straightforward).
 - "synonyms" lists 3-4 equivalent expressions.
 - "examples" lists ${exN} natural sentences using this phrase.`;
@@ -190,12 +252,14 @@ Where:
   return {
     valid: parsed.valid !== false,
     isPhrase: true,
+    richVersion: 2,
     word: String(parsed.word || phrase).trim(),
     language: String(parsed.language || 'Detected').trim(),
     partOfSpeech: 'phrase',
     ipa: String(parsed.ipa || '').trim(),
     literalMeaning: String(parsed.literalMeaning || '').trim(),
     definition: String(parsed.definition || '').trim(),
+    usageNote: String(parsed.usageNote || '').trim(),
     etymology: String(parsed.etymology || '').trim(),
     synonyms: Array.isArray(parsed.synonyms) ? parsed.synonyms.slice(0, 4).map(String) : [],
     examples: Array.isArray(parsed.examples)
@@ -252,6 +316,64 @@ Return ONLY valid JSON: { "answer": string }`;
   return String(parsed.answer || '').trim();
 }
 
+async function fetchGeminiQuizBatch(apiKey, items, mode) {
+  const modeDesc =
+    mode === 'context'
+      ? 'contextual scenario quiz where the sentence describes a realistic situation and the learner chooses which word/phrase (or meaning) best fits the scenario'
+      : 'fill-in-the-blank sentence quiz where the target word/phrase is replaced with "_____" in a natural sentence';
+
+  const wordListText = items
+    .map((it, idx) => `${idx + 1}. "${it.word}" (${it.language || 'Unknown'})${it.definition ? ` — ${it.definition}` : ''}`)
+    .join('\n');
+
+  const prompt = `You are an adaptive vocabulary quiz generator.
+Create a ${modeDesc} for each of the following saved vocabulary items:
+${wordListText}
+
+Rules for EVERY item:
+- "word": exact target word/phrase from the list.
+- "sentence": natural, vivid sentence (12-22 words). For fill-in-the-blank, replace the target word with "_____" (never leak the answer inside the sentence). For context mode, write a contextual sentence using "_____" or asking which word best fits the described scenario.
+- "hint": short clue (part of speech + brief 4-8 word meaning cue, without revealing the word itself).
+- "options": array of EXACTLY 4 plausible choices in the same language and part of speech, including the exact "answer" and 3 strong distractors.
+- "answer": the exact target word/phrase (matching one of the 4 options character-for-character).
+- "explanation": concise 1-sentence explanation of why the answer fits.
+
+Return ONLY valid JSON:
+{
+  "questions": [
+    {
+      "word": string,
+      "sentence": string,
+      "hint": string,
+      "options": string[],
+      "answer": string,
+      "explanation": string
+    }
+  ]
+}`;
+
+  const parsed = await callGeminiJson(apiKey, prompt);
+  const questions = Array.isArray(parsed.questions) ? parsed.questions : [];
+  return questions.map((q) => {
+    const answer = String(q?.answer || q?.word || '').trim();
+    let opts = Array.isArray(q?.options) ? q.options.map((o) => String(o || '').trim()).filter(Boolean) : [];
+    if (!opts.includes(answer) && answer) {
+      opts = [answer, ...opts.slice(0, 3)];
+    }
+    return {
+      word: String(q?.word || answer).trim(),
+      key: normalizeWord(q?.word || answer),
+      mode,
+      sentence: String(q?.sentence || '').trim(),
+      hint: String(q?.hint || '').trim(),
+      options: opts.slice(0, 4),
+      answer,
+      explanation: String(q?.explanation || '').trim(),
+      updatedAt: Date.now(),
+    };
+  }).filter((q) => q.word && q.sentence && q.options.length >= 2);
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === 'OPTIONS') {
@@ -278,7 +400,24 @@ export default {
         }
         if (pin && !userData.pinHash && userData.history.length === 0 && userData.bookmarks.length === 0) {
           userData.pinHash = await hashPin(pin);
-          await saveUserData(env.LEXIVAULT_KV, username, userData);
+          const seenHist = new Set(userData.history.map((h) => normalizeWord(h.word)));
+        incomingHistory.forEach((h) => {
+          const w = String(h?.word || h || '').trim();
+          const nw = normalizeWord(w);
+          if (w && !seenHist.has(nw)) {
+            seenHist.add(nw);
+            userData.history.push({
+              word: w,
+              key: nw,
+              language: String(h?.language || 'Unknown').trim(),
+              timestamp: Number(h?.timestamp) || Date.now(),
+            });
+          }
+        });
+
+        userData.srs = { ...incomingSrs, ...(userData.srs || {}) };
+
+        await saveUserData(env.LEXIVAULT_KV, username, userData);
         }
 
         const uniqueWords = Array.from(
@@ -307,6 +446,7 @@ export default {
           hasPin: Boolean(userData.pinHash),
           history: userData.history,
           bookmarks: userData.bookmarks,
+          srs: userData.srs || {},
           definitions,
         });
       }
@@ -331,6 +471,140 @@ export default {
         return jsonResponse({ ok: true, hasPin: Boolean(userData.pinHash) });
       }
 
+      if (url.pathname === '/api/srs' && request.method === 'POST') {
+        const body = await request.json();
+        const username = normalizeUser(body.username);
+        const rawWord = String(body.word || '').trim();
+        const normWord = normalizeWord(rawWord);
+        const rating = String(body.rating || 'good').toLowerCase();
+
+        if (!username || !normWord) {
+          return jsonResponse({ error: 'Username and word are required' }, 400);
+        }
+
+        const pin = request.headers.get('X-User-Pin') || body.pin || '';
+        const userData = await getUserData(env.LEXIVAULT_KV, username);
+        if (!(await verifyPin(userData, pin))) {
+          return jsonResponse({ error: 'PIN required or incorrect for this username', pinRequired: true }, 401);
+        }
+
+        const nextEntry = computeNextSrs(userData.srs?.[normWord], rating);
+        userData.srs = { ...(userData.srs || {}), [normWord]: nextEntry };
+        await saveUserData(env.LEXIVAULT_KV, username, userData);
+
+        return jsonResponse({ ok: true, word: normWord, entry: nextEntry, srs: userData.srs });
+      }
+
+      if (url.pathname === '/api/quiz' && request.method === 'POST') {
+        const body = await request.json();
+        const username = normalizeUser(body.username);
+        const mode = body.mode === 'context' ? 'context' : 'fill-blank';
+        const count = Math.min(12, Math.max(1, Number(body.count) || 8));
+        const forceRefresh = Boolean(body.forceRefresh);
+        const now = Date.now();
+
+        let sourceWords = [];
+        let srsMap = {};
+
+        if (username) {
+          const pin = request.headers.get('X-User-Pin') || body.pin || '';
+          const userData = await getUserData(env.LEXIVAULT_KV, username);
+          if (!(await verifyPin(userData, pin))) {
+            return jsonResponse({ error: 'PIN required or incorrect for this username', pinRequired: true }, 401);
+          }
+          srsMap = userData.srs || {};
+          sourceWords = userData.bookmarks.map((b) => ({
+            word: b.word,
+            key: normalizeWord(b.word),
+            language: b.language || 'Unknown',
+          }));
+        }
+
+        if (sourceWords.length === 0 && Array.isArray(body.words)) {
+          sourceWords = body.words.map((w) => ({
+            word: String(w?.word || w || '').trim(),
+            key: normalizeWord(w?.word || w || ''),
+            language: String(w?.language || 'Unknown'),
+          })).filter((w) => w.word);
+        }
+
+        if (sourceWords.length === 0) {
+          return jsonResponse({ questions: [], dueCount: 0 });
+        }
+
+        // Prioritize due words first, then never-reviewed, then future-due
+        const sorted = [...sourceWords].sort((a, b) => {
+          const sa = srsMap[a.key];
+          const sb = srsMap[b.key];
+          const dueA = !sa ? 0 : (sa.dueAt <= now ? 1 : 2);
+          const dueB = !sb ? 0 : (sb.dueAt <= now ? 1 : 2);
+          if (dueA !== dueB) return dueA - dueB;
+          return (sa?.dueAt || 0) - (sb?.dueAt || 0);
+        });
+
+        const dueCount = sorted.filter((w) => !srsMap[w.key] || srsMap[w.key].dueAt <= now).length;
+        const selected = sorted.slice(0, count);
+
+        const cachedQuestions = [];
+        const missingItems = [];
+
+        await Promise.all(
+          selected.map(async (item) => {
+            if (!forceRefresh) {
+              const qRaw = await env.LEXIVAULT_KV.get(`quiz:${mode}:${item.key}`);
+              if (qRaw) {
+                try {
+                  const parsedQ = JSON.parse(qRaw);
+                  if (parsedQ && parsedQ.sentence && Array.isArray(parsedQ.options) && parsedQ.options.length >= 2) {
+                    cachedQuestions.push({ ...parsedQ, language: item.language, srs: srsMap[item.key] || null });
+                    return;
+                  }
+                } catch {
+                  // ignore
+                }
+              }
+            }
+            let defSummary = '';
+            const defRaw = await env.LEXIVAULT_KV.get(`def:${item.key}`);
+            if (defRaw) {
+              try {
+                const d = JSON.parse(defRaw);
+                defSummary = d?.definition || '';
+              } catch {
+                // ignore
+              }
+            }
+            missingItems.push({ ...item, definition: defSummary });
+          })
+        );
+
+        let generated = [];
+        if (missingItems.length > 0) {
+          if (!env.GEMINI_API_KEY) {
+            return jsonResponse({ error: 'GEMINI_API_KEY secret is not configured on Worker' }, 500);
+          }
+          generated = await fetchGeminiQuizBatch(env.GEMINI_API_KEY, missingItems, mode);
+          await Promise.all(
+            generated.map(async (q) => {
+              const lang = missingItems.find((m) => m.key === q.key)?.language || 'Unknown';
+              q.language = lang;
+              await env.LEXIVAULT_KV.put(`quiz:${mode}:${q.key}`, JSON.stringify(q));
+              q.srs = srsMap[q.key] || null;
+            })
+          );
+        }
+
+        const byKey = new Map();
+        [...cachedQuestions, ...generated].forEach((q) => {
+          byKey.set(q.key, q);
+        });
+        const orderedQuestions = selected
+          .map((item) => byKey.get(item.key))
+          .filter(Boolean);
+
+        return jsonResponse({ questions: orderedQuestions, dueCount });
+      }
+
       if (url.pathname === '/api/lookup' && request.method === 'POST') {
         const body = await request.json();
         const username = normalizeUser(body.username);
@@ -353,6 +627,7 @@ export default {
               const parsedCache = JSON.parse(cachedRaw);
               if (
                 parsedCache &&
+                Number(parsedCache.richVersion) >= 2 &&
                 (parsedCache.ipa || parsedCache.etymology) &&
                 Array.isArray(parsedCache.examples) &&
                 parsedCache.examples.length >= Math.min(exampleCount, 3) &&
@@ -423,6 +698,7 @@ export default {
               if (
                 parsed &&
                 parsed.isPhrase &&
+                Number(parsed.richVersion) >= 2 &&
                 Array.isArray(parsed.examples) &&
                 parsed.examples.length >= Math.min(exampleCount, 3)
               ) {
@@ -559,6 +835,8 @@ export default {
         const body = await request.json();
         const username = normalizeUser(body.username);
         const incomingBookmarks = Array.isArray(body.bookmarks) ? body.bookmarks : [];
+        const incomingHistory = Array.isArray(body.history) ? body.history : [];
+        const incomingSrs = body.srs && typeof body.srs === 'object' ? body.srs : {};
         const incomingDefs = body.definitions && typeof body.definitions === 'object' ? body.definitions : {};
 
         if (!username) {
