@@ -980,6 +980,116 @@
       background: rgba(255, 255, 255, 0.1);
     }
 
+    .sort-select {
+      min-height: 36px;
+      padding: 0.35rem 0.65rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-size: 0.82rem;
+      font-weight: 600;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .sort-select:focus {
+      border-color: var(--primary);
+      background: var(--surface);
+    }
+
+    .checkbox-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      min-height: 36px;
+      user-select: none;
+    }
+
+    .checkbox-inline input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    .reminder-banner {
+      padding: 0.9rem 1rem;
+      margin-bottom: 1rem;
+      background: var(--pending-soft);
+      border: 1px solid var(--pending);
+      border-left: 4px solid var(--pending);
+    }
+
+    .reminder-banner-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .reminder-banner-title {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--pending-text);
+      margin: 0;
+    }
+
+    .reminder-banner-list {
+      margin: 0.5rem 0 0;
+      padding-left: 1.25rem;
+      font-size: 0.84rem;
+      color: var(--text);
+    }
+
+    .reminder-banner-list li {
+      margin-bottom: 0.2rem;
+    }
+
+    .reminder-banner-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+    }
+
+    .tag-notify {
+      background: var(--pending-soft);
+      color: var(--pending-text);
+    }
+
+    .notif-has-items {
+      background: var(--pending-soft);
+      color: var(--pending-text);
+    }
+
+    .reminder-modal-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+
+    .reminder-modal-item {
+      padding: 0.6rem 0.75rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
     .hidden {
       display: none !important;
     }
@@ -1019,6 +1129,15 @@
             <span class="badge-count" id="binCountBadge">0</span>
           </button>
         </div>
+
+        <button type="button" class="icon-btn" id="remindersBtn" title="Previous-day event reminders">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+          </svg>
+          <span>Reminders</span>
+          <span class="badge-count" id="reminderCountBadge">0</span>
+        </button>
 
         <button type="button" class="icon-btn" id="backupBtn" title="Backup or restore data">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1087,6 +1206,8 @@
 
         <!-- Right Column: Add Task + Filters + Task Display -->
         <div>
+          <div class="card reminder-banner hidden" id="reminderBanner" role="region" aria-label="Previous-day event reminders"></div>
+
           <form class="card add-task-card" id="addTaskForm">
             <div class="form-title">
               <span>Schedule a Task</span>
@@ -1112,6 +1233,10 @@
                 <label class="field-label" for="taskNotesInput">Notes (optional)</label>
                 <input class="input" id="taskNotesInput" type="text" placeholder="Add details, links, or reminders..." maxlength="300" />
               </div>
+              <label class="checkbox-inline" for="taskNotifyInput">
+                <input type="checkbox" id="taskNotifyInput" checked />
+                <span>Notify 1 day before</span>
+              </label>
               <button type="submit" class="btn-primary">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                 <span>Add Task</span>
@@ -1134,6 +1259,12 @@
                 <button type="button" class="pill" data-status="pending">Pending</button>
                 <button type="button" class="pill" data-status="done">Done</button>
               </div>
+
+              <select class="sort-select" id="sortSelect" aria-label="Sort tasks by date">
+                <option value="date_asc">Sort: Date (Earliest)</option>
+                <option value="date_desc">Sort: Date (Latest)</option>
+                <option value="status_date">Sort: Pending First</option>
+              </select>
 
               <div class="tab-group" role="group" aria-label="Display mode">
                 <button type="button" class="tab-btn active" id="viewListBtn">List</button>
@@ -1207,11 +1338,44 @@
           <label class="field-label" for="editNotesInput">Notes</label>
           <input class="input" id="editNotesInput" type="text" maxlength="300" />
         </div>
+        <label class="checkbox-inline" for="editNotifyInput">
+          <input type="checkbox" id="editNotifyInput" checked />
+          <span>Notify 1 day before</span>
+        </label>
         <div class="modal-footer">
           <button type="button" class="btn-secondary" id="cancelEditBtn">Cancel</button>
           <button type="submit" class="btn-primary">Save Changes</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- REMINDERS MODAL -->
+  <div class="modal-backdrop" id="remindersModal" role="dialog" aria-modal="true" aria-labelledby="remindersModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="modal-title" id="remindersModalTitle">Previous-Day Event Reminders</h3>
+        <button type="button" class="action-icon-btn" id="closeRemindersModalBtn" aria-label="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p style="margin:0;font-size:0.86rem;color:var(--text-muted);" id="notifPermissionStatus">
+          Events with "Notify 1 day before" enabled trigger a reminder here and via browser notifications on the day before they are due.
+        </p>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+          <button type="button" class="btn-primary" id="enableBrowserNotifBtn">Enable Browser Alerts</button>
+          <button type="button" class="btn-secondary" id="testNotifBtn">Check Reminders Now</button>
+        </div>
+        <div class="field-group" style="margin-top:0.25rem;">
+          <span class="field-label" id="tomorrowRemindersHeading">Due Tomorrow</span>
+          <div id="remindersModalList" class="reminder-modal-list"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" id="jumpTomorrowBtn">View Tomorrow's Tasks</button>
+        <button type="button" class="btn-secondary" id="doneRemindersBtn">Close</button>
+      </div>
     </div>
   </div>
 
@@ -1264,7 +1428,14 @@
 
       var STORAGE_KEY = "daygrid_scheduler_v1";
       var THEME_KEY = "daygrid_theme_v1";
+      var NOTIFIED_KEY = "daygrid_notified_v1";
       var THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+
+      function getTomorrowStr() {
+        var d = new Date();
+        d.setDate(d.getDate() + 1);
+        return toDateStr(d);
+      }
 
       function toDateStr(date) {
         var y = date.getFullYear();
@@ -1308,10 +1479,13 @@
         calMonth: new Date().getMonth(),
         statusFilter: "all", // "all" | "pending" | "done"
         categoryFilter: "__all__", // "__all__" | "__none__" | category string
+        sortBy: "date_asc", // "date_asc" | "date_desc" | "status_date"
         viewMode: "list", // "list" | "category"
         searchQuery: "",
+        bannerDismissedDate: null,
         storageAvailable: true
       };
+      var notifiedMemorySet = Object.create(null);
 
       var confirmCallback = null;
 
@@ -1431,8 +1605,19 @@
           }
           return true;
         }).sort(function (a, b) {
-          if (a.status !== b.status) return a.status === "pending" ? -1 : 1;
+          if (state.sortBy === "date_desc") {
+            if (a.date !== b.date) return b.date.localeCompare(a.date);
+            if (a.status !== b.status) return a.status === "pending" ? -1 : 1;
+            return b.createdAt - a.createdAt;
+          }
+          if (state.sortBy === "status_date") {
+            if (a.status !== b.status) return a.status === "pending" ? -1 : 1;
+            if (a.date !== b.date) return a.date.localeCompare(b.date);
+            return b.createdAt - a.createdAt;
+          }
+          // Default: date_asc (earliest date first)
           if (a.date !== b.date) return a.date.localeCompare(b.date);
+          if (a.status !== b.status) return a.status === "pending" ? -1 : 1;
           return b.createdAt - a.createdAt;
         });
       }
@@ -1616,7 +1801,10 @@
         var catTag = (task.category || "").trim()
           ? '<span class="tag tag-cat">' + escapeHtml(task.category.trim()) + '</span>'
           : "";
-        meta.innerHTML = statusTag + dateTag + catTag;
+        var notifyTag = (task.notifyPrevDay !== false && task.status === "pending")
+          ? '<span class="tag tag-notify" title="Notifies 1 day before">1d reminder</span>'
+          : "";
+        meta.innerHTML = statusTag + dateTag + catTag + notifyTag;
         body.appendChild(meta);
 
         var actions = document.createElement("div");
@@ -1859,6 +2047,7 @@
         document.getElementById("editCategoryInput").value = task.category || "";
         document.getElementById("editStatusSelect").value = task.status;
         document.getElementById("editNotesInput").value = task.notes || "";
+        document.getElementById("editNotifyInput").checked = task.notifyPrevDay !== false;
         document.getElementById("editModal").classList.add("open");
       }
 
@@ -1881,6 +2070,166 @@
         showToast("Loaded 3 sample tasks");
       }
 
+      function getTomorrowReminders() {
+        var tomorrow = getTomorrowStr();
+        return state.tasks.filter(function (t) {
+          return t.status === "pending" && t.notifyPrevDay !== false && t.date === tomorrow;
+        }).sort(function (a, b) {
+          return b.createdAt - a.createdAt;
+        });
+      }
+
+      function getNotifiedMap() {
+        var map = Object.assign({}, notifiedMemorySet);
+        if (state.storageAvailable) {
+          try {
+            var raw = window.localStorage.getItem(NOTIFIED_KEY);
+            if (raw) {
+              var parsed = JSON.parse(raw);
+              if (parsed && typeof parsed === "object") {
+                Object.keys(parsed).forEach(function (k) { map[k] = parsed[k]; });
+              }
+            }
+          } catch (err) {}
+        }
+        return map;
+      }
+
+      function markNotified(keys) {
+        var map = getNotifiedMap();
+        keys.forEach(function (k) {
+          map[k] = Date.now();
+          notifiedMemorySet[k] = Date.now();
+        });
+        if (state.storageAvailable) {
+          try {
+            window.localStorage.setItem(NOTIFIED_KEY, JSON.stringify(map));
+          } catch (err) {}
+        }
+      }
+
+      function checkAndTriggerPrevDayNotifications(forceFeedback) {
+        var reminders = getTomorrowReminders();
+        if (reminders.length === 0) {
+          if (forceFeedback) showToast("No pending events scheduled for tomorrow");
+          return;
+        }
+        var notifiedMap = getNotifiedMap();
+        var fresh = reminders.filter(function (t) {
+          return !notifiedMap[t.id + "@" + todayStr];
+        });
+        var toNotify = forceFeedback ? reminders : fresh;
+        if (toNotify.length === 0) return;
+
+        var tomorrowLabel = formatDisplayDate(getTomorrowStr());
+        if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+          toNotify.forEach(function (t) {
+            try {
+              new Notification("Tomorrow's Event: " + t.title, {
+                body: "Scheduled for " + tomorrowLabel + (t.category ? " (" + t.category + ")" : "")
+              });
+            } catch (err) {}
+          });
+        }
+
+        if (fresh.length > 0) {
+          markNotified(fresh.map(function (t) { return t.id + "@" + todayStr; }));
+        }
+
+        showToast(
+          "Reminder: " + toNotify.length + (toNotify.length === 1 ? " event" : " events") + " scheduled for tomorrow",
+          function () {
+            var tomorrow = getTomorrowStr();
+            state.selectedDate = tomorrow;
+            state.dateScope = "selected";
+            var parsed = parseDateStr(tomorrow);
+            state.calYear = parsed.getFullYear();
+            state.calMonth = parsed.getMonth();
+            document.getElementById("taskDateInput").value = tomorrow;
+            renderAll();
+          }
+        );
+      }
+
+      function renderReminders() {
+        var reminders = getTomorrowReminders();
+        var tomorrowStr = getTomorrowStr();
+        var tomorrowLabel = formatDisplayDate(tomorrowStr);
+
+        var badge = document.getElementById("reminderCountBadge");
+        badge.textContent = String(reminders.length);
+        badge.classList.toggle("notif-has-items", reminders.length > 0);
+
+        var banner = document.getElementById("reminderBanner");
+        if (reminders.length > 0 && state.bannerDismissedDate !== todayStr) {
+          banner.classList.remove("hidden");
+          var listHtml = reminders.map(function (t) {
+            var cat = (t.category || "").trim() ? " (" + escapeHtml(t.category.trim()) + ")" : "";
+            return "<li><strong>" + escapeHtml(t.title) + "</strong>" + cat + "</li>";
+          }).join("");
+          banner.innerHTML =
+            '<div class="reminder-banner-top">' +
+              '<div>' +
+                '<h3 class="reminder-banner-title">' +
+                  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>' +
+                  '<span>Previous-Day Reminder: ' + reminders.length + (reminders.length === 1 ? ' event' : ' events') + ' tomorrow (' + escapeHtml(tomorrowLabel) + ')</span>' +
+                '</h3>' +
+                '<ul class="reminder-banner-list">' + listHtml + '</ul>' +
+              '</div>' +
+              '<div class="reminder-banner-actions">' +
+                '<button type="button" class="btn-secondary" id="bannerViewTomorrowBtn">View Tomorrow</button>' +
+                '<button type="button" class="btn-secondary" id="bannerDismissBtn">Dismiss</button>' +
+              '</div>' +
+            '</div>';
+
+          document.getElementById("bannerViewTomorrowBtn").addEventListener("click", function () {
+            state.selectedDate = tomorrowStr;
+            state.dateScope = "selected";
+            var parsed = parseDateStr(tomorrowStr);
+            state.calYear = parsed.getFullYear();
+            state.calMonth = parsed.getMonth();
+            document.getElementById("taskDateInput").value = tomorrowStr;
+            renderAll();
+          });
+
+          document.getElementById("bannerDismissBtn").addEventListener("click", function () {
+            state.bannerDismissedDate = todayStr;
+            renderReminders();
+          });
+        } else {
+          banner.classList.add("hidden");
+          banner.innerHTML = "";
+        }
+
+        // Update Reminders Modal content
+        var statusEl = document.getElementById("notifPermissionStatus");
+        var enableBtn = document.getElementById("enableBrowserNotifBtn");
+        if (typeof Notification === "undefined") {
+          statusEl.textContent = "In-app previous-day reminders are active. Browser push alerts are not supported in this view.";
+          enableBtn.classList.add("hidden");
+        } else if (Notification.permission === "granted") {
+          statusEl.textContent = "Browser notifications are enabled. You will receive alerts here and via browser notifications the day before any scheduled event.";
+          enableBtn.classList.add("hidden");
+        } else if (Notification.permission === "denied") {
+          statusEl.textContent = "Browser notifications are blocked by your browser settings. In-app reminders will still appear automatically.";
+          enableBtn.classList.add("hidden");
+        } else {
+          statusEl.textContent = "In-app reminders are active. Enable browser alerts to also receive desktop/device notifications the day before an event.";
+          enableBtn.classList.remove("hidden");
+        }
+
+        document.getElementById("tomorrowRemindersHeading").textContent = "Events Due Tomorrow (" + tomorrowLabel + ")";
+        var modalList = document.getElementById("remindersModalList");
+        if (reminders.length === 0) {
+          modalList.innerHTML = '<div style="font-size:0.84rem;color:var(--text-muted);padding:0.5rem 0;">No pending events with reminders scheduled for tomorrow.</div>';
+        } else {
+          modalList.innerHTML = reminders.map(function (t) {
+            var cat = (t.category || "").trim() ? '<span class="tag tag-cat">' + escapeHtml(t.category.trim()) + '</span>' : "";
+            return '<div class="reminder-modal-item"><span style="font-weight:600;font-size:0.88rem;">' + escapeHtml(t.title) + '</span>' + cat + '</div>';
+          }).join("");
+        }
+      }
+
       function renderAll() {
         document.getElementById("tasksView").classList.toggle("hidden", state.activeTab !== "tasks");
         document.getElementById("binView").classList.toggle("hidden", state.activeTab !== "bin");
@@ -1891,6 +2240,7 @@
 
         renderCalendar();
         renderStatsAndCategories();
+        renderReminders();
         renderTasks();
         renderBin();
       }
@@ -1956,15 +2306,20 @@
         var dateVal = dateEl.value || state.selectedDate;
         if (!title) return;
 
+        var notifyEl = document.getElementById("taskNotifyInput");
         state.tasks.push({
           id: makeId(),
           title: title,
           date: dateVal,
           category: catEl.value.trim(),
           notes: notesEl.value.trim(),
+          notifyPrevDay: notifyEl ? notifyEl.checked : true,
           status: "pending",
           createdAt: Date.now()
         });
+        if (dateVal === getTomorrowStr()) {
+          state.bannerDismissedDate = null;
+        }
 
         state.selectedDate = dateVal;
         var parsed = parseDateStr(dateVal);
@@ -2021,6 +2376,10 @@
         task.category = document.getElementById("editCategoryInput").value.trim();
         task.status = document.getElementById("editStatusSelect").value;
         task.notes = document.getElementById("editNotesInput").value.trim();
+        task.notifyPrevDay = document.getElementById("editNotifyInput").checked;
+        if (task.date === getTomorrowStr()) {
+          state.bannerDismissedDate = null;
+        }
         saveState();
         closeEditModal();
         renderAll();
@@ -2109,10 +2468,75 @@
         this.value = "";
       });
 
+      document.getElementById("sortSelect").addEventListener("change", function () {
+        state.sortBy = this.value;
+        renderTasks();
+      });
+
+      document.getElementById("remindersBtn").addEventListener("click", function () {
+        renderReminders();
+        document.getElementById("remindersModal").classList.add("open");
+      });
+
+      document.getElementById("closeRemindersModalBtn").addEventListener("click", function () {
+        document.getElementById("remindersModal").classList.remove("open");
+      });
+
+      document.getElementById("doneRemindersBtn").addEventListener("click", function () {
+        document.getElementById("remindersModal").classList.remove("open");
+      });
+
+      document.getElementById("jumpTomorrowBtn").addEventListener("click", function () {
+        var tomorrow = getTomorrowStr();
+        state.selectedDate = tomorrow;
+        state.dateScope = "selected";
+        var parsed = parseDateStr(tomorrow);
+        state.calYear = parsed.getFullYear();
+        state.calMonth = parsed.getMonth();
+        document.getElementById("taskDateInput").value = tomorrow;
+        document.getElementById("remindersModal").classList.remove("open");
+        renderAll();
+      });
+
+      document.getElementById("enableBrowserNotifBtn").addEventListener("click", function () {
+        if (typeof Notification === "undefined") {
+          showToast("Browser notifications are not supported here");
+          return;
+        }
+        try {
+          Notification.requestPermission().then(function (perm) {
+            renderReminders();
+            if (perm === "granted") {
+              showToast("Browser notifications enabled");
+              checkAndTriggerPrevDayNotifications(true);
+            } else {
+              showToast("Notification permission: " + perm);
+            }
+          });
+        } catch (err) {
+          showToast("Could not request notification permission");
+        }
+      });
+
+      document.getElementById("testNotifBtn").addEventListener("click", function () {
+        checkAndTriggerPrevDayNotifications(true);
+      });
+
       // Initialize
       loadState();
       document.getElementById("taskDateInput").value = state.selectedDate;
       renderAll();
+      checkAndTriggerPrevDayNotifications(false);
+
+      setInterval(function () {
+        var nowStr = toDateStr(new Date());
+        if (nowStr !== todayStr) {
+          todayStr = nowStr;
+          state.bannerDismissedDate = null;
+          renderAll();
+        }
+        checkAndTriggerPrevDayNotifications(false);
+      }, 60000);
     })();
   </script>
 </body>
