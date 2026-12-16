@@ -279,32 +279,36 @@
       <div class="cards-grid" id="world-grid"></div>
     </div>
 
-    <!-- Pilot Profiles & Cross-Device Sync Modal -->
+    <!-- Pilot Profiles & Private Account Login Modal -->
     <div id="name-modal" class="screen-modal full-modal hidden">
       <div class="modal-header">
-        <h2 class="modal-title">👤 PILOT PROFILES & CROSS-DEVICE SYNC</h2>
+        <h2 class="modal-title">👤 PRIVATE PILOT ACCOUNT & SYNC</h2>
         <button id="btn-close-profiles" class="close-btn" aria-label="Close">✕</button>
       </div>
-      <p class="game-subtitle" id="profile-lock-notice">CREATE, EDIT, DELETE OR SYNC PROFILES ACROSS DEVICES</p>
+      <p class="game-subtitle" id="profile-lock-notice">ACCOUNTS ARE PRIVATE & PROTECTED BY SYNC ID + SECRET PIN</p>
+
+      <div id="cloud-auth-status" style="margin-bottom: 10px; font-size: 12px; color: var(--neon-cyan);"></div>
 
       <div class="profile-list" id="profile-list"></div>
 
       <div class="name-input-group" style="margin: 12px 0;">
-        <input type="text" id="pilot-name-input" maxlength="14" placeholder="NEW OR EDIT NAME" autocomplete="off" spellcheck="false">
+        <input type="text" id="pilot-name-input" maxlength="14" placeholder="PILOT CALLSIGN" autocomplete="off" spellcheck="false">
         <button id="btn-random-name" class="icon-btn" title="Randomize Name">🎲</button>
         <button id="btn-save-name" class="icon-btn" style="border-color: var(--neon-cyan);">💾 UPDATE</button>
-        <button id="btn-create-profile" class="icon-btn" style="border-color: var(--neon-green); color: var(--neon-green);">➕ NEW</button>
+        <button id="btn-create-profile" class="icon-btn" style="border-color: var(--neon-green); color: var(--neon-green);">➕ LOCAL</button>
       </div>
 
       <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 10px;">
-        <input type="text" id="cloud-sync-id-input" class="lobby-input" maxlength="16" placeholder="CLOUD SYNC ID (E.G. ACE99)" style="width: 185px; font-size: 11px;">
-        <button id="btn-cloud-save" class="icon-btn" style="font-size: 11px; border-color: var(--neon-cyan); color: var(--neon-cyan);">☁️ SAVE CLOUD</button>
-        <button id="btn-cloud-load" class="icon-btn" style="font-size: 11px; border-color: var(--neon-green); color: var(--neon-green);">☁️ LOAD CLOUD</button>
+        <input type="text" id="cloud-sync-id-input" class="lobby-input" maxlength="16" placeholder="SYNC ID (3-16 CHARS)" autocomplete="username" style="width: 170px; font-size: 11px;">
+        <input type="password" id="cloud-pin-input" class="lobby-input" maxlength="32" placeholder="SECRET PIN / PASSCODE" autocomplete="current-password" style="width: 175px; font-size: 11px; text-transform: none;">
+        <button id="btn-cloud-register" class="icon-btn" style="font-size: 11px; border-color: var(--neon-cyan); color: var(--neon-cyan);">🔐 REGISTER & SYNC</button>
+        <button id="btn-cloud-login" class="icon-btn" style="font-size: 11px; border-color: var(--neon-green); color: var(--neon-green);">🔑 CLOUD LOGIN</button>
+        <button id="btn-cloud-logout" class="icon-btn" style="font-size: 11px; border-color: var(--neon-magenta); color: var(--neon-magenta); display: none;">🚪 SIGN OUT</button>
       </div>
       <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 8px;">
-        <button id="btn-export-sync" class="icon-btn" style="font-size: 11px;">📤 COPY OFFLINE CODE</button>
-        <input type="text" id="sync-code-input" class="lobby-input" placeholder="PASTE SYNC CODE" style="width: 165px; font-size: 11px; text-transform: none;">
-        <button id="btn-import-sync" class="icon-btn" style="font-size: 11px; border-color: var(--neon-yellow); color: var(--neon-yellow);">📥 IMPORT CODE</button>
+        <button id="btn-export-sync" class="icon-btn" style="font-size: 11px;">📤 COPY OFFLINE BACKUP</button>
+        <input type="text" id="sync-code-input" class="lobby-input" placeholder="PASTE BACKUP CODE" style="width: 165px; font-size: 11px; text-transform: none;">
+        <button id="btn-import-sync" class="icon-btn" style="font-size: 11px; border-color: var(--neon-yellow); color: var(--neon-yellow);">📥 IMPORT BACKUP</button>
       </div>
       <p id="profile-sync-msg" style="font-size: 11px; color: var(--neon-cyan); margin-top: 8px; min-height: 16px;"></p>
     </div>

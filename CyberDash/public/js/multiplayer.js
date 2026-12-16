@@ -95,6 +95,7 @@ class ProfileManager {
       wins: 0,
       gamesPlayed: 0,
       syncKey: '',
+      authToken: '',
       createdAt: Date.now()
     };
     this.saveProfiles([defaultProfile]);
@@ -108,6 +109,10 @@ class ProfileManager {
 
   getActiveProfile() {
     return this.profiles.find(p => p.id === this.activeProfileId) || this.profiles[0];
+  }
+
+  isCloudAuthenticated(p = this.getActiveProfile()) {
+    return !!(p && p.syncKey && p.authToken);
   }
 
   setActiveProfile(id) {
@@ -132,6 +137,7 @@ class ProfileManager {
       wins: 0,
       gamesPlayed: 0,
       syncKey: '',
+      authToken: '',
       createdAt: Date.now()
     };
     this.profiles.push(profile);
@@ -152,6 +158,9 @@ class ProfileManager {
     this.saveProfiles();
     if (p.id === this.activeProfileId) {
       this.safeSet('cyberdash_pilot', p.name);
+    }
+    if (this.isCloudAuthenticated(p) && isCloudOriginAvailable()) {
+      this.cloudSyncPush(p).catch(() => {});
     }
     return p;
   }
@@ -186,8 +195,8 @@ class ProfileManager {
       if (distance > (p.bestSingleDist || 0)) p.bestSingleDist = distance;
     }
     this.saveProfiles();
-    if (p.syncKey && isCloudOriginAvailable()) {
-      this.cloudSyncSave(p.syncKey).catch(() => {});
+    if (this.isCloudAuthenticated(p) && isCloudOriginAvailable()) {
+      this.cloudSyncPush(p).catch(() => {});
     }
     return { isNewRecord };
   }
@@ -195,13 +204,14 @@ class ProfileManager {
   exportSyncCode(id = this.activeProfileId) {
     const p = this.profiles.find(x => x.id === id) || this.getActiveProfile();
     try {
-      return btoa(unescape(encodeURIComponent(JSON.stringify(p))));
+      const { syncKey, authToken, ...safeExport } = p;
+      return btoa(unescape(encodeURIComponent(JSON.stringify(safeExport))));
     } catch (e) {
       return '';
     }
   }
 
-  mergeProfileData(data) {
+  mergeProfileData(data, authMeta = null) {
     if (!data || !data.id || !data.name) return null;
     const existingIdx = this.profiles.findIndex(p => p.id === data.id);
     if (existingIdx >= 0) {
@@ -214,9 +224,23 @@ class ProfileManager {
       ex.bestMultiDist = Math.max(ex.bestMultiDist || 0, data.bestMultiDist || 0);
       ex.wins = Math.max(ex.wins || 0, data.wins || 0);
       ex.gamesPlayed = Math.max(ex.gamesPlayed || 0, data.gamesPlayed || 0);
-      if (data.syncKey) ex.syncKey = data.syncKey;
+      if (authMeta?.syncKey) ex.syncKey = authMeta.syncKey;
+      if (authMeta?.authToken) ex.authToken = authMeta.authToken;
     } else {
-      this.profiles.push(data);
+      this.profiles.push({
+        id: data.id,
+        name: data.name,
+        charIndex: data.charIndex || 0,
+        bestSingleScore: data.bestSingleScore || 0,
+        bestSingleDist: data.bestSingleDist || 0,
+        bestMultiScore: data.bestMultiScore || 0,
+        bestMultiDist: data.bestMultiDist || 0,
+        wins: data.wins || 0,
+        gamesPlayed: data.gamesPlayed || 0,
+        syncKey: authMeta?.syncKey || '',
+        authToken: authMeta?.authToken || '',
+        createdAt: data.createdAt || Date.now()
+      });
     }
     this.saveProfiles();
     this.setActiveProfile(data.id);
@@ -227,7 +251,7 @@ class ProfileManager {
     try {
       const json = decodeURIComponent(escape(atob(code.trim())));
       const data = JSON.parse(json);
-      return this.mergeProfileData(data);
+      return this.mergeProfileData(data, null);
     } catch (e) {
       return null;
     }
@@ -240,64 +264,122 @@ class ProfileManager {
     return null;
   }
 
-  async cloudSyncSave(syncKey) {
+  async cloudRegister(syncKey, passcode) {
     const base = this.getCloudBaseUrl();
-    if (!base) return { ok: false, error: 'Deploy to Cloudflare Workers for Cloud Sync, or use Copy Sync Code.' };
+    if (!base) return { ok: false, error: 'Deploy to Cloudflare Workers for Cloud Accounts, or use Offline Backup.' };
     const cleanKey = (syncKey || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
-    if (cleanKey.length < 3) return { ok: false, error: 'Sync ID must be at least 3 characters.' };
+    if (cleanKey.length < 3 || cleanKey.length > 16) return { ok: false, error: 'Sync ID must be 3–16 characters.' };
+    if (!passcode || passcode.trim().length < 4) return { ok: false, error: 'Secret PIN must be at least 4 characters.' };
 
     const prof = this.getActiveProfile();
-    prof.syncKey = cleanKey;
-    this.saveProfiles();
+    const { syncKey: _sk, authToken: _at, ...cleanProf } = prof;
 
     try {
-      const res = await fetch(`${base}/api/profile/${encodeURIComponent(cleanKey)}`, {
-        method: 'PUT',
+      const res = await fetch(`${base}/api/profile/${encodeURIComponent(cleanKey)}/register`, {
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ profile: prof, deviceId: this.deviceId })
+        body: JSON.stringify({ profile: cleanProf, passcode: passcode.trim(), deviceId: this.deviceId })
       });
       const data = await res.json();
       if (!res.ok) {
+        return { ok: false, error: data.error || 'Registration failed.' };
+      }
+      const merged = this.mergeProfileData(data.profile, { syncKey: cleanKey, authToken: data.token });
+      return { ok: true, profile: merged };
+    } catch (e) {
+      return { ok: false, error: 'Cloud server unreachable.' };
+    }
+  }
+
+  async cloudLogin(syncKey, passcode) {
+    const base = this.getCloudBaseUrl();
+    if (!base) return { ok: false, error: 'Deploy to Cloudflare Workers for Cloud Accounts, or use Offline Backup.' };
+    const cleanKey = (syncKey || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+    if (cleanKey.length < 3 || cleanKey.length > 16) return { ok: false, error: 'Sync ID must be 3–16 characters.' };
+    if (!passcode || passcode.trim().length < 4) return { ok: false, error: 'Enter your Secret PIN (4+ characters).' };
+
+    try {
+      const res = await fetch(`${base}/api/profile/${encodeURIComponent(cleanKey)}/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passcode: passcode.trim(), deviceId: this.deviceId })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        return { ok: false, error: data.error || 'Invalid Sync ID or PIN.' };
+      }
+      if (data.profile && data.token) {
+        const merged = this.mergeProfileData(data.profile, { syncKey: cleanKey, authToken: data.token });
+        return { ok: true, profile: merged };
+      }
+      return { ok: false, error: 'Invalid server response.' };
+    } catch (e) {
+      return { ok: false, error: 'Cloud server unreachable.' };
+    }
+  }
+
+  async cloudSyncPush(prof = this.getActiveProfile()) {
+    const base = this.getCloudBaseUrl();
+    if (!base || !this.isCloudAuthenticated(prof)) {
+      return { ok: false, error: 'Sign in with your Sync ID & PIN first.' };
+    }
+    const { syncKey, authToken, ...cleanProf } = prof;
+    try {
+      const res = await fetch(`${base}/api/profile/${encodeURIComponent(syncKey)}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${authToken}`
+        },
+        body: JSON.stringify({ profile: cleanProf, deviceId: this.deviceId })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        if (res.status === 401) {
+          prof.authToken = '';
+          this.saveProfiles();
+        }
         return { ok: false, error: data.error || 'Cloud sync failed.' };
       }
-      if (data.profile) this.mergeProfileData(data.profile);
+      if (data.profile) this.mergeProfileData(data.profile, { syncKey, authToken });
       return { ok: true, profile: this.getActiveProfile() };
     } catch (e) {
       return { ok: false, error: 'Cloud server unreachable.' };
     }
   }
 
-  async cloudSyncLoad(syncKey) {
+  async cloudLogout() {
+    const prof = this.getActiveProfile();
     const base = this.getCloudBaseUrl();
-    if (!base) return { ok: false, error: 'Deploy to Cloudflare Workers for Cloud Sync, or use Import Sync Code.' };
-    const cleanKey = (syncKey || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
-    if (cleanKey.length < 3) return { ok: false, error: 'Sync ID must be at least 3 characters.' };
-
-    try {
-      const res = await fetch(`${base}/api/profile/${encodeURIComponent(cleanKey)}?deviceId=${encodeURIComponent(this.deviceId)}`);
-      const data = await res.json();
-      if (!res.ok) {
-        return { ok: false, error: data.error || 'Profile not found.' };
-      }
-      if (data.profile) {
-        data.profile.syncKey = cleanKey;
-        const merged = this.mergeProfileData(data.profile);
-        return { ok: true, profile: merged };
-      }
-      return { ok: false, error: 'Empty profile data.' };
-    } catch (e) {
-      return { ok: false, error: 'Cloud server unreachable.' };
+    if (prof && prof.syncKey && prof.authToken && base) {
+      try {
+        await fetch(`${base}/api/profile/${encodeURIComponent(prof.syncKey)}/logout`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${prof.authToken}`
+          }
+        });
+      } catch (e) {}
+    }
+    if (prof) {
+      prof.syncKey = '';
+      prof.authToken = '';
+      this.saveProfiles();
     }
   }
 
   async setCloudGameplayLock(locked) {
     const prof = this.getActiveProfile();
     const base = this.getCloudBaseUrl();
-    if (!prof || !prof.syncKey || !base) return;
+    if (!this.isCloudAuthenticated(prof) || !base) return;
     try {
       await fetch(`${base}/api/profile/${encodeURIComponent(prof.syncKey)}/${locked ? 'lock' : 'unlock'}`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${prof.authToken}`
+        },
         body: JSON.stringify({ deviceId: this.deviceId })
       });
     } catch (e) {}
@@ -675,7 +757,7 @@ class MultiplayerManager {
   handleMessage(msg) {
     if (!msg || msg.room !== this.roomCode) return;
     const myId = this.pm.getActiveProfile().id;
-    if (msg.sender === myId && msg.dev === this.pm.deviceId) return;
+    if (msg.sender === myId && (!msg.dev || msg.dev === this.pm.deviceId)) return;
 
     if (msg.t === 'JOIN_REQ' && this.isHost) {
       const p = msg.prof;

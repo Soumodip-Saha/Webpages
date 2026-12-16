@@ -755,6 +755,7 @@ class Game {
     if (this.state !== 'PAUSED') return;
     this.pauseModal.classList.add('hidden');
     this.state = 'PLAYING';
+    if (this.profileMgr) this.profileMgr.setCloudGameplayLock(true);
     if (this.touchControlsEl) this.touchControlsEl.classList.remove('hidden');
     this.lastTime = performance.now();
     window.audioEngine.startMusic();
@@ -859,42 +860,63 @@ class Game {
       }
     });
 
-    const btnCloudSave = document.getElementById('btn-cloud-save');
-    const btnCloudLoad = document.getElementById('btn-cloud-load');
-    if (btnCloudSave) {
-      btnCloudSave.addEventListener('click', async (e) => {
+    const btnCloudRegister = document.getElementById('btn-cloud-register');
+    const btnCloudLogin = document.getElementById('btn-cloud-login');
+    const btnCloudLogout = document.getElementById('btn-cloud-logout');
+
+    if (btnCloudRegister) {
+      btnCloudRegister.addEventListener('click', async (e) => {
         e.stopPropagation();
         const key = document.getElementById('cloud-sync-id-input').value.trim();
+        const pin = document.getElementById('cloud-pin-input').value.trim();
         const msgEl = document.getElementById('profile-sync-msg');
-        msgEl.textContent = 'Syncing to cloud...';
-        const res = await this.profileMgr.cloudSyncSave(key);
-        msgEl.textContent = res.ok ? `☁️ Saved profile ${res.profile.name} (${res.profile.syncKey})!` : res.error;
-        if (res.ok) this.renderProfilesModal();
-      });
-    }
-    if (btnCloudLoad) {
-      btnCloudLoad.addEventListener('click', async (e) => {
-        e.stopPropagation();
-        const msgEl = document.getElementById('profile-sync-msg');
-        if (this.state === 'PLAYING' || this.state === 'PAUSED') {
-          msgEl.textContent = 'Switching device/profile during gameplay is not allowed.';
-          return;
-        }
-        const key = document.getElementById('cloud-sync-id-input').value.trim();
-        msgEl.textContent = 'Loading from cloud...';
-        const res = await this.profileMgr.cloudSyncLoad(key);
+        msgEl.textContent = 'Registering private cloud account...';
+        const res = await this.profileMgr.cloudRegister(key, pin);
         if (res.ok) {
-          this.player.setCharacter(res.profile.charIndex || 0);
-          this.updatePilotUI();
-          this.updateDashboardUI();
+          document.getElementById('cloud-pin-input').value = '';
           this.renderProfilesModal();
-          msgEl.textContent = `☁️ Loaded & merged ${res.profile.name}!`;
+          msgEl.textContent = `🔐 Account ${res.profile.syncKey} registered & synced privately!`;
         } else {
-          msgEl.textContent = res.error;
+          msgEl.textContent = `⚠️ ${res.error}`;
         }
       });
     }
 
+    if (btnCloudLogin) {
+      btnCloudLogin.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const msgEl = document.getElementById('profile-sync-msg');
+        if (this.state === 'PLAYING' || this.state === 'PAUSED') {
+          msgEl.textContent = 'Switching account during gameplay is not allowed.';
+          return;
+        }
+        const key = document.getElementById('cloud-sync-id-input').value.trim();
+        const pin = document.getElementById('cloud-pin-input').value.trim();
+        msgEl.textContent = 'Authenticating...';
+        const res = await this.profileMgr.cloudLogin(key, pin);
+        if (res.ok) {
+          document.getElementById('cloud-pin-input').value = '';
+          this.player.setCharacter(res.profile.charIndex || 0);
+          this.updatePilotUI();
+          this.updateDashboardUI();
+          this.populateCharacterModal();
+          this.renderProfilesModal();
+          msgEl.textContent = `🔑 Signed in as ${res.profile.name} (${res.profile.syncKey})!`;
+        } else {
+          msgEl.textContent = `⚠️ ${res.error}`;
+        }
+      });
+    }
+
+    if (btnCloudLogout) {
+      btnCloudLogout.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const msgEl = document.getElementById('profile-sync-msg');
+        await this.profileMgr.cloudLogout();
+        this.renderProfilesModal();
+        msgEl.textContent = '🚪 Signed out of cloud session on this device.';
+      });
+    }
 
     this.btnLeaderboard.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -995,18 +1017,31 @@ class Game {
   renderProfilesModal() {
     const listEl = document.getElementById('profile-list');
     const inputEl = document.getElementById('pilot-name-input');
+    const statusEl = document.getElementById('cloud-auth-status');
+    const logoutBtn = document.getElementById('btn-cloud-logout');
+    const syncInput = document.getElementById('cloud-sync-id-input');
     const active = this.profileMgr.getActiveProfile();
     inputEl.value = active.name;
     listEl.innerHTML = '';
 
+    const isAuthed = this.profileMgr.isCloudAuthenticated(active);
+    if (statusEl) {
+      statusEl.innerHTML = isAuthed
+        ? `🔒 SIGNED IN TO PRIVATE ACCOUNT: <strong>${escapeHtml(active.syncKey)}</strong>`
+        : '📴 LOCAL OFFLINE PROFILE (Register or Sign In below to sync privately across devices)';
+    }
+    if (logoutBtn) logoutBtn.style.display = isAuthed ? 'inline-flex' : 'none';
+    if (syncInput && isAuthed) syncInput.value = active.syncKey;
+
     this.profileMgr.profiles.forEach((p) => {
       const isAct = p.id === active.id;
+      const pAuthed = this.profileMgr.isCloudAuthenticated(p);
       const row = document.createElement('div');
       row.className = `profile-item ${isAct ? 'active' : ''}`;
       row.innerHTML = `
         <div>
           <strong style="font-family: var(--font-display); color: ${isAct ? '#ffe600' : '#fff'}; font-size: 13px;">
-            ${isAct ? '★ ' : ''}${p.name}
+            ${isAct ? '★ ' : ''}${escapeHtml(p.name)} ${pAuthed ? '<span style="font-size:10px; color:#00ff66;">[CLOUD]</span>' : ''}
           </strong>
           <div class="profile-scores">
             Solo Best: <strong>${p.bestSingleScore || 0}</strong> (${p.bestSingleDist || 0}m) •
@@ -1015,7 +1050,7 @@ class Game {
         </div>
         <div style="display:flex; gap:6px;">
           ${this.profileMgr.profiles.length > 1
-            ? `<button class="mini-btn" data-del="${p.id}" title="Delete Profile" style="color:#ff0077;">🗑️</button>`
+            ? `<button class="mini-btn" data-del="${escapeHtml(p.id)}" title="Delete Profile" style="color:#ff0077;">🗑️</button>`
             : ''}
         </div>
       `;
