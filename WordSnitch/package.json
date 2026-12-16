@@ -1,0 +1,14 @@
+{
+  "name": "wordsnitch-game",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "WordSnitch — Ultra-low-data real-time multiplayer secret-word chat party game with 24 AI bots, powered by Cloudflare Workers & Durable Objects.",
+  "private": true,
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^3.99.0"
+  }
+}
