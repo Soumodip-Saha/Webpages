@@ -13,3 +13,5 @@ LexiVault : https://lexivault-pwa.soumodipsaha8e.workers.dev/
 B Tree Visualizer : https://orange-queen-cb60.soumodipsaha8e.workers.dev/
 
 B+ Tree Visualizer : https://still-king-6dce.soumodipsaha8e.workers.dev/
+
+WordSnitch (Game) : https://wordsnitch.soumodipsaha8e.workers.dev/
