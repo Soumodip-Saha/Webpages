@@ -1,0 +1,23 @@
+name = "cyberdash"
+main = "src/worker.js"
+compatibility_date = "2025-01-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[[durable_objects.bindings]]
+name = "GAME_ROOMS"
+class_name = "GameRoom"
+
+[[durable_objects.bindings]]
+name = "PROFILE_STORE"
+class_name = "ProfileStore"
+
+[[durable_objects.bindings]]
+name = "LEADERBOARD_STORE"
+class_name = "LeaderboardStore"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["GameRoom", "ProfileStore", "LeaderboardStore"]
