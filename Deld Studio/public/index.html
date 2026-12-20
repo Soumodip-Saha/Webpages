@@ -1,0 +1,1983 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
+  <title>DELD Studio Pro — Infinite Horizontal IC Workbench</title>
+  <style>
+    :root {
+      --bg-app: #0b111e;
+      --bg-panel: #101828;
+      --bg-card: #162033;
+      --bg-card-hover: #1d2b44;
+      --border: #24324a;
+      --border-strong: #374b6c;
+      --text-main: #e6edf7;
+      --text-muted: #93a4bd;
+      --text-dim: #62738c;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --high: #ff5252;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --header-h: 52px;
+      --shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
+    }
+
+    
+    html[data-theme="light"] {
+      --bg-app: #f3f6fb;
+      --bg-panel: #ffffff;
+      --bg-card: #f8fafc;
+      --bg-card-hover: #eef4fb;
+      --border: #d5dfec;
+      --border-strong: #b6c6db;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --text-dim: #64748b;
+      --accent: #0284c7;
+      --accent-soft: rgba(2, 132, 199, 0.12);
+      --high: #dc2626;
+      --ok: #16a34a;
+      --warn: #d97706;
+      --danger: #dc2626;
+      --shadow: 0 12px 28px rgba(15, 23, 42, 0.12);
+    }
+    html[data-theme="light"] .topbar { background: rgba(255, 255, 255, 0.96); }
+    html[data-theme="light"] .viewport { background-color: #f3f6fb; background-image: radial-gradient(#cbd5e1 1px, transparent 1px); background-size: 24px 24px; }
+    html[data-theme="light"] .ic-body, html[data-theme="light"] .node { color: #0f172a; }
+    html[data-theme="light"] .dock, html[data-theme="light"] .hud, html[data-theme="light"] .modal { background: rgba(255, 255, 255, 0.96); border-color: var(--border); color: var(--text-main); }
+    html[data-theme="light"] .canvas-hud, html[data-theme="light"] .bottom-dock { background: rgba(255, 255, 255, 0.94); border-color: var(--border); }
+    html[data-theme="light"] .empty-hint { background: rgba(255, 255, 255, 0.92); color: var(--text-muted); }
+    html[data-theme="light"] .badge.model { background: rgba(14, 165, 233, 0.12); color: #0369a1; }
+    .badge.model { background: rgba(56, 189, 248, 0.14); color: #7dd3fc; }
+    .badge.oc { background: rgba(245, 158, 11, 0.16); color: #fbbf24; }
+    html[data-theme="light"] .badge.oc { color: #b45309; }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: var(--bg-app); color: var(--text-main);
+      font-family: var(--font-sans); -webkit-tap-highlight-color: transparent;
+    }
+
+    .app { display: flex; flex-direction: column; width: 100%; height: 100dvh; }
+
+    /* Top Bar */
+    .topbar {
+      height: var(--header-h); min-height: var(--header-h);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 0 12px; background: rgba(16, 24, 40, 0.96);
+      border-bottom: 1px solid var(--border); z-index: 40;
+    }
+    .brand { display: flex; align-items: center; gap: 9px; flex-shrink: 0; }
+    .brand-mark {
+      width: 28px; height: 28px; border-radius: 7px;
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      display: grid; place-items: center; font-weight: 800; font-size: 12px;
+      color: #fff; font-family: var(--font-mono);
+    }
+    .brand-name { font-size: 13.5px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; }
+    .brand-meta { font-size: 10px; color: var(--text-muted); font-family: var(--font-mono); white-space: nowrap; }
+
+    .tgroup { display: flex; align-items: center; gap: 5px; overflow-x: auto; scrollbar-width: none; }
+    .tgroup::-webkit-scrollbar { display: none; }
+    .sep { width: 1px; height: 18px; background: var(--border); margin: 0 2px; flex-shrink: 0; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      height: 31px; padding: 0 10px; border-radius: 7px;
+      border: 1px solid var(--border); background: var(--bg-card);
+      color: var(--text-main); font-size: 11.5px; font-weight: 600;
+      cursor: pointer; white-space: nowrap; user-select: none;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    .btn:hover { background: var(--bg-card-hover); border-color: var(--border-strong); }
+    .btn:disabled { opacity: 0.38; cursor: not-allowed; }
+    .btn.active { background: var(--accent-soft); border-color: var(--accent); color: #7dd3fc; }
+    .btn.icon { width: 31px; padding: 0; }
+    .btn.sm { height: 26px; padding: 0 8px; font-size: 11px; border-radius: 6px; }
+    .btn.primary { background: #0284c7; border-color: #38bdf8; color: #fff; }
+    .btn.primary:hover { background: #0369a1; }
+    .btn.warn { color: #fde68a; }
+    .btn.warn:hover { border-color: var(--warn); background: rgba(245, 158, 11, 0.14); }
+    .btn.danger { color: #fca5a5; }
+    .btn.danger:hover { border-color: var(--danger); background: rgba(239, 68, 68, 0.16); }
+    .btn.pwr-on { background: rgba(34,197,94,0.16); border-color: #22c55e; color: #86efac; }
+    .btn.pwr-off { background: rgba(239,68,68,0.14); border-color: #ef4444; color: #fca5a5; }
+
+    /* Workspace */
+    .workspace { flex: 1; display: flex; min-height: 0; position: relative; }
+
+    .sidebar {
+      width: 326px; min-width: 326px;
+      background: var(--bg-panel); border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; z-index: 30;
+      transition: transform 0.2s ease, margin-left 0.2s ease;
+    }
+    .sidebar.collapsed { margin-left: -326px; }
+    .stabs {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      border-bottom: 1px solid var(--border); background: #0d1423;
+    }
+    .stab {
+      padding: 10px 4px; font-size: 11px; font-weight: 600;
+      color: var(--text-muted); background: transparent; border: none;
+      border-bottom: 2px solid transparent; cursor: pointer;
+    }
+    .stab:hover { color: var(--text-main); }
+    .stab.active { color: var(--accent); border-bottom-color: var(--accent); background: rgba(56,189,248,0.05); }
+    .sbody { flex: 1; overflow-y: auto; padding: 11px; display: flex; flex-direction: column; gap: 9px; }
+
+    .input, .select {
+      width: 100%; height: 32px; padding: 0 9px;
+      border-radius: 7px; border: 1px solid var(--border);
+      background: var(--bg-app); color: var(--text-main);
+      font-size: 11.5px; font-family: inherit; outline: none;
+    }
+    .input:focus, .select:focus { border-color: var(--accent); }
+    .filter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .filter-lbl { font-size: 9px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-dim); margin-bottom: 2px; }
+
+    .card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 9px; padding: 9px 10px;
+      display: flex; flex-direction: column; gap: 5px;
+    }
+    .card:hover { border-color: var(--border-strong); background: var(--bg-card-hover); }
+    .card-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .ic-id { font-family: var(--font-mono); font-size: 12px; font-weight: 700; color: #7dd3fc; }
+    .badges { display: flex; flex-wrap: wrap; gap: 3px; }
+    .badge {
+      font-family: var(--font-mono); font-size: 8.5px; padding: 1.5px 5px;
+      border-radius: 4px; background: #0b1220; border: 1px solid var(--border); color: var(--text-muted);
+    }
+    .badge.sig-analog { color: #fde68a; border-color: rgba(245,158,11,0.45); }
+    .badge.sig-mixed { color: #d8b4fe; border-color: rgba(192,132,252,0.45); }
+    .badge.sig-digital { color: #7dd3fc; border-color: rgba(56,189,248,0.4); }
+    .badge.pkg { color: #86efac; border-color: rgba(34,197,94,0.35); }
+    .ic-title { font-size: 11.5px; font-weight: 600; line-height: 1.3; }
+    .ic-desc { font-size: 10.5px; color: var(--text-muted); line-height: 1.35; }
+    .ic-btns { display: flex; gap: 6px; margin-top: 2px; }
+
+    /* Infinite Canvas */
+    .viewport {
+      flex: 1; position: relative; overflow: hidden;
+      background-color: #0b111e;
+      background-image: radial-gradient(rgba(148, 163, 184, 0.2) 1.1px, transparent 1.1px);
+      background-size: 28px 28px;
+      touch-action: none;
+      cursor: grab;
+    }
+    .viewport.wire-cursor { cursor: crosshair; }
+    .viewport.cut-cursor { cursor: not-allowed; }
+    .viewport.grabbing { cursor: grabbing; }
+    .world-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; display: block; }
+
+    .empty-hint {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      text-align: center; pointer-events: none; color: var(--text-dim); max-width: 340px;
+      padding: 16px;
+    }
+    .empty-hint h3 { margin: 0 0 6px; font-size: 14px; color: var(--text-muted); font-weight: 600; }
+    .empty-hint p { margin: 0; font-size: 11.5px; line-height: 1.5; }
+
+    .pin-hit { cursor: crosshair; }
+    .pin-hit:hover .pin-ring { stroke: #38bdf8; stroke-width: 2.5; }
+    .node-drag { cursor: move; }
+    .sw-hit { cursor: pointer; }
+    .wire-path { fill: none; stroke-linecap: round; }
+    .wire-hit { fill: none; stroke: transparent; stroke-width: 14; cursor: pointer; }
+    .wire-hit:hover + .wire-path { stroke-width: 6 !important; filter: drop-shadow(0 0 5px rgba(255,255,255,0.45)); }
+    .wire-conflict { stroke-dasharray: 8 5; animation: dashMove 0.55s linear infinite; }
+    @keyframes dashMove { to { stroke-dashoffset: -13; } }
+
+    .zoom-stack { position: absolute; top: 12px; right: 12px; display: flex; flex-direction: column; gap: 5px; z-index: 25; }
+    .top-banner {
+      position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+      padding: 6px 14px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+      display: none; align-items: center; gap: 8px; z-index: 26;
+      backdrop-filter: blur(8px); box-shadow: var(--shadow);
+      max-width: calc(100% - 110px); text-align: center;
+    }
+    .top-banner.show { display: inline-flex; }
+    .top-banner.wiring { background: rgba(2,132,199,0.92); border: 1px solid #7dd3fc; color: #fff; }
+    .top-banner.conflict { background: rgba(185,28,28,0.94); border: 1px solid #fca5a5; color: #fff; }
+
+    .bottom-dock {
+      position: absolute; left: 12px; right: 12px; bottom: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 8px; pointer-events: none; z-index: 25;
+    }
+    .pill {
+      pointer-events: auto; display: flex; align-items: center; gap: 5px;
+      padding: 5px 9px; border-radius: 999px;
+      background: rgba(16, 24, 40, 0.92); border: 1px solid var(--border-strong);
+      backdrop-filter: blur(10px); box-shadow: var(--shadow);
+      font-size: 11px; overflow-x: auto; max-width: 100%; scrollbar-width: none;
+    }
+    .pill::-webkit-scrollbar { display: none; }
+    .cdot { width: 16px; height: 16px; border-radius: 999px; border: 2px solid transparent; cursor: pointer; flex-shrink: 0; }
+    .cdot.active { border-color: #fff; transform: scale(1.18); }
+    .sdot { width: 8px; height: 8px; border-radius: 999px; background: var(--text-dim); flex-shrink: 0; }
+    .sdot.ok { background: var(--ok); box-shadow: 0 0 8px rgba(34,197,94,0.75); }
+    .sdot.warn { background: var(--warn); }
+    .sdot.err { background: var(--danger); box-shadow: 0 0 8px rgba(239,68,68,0.85); }
+
+    .tt-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; background: #0b1220; }
+    table.tt { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 11px; }
+    .tt th, .tt td { padding: 5px 7px; text-align: center; border-bottom: 1px solid rgba(36,50,74,0.7); white-space: nowrap; }
+    .tt th { background: #162033; color: #cbd5e1; position: sticky; top: 0; }
+    .tt tr.live td { background: rgba(56,189,248,0.16); color: #e0f2fe; font-weight: 700; }
+    .v1 { color: #fca5a5; font-weight: 700; }
+    .v0 { color: #64748b; }
+
+    .stat { background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 11.5px; }
+    .stat-lbl { font-size: 9.5px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .stat-val { font-family: var(--font-mono); font-size: 12px; color: #7dd3fc; margin-top: 3px; word-break: break-word; }
+
+    .kmap { display: grid; gap: 3px; font-family: var(--font-mono); font-size: 11px; }
+    .kcell {
+      aspect-ratio: 1.3; min-height: 30px; display: grid; place-items: center;
+      border-radius: 6px; border: 1px solid var(--border); background: #0b1220;
+      color: var(--text-muted); cursor: pointer; font-weight: 700; position: relative;
+    }
+    .kcell.on { background: rgba(239,68,68,0.24); border-color: #f87171; color: #fecaca; }
+    .kcell.dc { background: rgba(245,158,11,0.2); border-color: #fbbf24; color: #fde68a; }
+    .khdr { display: grid; place-items: center; font-size: 10px; color: var(--text-muted); font-weight: 700; }
+    .kidx { position: absolute; right: 3px; bottom: 1px; font-size: 8px; color: rgba(148,163,184,0.65); }
+
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(2,6,23,0.72);
+      backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center;
+      padding: 16px; z-index: 80;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      width: min(680px, 100%); max-height: 86dvh;
+      background: var(--bg-panel); border: 1px solid var(--border-strong);
+      border-radius: 13px; box-shadow: var(--shadow); display: flex; flex-direction: column; overflow: hidden;
+    }
+    .modal-h { display: flex; align-items: center; justify-content: space-between; padding: 11px 15px; border-bottom: 1px solid var(--border); background: #0d1423; }
+    .modal-b { padding: 14px 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 11px; }
+
+    .toasts { position: fixed; top: 64px; right: 14px; display: flex; flex-direction: column; gap: 7px; z-index: 95; pointer-events: none; }
+    .toast {
+      padding: 8px 12px; border-radius: 8px; background: rgba(16,24,40,0.96);
+      border: 1px solid var(--border-strong); color: var(--text-main); font-size: 12px;
+      box-shadow: var(--shadow); max-width: 300px;
+    }
+    .toast.ok { border-color: var(--ok); }
+    .toast.warn { border-color: var(--warn); }
+    .toast.err { border-color: var(--danger); }
+
+    .scrim { display: none; position: fixed; inset: var(--header-h) 0 0 0; background: rgba(2,6,23,0.55); z-index: 29; }
+    @media (max-width: 860px) {
+      .brand-meta, .hide-sm { display: none; }
+      .sidebar {
+        position: fixed; top: var(--header-h); bottom: 0; left: 0;
+        width: min(326px, 88vw); min-width: 0; margin-left: 0 !important;
+        transform: translateX(-100%); box-shadow: var(--shadow);
+      }
+      .sidebar.open { transform: translateX(0); }
+      .scrim.show { display: block; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <button type="button" class="btn icon" id="btnSidebar" title="Toggle Panel">☰</button>
+      <div class="brand-mark">DL</div>
+      <div>
+        <div class="brand-name">DELD Studio Pro</div>
+        <div class="brand-meta" id="brandMeta">Infinite Horizontal Workbench</div>
+      </div>
+    </div>
+
+    <div class="tgroup">
+      <button type="button" class="btn pwr-on" id="btnPower" title="Master Power">⏻ <span class="hide-sm">ON</span></button>
+      <div class="sep"></div>
+      <button type="button" class="btn active" id="btnWire" title="Wire Mode">🔌 <span class="hide-sm">Wire</span></button>
+      <button type="button" class="btn" id="btnPan" title="Move / Pan">✋ <span class="hide-sm">Move</span></button>
+      <button type="button" class="btn" id="btnCut" title="Delete Single Wire">✂ <span class="hide-sm">Cut Wire</span></button>
+      <button type="button" class="btn warn" id="btnClearWires" title="Delete All Wires (keep components)">〰 <span class="hide-sm">Del Wires</span></button>
+      <div class="sep"></div>
+      <button type="button" class="btn active" id="btnGlow" title="Signal Glow">⚡</button>
+      <button type="button" class="btn icon" id="btnTheme" title="Toggle Light / Dark Theme">☀</button>
+      <button type="button" class="btn icon" id="btnUndo" title="Undo (Ctrl+Z)">↶</button>
+      <button type="button" class="btn icon" id="btnRedo" title="Redo (Ctrl+Y)">↷</button>
+      <div class="sep"></div>
+      <button type="button" class="btn" id="btnFile" title="Export / Import / Share">📤 <span class="hide-sm">Share</span></button>
+      <button type="button" class="btn icon danger" id="btnClear" title="Clear Working Area">🗑</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <div class="scrim" id="scrim"></div>
+
+    <aside class="sidebar" id="sidebar">
+      <div class="stabs">
+        <button type="button" class="stab active" data-tab="ics" id="tabIcsBtn">ICs</button>
+        <button type="button" class="stab" data-tab="saved">Saved</button>
+        <button type="button" class="stab" data-tab="truth">Truth</button>
+        <button type="button" class="stab" data-tab="suite">K-Map</button>
+      </div>
+      <div class="sbody" id="sbody"></div>
+    </aside>
+
+    <main class="viewport wire-cursor" id="viewport">
+      <div class="top-banner" id="banner"></div>
+
+      <div class="empty-hint" id="emptyHint">
+        <h3>Clean Infinite Workbench</h3>
+        <p>Add ICs from the left panel and place unlimited <strong>Switches, LEDs, 7-Seg, Clocks, +5V</strong>, and <strong>GND</strong> from the dock below. Every IC requires proper <strong>VCC &amp; GND</strong> wiring to operate. Use <strong>↻</strong> on any component to rotate it.</p>
+      </div>
+
+      <div class="zoom-stack">
+        <button type="button" class="btn icon" id="btnZoomIn" title="Zoom In">+</button>
+        <button type="button" class="btn icon" id="btnZoomOut" title="Zoom Out">−</button>
+        <button type="button" class="btn icon" id="btnFit" title="Fit All Nodes">⊡</button>
+      </div>
+
+      <svg class="world-svg" id="worldSvg" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <filter id="glowHi" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="2.8" result="b" />
+            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+          <filter id="glowLed" x="-60%" y="-60%" width="220%" height="220%">
+            <feGaussianBlur stdDeviation="4.5" result="b" />
+            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+        <g id="worldGroup">
+          <g id="layerWires"></g>
+          <g id="layerNodes"></g>
+          <g id="layerPreview"></g>
+        </g>
+      </svg>
+
+      <div class="bottom-dock">
+        <div class="pill" id="addDock">
+          <button type="button" class="btn sm" id="addSwBtn">+ Switch</button>
+          <button type="button" class="btn sm" id="addLedBtn">+ LED</button>
+          <button type="button" class="btn sm" id="addDspBtn">+ 7-Seg</button>
+          <button type="button" class="btn sm" id="addClkBtn">+ Clock</button>
+          <button type="button" class="btn sm" id="addVccBtn">+ 5V</button>
+          <button type="button" class="btn sm" id="addGndBtn">+ GND</button>
+          <div class="sep"></div>
+          <div id="palette" style="display:flex;align-items:center;gap:4px;"></div>
+        </div>
+        <div class="pill">
+          <span class="sdot ok" id="sdot"></span>
+          <span id="stext">Ready</span>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- Datasheet Modal -->
+<div class="modal-bg" id="dsModal">
+  <div class="modal">
+    <div class="modal-h">
+      <div style="font-size:13.5px;font-weight:700;" id="dsTitle">Datasheet</div>
+      <button type="button" class="btn sm" id="dsClose">Close</button>
+    </div>
+    <div class="modal-b" id="dsBody"></div>
+  </div>
+</div>
+
+<!-- Export / Import / Share Modal -->
+<div class="modal-bg" id="fileModal">
+  <div class="modal" style="width:min(440px,100%)">
+    <div class="modal-h">
+      <div style="font-size:13.5px;font-weight:700;">Export, Import &amp; Share</div>
+      <button type="button" class="btn sm" id="fileClose">Close</button>
+    </div>
+    <div class="modal-b">
+      <div style="font-size:12px;color:var(--text-muted);">Name and store circuits locally inside the <strong>Saved</strong> sidebar tab, or export/share them below.</div>
+      <div style="display:flex;flex-wrap:wrap;gap:7px;">
+        <button type="button" class="btn primary" id="btnExport">Export .json</button>
+        <button type="button" class="btn" id="btnImport">Import .json</button>
+        <input type="file" id="importInput" accept=".json,application/json" style="display:none" />
+        <button type="button" class="btn" id="btnShare">Copy Share Link</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Confirm Modal -->
+<div class="modal-bg" id="confirmModal">
+  <div class="modal" style="width:min(360px,100%)">
+    <div class="modal-h">
+      <div style="font-size:13.5px;font-weight:700;" id="cTitle">Confirm</div>
+      <button type="button" class="btn sm" id="cCancel">Cancel</button>
+    </div>
+    <div class="modal-b">
+      <div style="font-size:12.5px;color:var(--text-muted);line-height:1.45;" id="cMsg"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button type="button" class="btn" id="cCancel2">Cancel</button>
+        <button type="button" class="btn danger" id="cOk">Confirm</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const WIRE_COLORS = ['#38bdf8','#f97316','#22c55e','#facc15','#c084fc','#f43f5e','#e2e8f0','#2dd4bf'];
+  const el = (tag, attrs = {}, parent = null) => {
+    const n = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
+    if (parent) parent.appendChild(n);
+    return n;
+  };
+  const gP = (i, d = 0) => (i === undefined ? d : (i ? 1 : 0));
+  const safeGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+  const safeSet = (k, v) => { try { localStorage.setItem(k, v); return true; } catch { return false; } };
+
+  function toast(msg, kind = 'ok') {
+    const b = document.getElementById('toasts');
+    const t = document.createElement('div');
+    t.className = `toast ${kind}`;
+    t.textContent = msg;
+    b.appendChild(t);
+    setTimeout(() => { t.style.opacity = '0'; t.style.transition = 'opacity 0.25s'; }, 2200);
+    setTimeout(() => t.remove(), 2500);
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => toast('Copied to clipboard'), () => fallbackCopy(text));
+    } else fallbackCopy(text);
+  }
+  function fallbackCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); toast('Copied to clipboard'); } catch { toast('Copy failed', 'warn'); }
+    ta.remove();
+  }
+
+  function makePinout(pins, map) {
+    const out = {};
+    for (let p = 1; p <= pins; p++) out[p] = map[p] || { name:'NC', type:'nc' };
+    return out;
+  }
+
+  const BCD_SEG = {
+    0:{a:1,b:1,c:1,d:1,e:1,f:1,g:0}, 1:{a:0,b:1,c:1,d:0,e:0,f:0,g:0},
+    2:{a:1,b:1,c:0,d:1,e:1,f:0,g:1}, 3:{a:1,b:1,c:1,d:1,e:0,f:0,g:1},
+    4:{a:0,b:1,c:1,d:0,e:0,f:1,g:1}, 5:{a:1,b:0,c:1,d:1,e:0,f:1,g:1},
+    6:{a:1,b:0,c:1,d:1,e:1,f:1,g:1}, 7:{a:1,b:1,c:1,d:0,e:0,f:0,g:0},
+    8:{a:1,b:1,c:1,d:1,e:1,f:1,g:1}, 9:{a:1,b:1,c:1,d:1,e:0,f:1,g:1},
+    10:{a:1,b:1,c:1,d:0,e:1,f:1,g:1}, 11:{a:0,b:0,c:1,d:1,e:1,f:1,g:1},
+    12:{a:1,b:0,c:0,d:1,e:1,f:1,g:0}, 13:{a:0,b:1,c:1,d:1,e:1,f:0,g:1},
+    14:{a:1,b:0,c:0,d:1,e:1,f:1,g:1}, 15:{a:1,b:0,c:0,d:0,e:1,f:1,g:1}
+  };
+
+  // =========================================================================
+  // 1. FULL IC LIBRARY WITH SIGNAL TYPE, INTEGRATION SCALE, FUNCTION & PACKAGE
+  // =========================================================================
+  const Q2_14 = makePinout(14, { 1:{name:'1A',type:'input'},2:{name:'1B',type:'input'},3:{name:'1Y',type:'output'},4:{name:'2A',type:'input'},5:{name:'2B',type:'input'},6:{name:'2Y',type:'output'},7:{name:'GND',type:'gnd'},8:{name:'3Y',type:'output'},9:{name:'3A',type:'input'},10:{name:'3B',type:'input'},11:{name:'4Y',type:'output'},12:{name:'4A',type:'input'},13:{name:'4B',type:'input'},14:{name:'VCC',type:'vcc'} });
+  const simQ2 = (fn) => (i) => ({ 3:fn(gP(i[1]),gP(i[2])), 6:fn(gP(i[4]),gP(i[5])), 8:fn(gP(i[9]),gP(i[10])), 11:fn(gP(i[12]),gP(i[13])) });
+  const QNOR_14 = makePinout(14, { 1:{name:'1Y',type:'output'},2:{name:'1A',type:'input'},3:{name:'1B',type:'input'},4:{name:'2Y',type:'output'},5:{name:'2A',type:'input'},6:{name:'2B',type:'input'},7:{name:'GND',type:'gnd'},8:{name:'3A',type:'input'},9:{name:'3B',type:'input'},10:{name:'3Y',type:'output'},11:{name:'4A',type:'input'},12:{name:'4B',type:'input'},13:{name:'4Y',type:'output'},14:{name:'VCC',type:'vcc'} });
+  const HEX_NOT_14 = makePinout(14, { 1:{name:'1A',type:'input'},2:{name:'1Y',type:'output'},3:{name:'2A',type:'input'},4:{name:'2Y',type:'output'},5:{name:'3A',type:'input'},6:{name:'3Y',type:'output'},7:{name:'GND',type:'gnd'},8:{name:'4Y',type:'output'},9:{name:'4A',type:'input'},10:{name:'5Y',type:'output'},11:{name:'5A',type:'input'},12:{name:'6Y',type:'output'},13:{name:'6A',type:'input'},14:{name:'VCC',type:'vcc'} });
+  const simNOT = (i) => ({ 2:gP(i[1])?0:1, 4:gP(i[3])?0:1, 6:gP(i[5])?0:1, 8:gP(i[9])?0:1, 10:gP(i[11])?0:1, 12:gP(i[13])?0:1 });
+  const T3_14 = makePinout(14, { 1:{name:'1A',type:'input'},2:{name:'1B',type:'input'},3:{name:'2A',type:'input'},4:{name:'2B',type:'input'},5:{name:'2C',type:'input'},6:{name:'2Y',type:'output'},7:{name:'GND',type:'gnd'},8:{name:'3Y',type:'output'},9:{name:'3A',type:'input'},10:{name:'3B',type:'input'},11:{name:'3C',type:'input'},12:{name:'1Y',type:'output'},13:{name:'1C',type:'input'},14:{name:'VCC',type:'vcc'} });
+  const simT3 = (fn) => (i) => ({ 12:fn(gP(i[1]),gP(i[2]),gP(i[13])), 6:fn(gP(i[3]),gP(i[4]),gP(i[5])), 8:fn(gP(i[9]),gP(i[10]),gP(i[11])) });
+  const D4_14 = makePinout(14, { 1:{name:'1A',type:'input'},2:{name:'1B',type:'input'},4:{name:'1C',type:'input'},5:{name:'1D',type:'input'},6:{name:'1Y',type:'output'},7:{name:'GND',type:'gnd'},8:{name:'2Y',type:'output'},9:{name:'2A',type:'input'},10:{name:'2B',type:'input'},12:{name:'2C',type:'input'},13:{name:'2D',type:'input'},14:{name:'VCC',type:'vcc'} });
+  const simD4 = (fn) => (i) => ({ 6:fn(gP(i[1]),gP(i[2]),gP(i[4]),gP(i[5])), 8:fn(gP(i[9]),gP(i[10]),gP(i[12]),gP(i[13])) });
+  const CMOS_Q2 = makePinout(14, { 1:{name:'1A',type:'input'},2:{name:'1B',type:'input'},3:{name:'1Y',type:'output'},4:{name:'2Y',type:'output'},5:{name:'2A',type:'input'},6:{name:'2B',type:'input'},7:{name:'VSS',type:'gnd'},8:{name:'3A',type:'input'},9:{name:'3B',type:'input'},10:{name:'3Y',type:'output'},11:{name:'4Y',type:'output'},12:{name:'4A',type:'input'},13:{name:'4B',type:'input'},14:{name:'VDD',type:'vcc'} });
+  const simCQ2 = (fn) => (i) => ({ 3:fn(gP(i[1]),gP(i[2])), 4:fn(gP(i[5]),gP(i[6])), 10:fn(gP(i[8]),gP(i[9])), 11:fn(gP(i[12]),gP(i[13])) });
+
+  const IC_LIBRARY = {
+    // --- DIGITAL / SSI GATES (TTL) ---
+    '74LS00': { id:'74LS00', name:'Quad 2-Input NAND', signal:'Digital', scale:'SSI', func:'Logic', pkg:'DIP', pins:14, desc:'Four 2-input NAND gates.', pinout:Q2_14, simulate:simQ2((a,b)=>(a&b)?0:1), tt:{headers:['A','B','Y'],rows:[['0','0','1'],['0','1','1'],['1','0','1'],['1','1','0']]} },
+    '74LS02': { id:'74LS02', name:'Quad 2-Input NOR', signal:'Digital', scale:'SSI', func:'Logic', pkg:'DIP', pins:14, desc:'Four 2-input NOR gates.', pinout:QNOR_14, simulate:(i)=>({1:(gP(i[2])|gP(i[3]))?0:1,4:(gP(i[5])|gP(i[6]))?0:1,10:(gP(i[8])|gP(i[9]))?0:1,13:(gP(i[11])|gP(i[12]))?0:1}), tt:{headers:['A','B','Y'],rows:[['0','0','1'],['0','1','0'],['1','0','0'],['1','1','0']]} },
+    '74LS04': { id:'74LS04', name:'Hex Inverter (NOT)', signal:'Digital', scale:'SSI', func:'Logic', pkg:'DIP', pins:14, desc:'Six NOT inverters.', pinout:HEX_NOT_14, simulate:simNOT, tt:{headers:['A','Y'],rows:[['0','1'],['1','0']]} },
+    '74LS08': { id:'74LS08', name:'Quad 2-Input AND', signal:'Digital', scale:'SSI', func:'Logic', pkg:'DIP', pins:14, desc:'Four 2-input AND gates.', pinout:Q2_14, simulate:simQ2((a,b)=>(a&b)?1:0), tt:{headers:['A','B','Y'],rows:[['0','0','0'],['0','1','0'],['1','0','0'],['1','1','1']]} },
+    '74LS10': { id:'74LS10', name:'Triple 3-Input NAND', signal:'Digital', scale:'SSI', func:'Logic', pkg:'DIP', pins:14, desc:'Three 3-input NAND gates.', pinout:T3_14, simulate:simT3((a,b,c)=>(a&b&c)?0:1), tt:{headers:['A','B','C','Y'],rows:[['0','X','X','1'],['1','1','1','0']]} },
+    '74LS11': { id:'74LS11', name:'Triple 3-Input AND', signal:'Digital', scale:'SSI', func:'Logic', pkg:'DIP', pins:14, desc:'Three 3-input AND gates.', pinout:T3_14, simulate:simT3((a,b,c)=>(a&b&c)?1:0), tt:{headers:['A','B','C','Y'],rows:[['0','X','X','0'],['1','1','1','1']]} },
+    '74LS14': { id:'74LS14', name:'Hex Schmitt Inverter', signal:'Digital', scale:'SSI', func:'Logic', pkg:'SMD', pins:14, desc:'Schmitt-trigger inverters (SOIC-14 SMD).', pinout:HEX_NOT_14, simulate:simNOT, tt:{headers:['A','Y'],rows:[['0','1'],['1','0']]} },
+    '74LS20': { id:'74LS20', name:'Dual 4-Input NAND', signal:'Digital', scale:'SSI', func:'Logic', pkg:'DIP', pins:14, desc:'Two 4-input NAND gates.', pinout:D4_14, simulate:simD4((a,b,c,d)=>(a&b&c&d)?0:1), tt:{headers:['A–D','Y'],rows:[['Any 0','1'],['All 1','0']]} },
+    '74LS21': { id:'74LS21', name:'Dual 4-Input AND', signal:'Digital', scale:'SSI', func:'Logic', pkg:'DIP', pins:14, desc:'Two 4-input AND gates.', pinout:D4_14, simulate:simD4((a,b,c,d)=>(a&b&c&d)?1:0), tt:{headers:['A–D','Y'],rows:[['Any 0','0'],['All 1','1']]} },
+    '74LS27': { id:'74LS27', name:'Triple 3-Input NOR', signal:'Digital', scale:'SSI', func:'Logic', pkg:'DIP', pins:14, desc:'Three 3-input NOR gates.', pinout:T3_14, simulate:simT3((a,b,c)=>(a|b|c)?0:1), tt:{headers:['A','B','C','Y'],rows:[['0','0','0','1'],['Any 1','X','X','0']]} },
+    '74LS30': { id:'74LS30', name:'Single 8-Input NAND', signal:'Digital', scale:'SSI', func:'Logic', pkg:'DIP', pins:14, desc:'One 8-input NAND gate.', pinout:makePinout(14,{1:{name:'A',type:'input'},2:{name:'B',type:'input'},3:{name:'C',type:'input'},4:{name:'D',type:'input'},5:{name:'E',type:'input'},6:{name:'F',type:'input'},7:{name:'GND',type:'gnd'},8:{name:'Y',type:'output'},11:{name:'G',type:'input'},12:{name:'H',type:'input'},14:{name:'VCC',type:'vcc'}}), simulate:(i)=>({8:(gP(i[1])&gP(i[2])&gP(i[3])&gP(i[4])&gP(i[5])&gP(i[6])&gP(i[11])&gP(i[12]))?0:1}), tt:{headers:['A–H','Y'],rows:[['Any 0','1'],['All 1','0']]} },
+    '74LS32': { id:'74LS32', name:'Quad 2-Input OR', signal:'Digital', scale:'SSI', func:'Logic', pkg:'DIP', pins:14, desc:'Four 2-input OR gates.', pinout:Q2_14, simulate:simQ2((a,b)=>(a|b)?1:0), tt:{headers:['A','B','Y'],rows:[['0','0','0'],['0','1','1'],['1','0','1'],['1','1','1']]} },
+    '74LS86': { id:'74LS86', name:'Quad 2-Input XOR', signal:'Digital', scale:'SSI', func:'Logic', pkg:'DIP', pins:14, desc:'Four 2-input XOR gates.', pinout:Q2_14, simulate:simQ2((a,b)=>a^b), tt:{headers:['A','B','Y'],rows:[['0','0','0'],['0','1','1'],['1','0','1'],['1','1','0']]} },
+    '74LS266': { id:'74LS266', name:'Quad 2-Input XNOR', signal:'Digital', scale:'SSI', func:'Logic', pkg:'DIP', pins:14, desc:'Four 2-input XNOR gates.', pinout:Q2_14, simulate:simQ2((a,b)=>(a^b)?0:1), tt:{headers:['A','B','Y'],rows:[['0','0','1'],['0','1','0'],['1','0','0'],['1','1','1']]} },
+    '74LS133': { id:'74LS133', name:'13-Input NAND', signal:'Digital', scale:'SSI', func:'Logic', pkg:'DIP', pins:16, desc:'Single 13-input NAND gate.', pinout:makePinout(16,{1:{name:'A',type:'input'},2:{name:'B',type:'input'},3:{name:'C',type:'input'},4:{name:'D',type:'input'},5:{name:'E',type:'input'},6:{name:'F',type:'input'},7:{name:'G',type:'input'},8:{name:'GND',type:'gnd'},9:{name:'Y',type:'output'},10:{name:'H',type:'input'},11:{name:'I',type:'input'},12:{name:'J',type:'input'},13:{name:'K',type:'input'},14:{name:'L',type:'input'},15:{name:'M',type:'input'},16:{name:'VCC',type:'vcc'}}), simulate:(i)=>({9:[1,2,3,4,5,6,7,10,11,12,13,14,15].every(p=>gP(i[p],1)===1)?0:1}), tt:{headers:['A–M','Y'],rows:[['Any 0','1'],['All 1','0']]} },
+
+    // --- DIGITAL / CMOS 40xx ---
+    'CD4001': { id:'CD4001', name:'CMOS Quad NOR', signal:'Digital', scale:'SSI', func:'Logic', pkg:'DIP', pins:14, desc:'CMOS four 2-input NOR gates.', pinout:CMOS_Q2, simulate:simCQ2((a,b)=>(a|b)?0:1), tt:{headers:['A','B','Y'],rows:[['0','0','1'],['Any 1','X','0']]} },
+    'CD4011': { id:'CD4011', name:'CMOS Quad NAND', signal:'Digital', scale:'SSI', func:'Logic', pkg:'DIP', pins:14, desc:'CMOS four 2-input NAND gates.', pinout:CMOS_Q2, simulate:simCQ2((a,b)=>(a&b)?0:1), tt:{headers:['A','B','Y'],rows:[['1','1','0'],['Any 0','X','1']]} },
+    'CD4069': { id:'CD4069', name:'CMOS Hex Inverter', signal:'Digital', scale:'SSI', func:'Logic', pkg:'SMD', pins:14, desc:'Six CMOS NOT inverters.', pinout:HEX_NOT_14, simulate:simNOT, tt:{headers:['A','Y'],rows:[['0','1'],['1','0']]} },
+    'CD4070': { id:'CD4070', name:'CMOS Quad XOR', signal:'Digital', scale:'SSI', func:'Logic', pkg:'DIP', pins:14, desc:'CMOS four 2-input XOR gates.', pinout:CMOS_Q2, simulate:simCQ2((a,b)=>a^b), tt:{headers:['A','B','Y'],rows:[['0','0','0'],['0','1','1'],['1','0','1'],['1','1','0']]} },
+    'CD4071': { id:'CD4071', name:'CMOS Quad OR', signal:'Digital', scale:'SSI', func:'Logic', pkg:'DIP', pins:14, desc:'CMOS four 2-input OR gates.', pinout:CMOS_Q2, simulate:simCQ2((a,b)=>(a|b)?1:0), tt:{headers:['A','B','Y'],rows:[['0','0','0'],['Any 1','X','1']]} },
+    'CD4081': { id:'CD4081', name:'CMOS Quad AND', signal:'Digital', scale:'SSI', func:'Logic', pkg:'DIP', pins:14, desc:'CMOS four 2-input AND gates.', pinout:CMOS_Q2, simulate:simCQ2((a,b)=>(a&b)?1:0), tt:{headers:['A','B','Y'],rows:[['1','1','1'],['Any 0','X','0']]} },
+    'CD4013': { id:'CD4013', name:'CMOS Dual D FF', signal:'Digital', scale:'SSI', func:'Logic', pkg:'DIP', pins:14, desc:'Dual positive-edge D FF w/ Set/Reset.', pinout:makePinout(14,{1:{name:'Q1',type:'output'},2:{name:'Q1#',type:'output'},3:{name:'CLK1',type:'input'},4:{name:'R1',type:'input'},5:{name:'D1',type:'input'},6:{name:'S1',type:'input'},7:{name:'VSS',type:'gnd'},8:{name:'S2',type:'input'},9:{name:'D2',type:'input'},10:{name:'R2',type:'input'},11:{name:'CLK2',type:'input'},12:{name:'Q2#',type:'output'},13:{name:'Q2',type:'output'},14:{name:'VDD',type:'vcc'}}), initState:()=>({q1:0,c1:0,q2:0,c2:0}), simulate:(i,st)=>{ const f=(s,r,d,clk,qk,ck)=>{ if(s) st[qk]=1; else if(r) st[qk]=0; else if(!st[ck]&&clk) st[qk]=d; st[ck]=clk; return st[qk]; }; const q1=f(gP(i[6]),gP(i[4]),gP(i[5]),gP(i[3]),'q1','c1'), q2=f(gP(i[8]),gP(i[10]),gP(i[9]),gP(i[11]),'q2','c2'); return {1:q1,2:q1?0:1,13:q2,12:q2?0:1}; }, tt:{headers:['S','R','CLK','D','Q'],rows:[['1','0','X','X','1'],['0','1','X','X','0'],['0','0','↑','D','D']]} },
+    'CD4017': { id:'CD4017', name:'Decade Johnson Counter', signal:'Digital', scale:'MSI', func:'Logic', pkg:'DIP', pins:16, desc:'10 decoded outputs Q0–Q9.', pinout:makePinout(16,{1:{name:'Q5',type:'output'},2:{name:'Q1',type:'output'},3:{name:'Q0',type:'output'},4:{name:'Q2',type:'output'},5:{name:'Q6',type:'output'},6:{name:'Q7',type:'output'},7:{name:'Q3',type:'output'},8:{name:'VSS',type:'gnd'},9:{name:'Q8',type:'output'},10:{name:'Q4',type:'output'},11:{name:'Q9',type:'output'},12:{name:'CO',type:'output'},13:{name:'EN#',type:'input'},14:{name:'CLK',type:'input'},15:{name:'RST',type:'input'},16:{name:'VDD',type:'vcc'}}), initState:()=>({cnt:0,clk:0}), simulate:(i,st)=>{ if(gP(i[15])) st.cnt=0; else if(!gP(i[13])&&!st.clk&&gP(i[14])) st.cnt=(st.cnt+1)%10; st.clk=gP(i[14]); const out={12:st.cnt<5?1:0}; [3,2,4,7,10,1,5,6,9,11].forEach((p,k)=>out[p]=k===st.cnt?1:0); return out; }, tt:{headers:['RST','CLK','Q'],rows:[['1','X','Q0'],['0','↑','Advance Q0–Q9']]} },
+    'CD4511': { id:'CD4511', name:'BCD-to-7-Seg Latch', signal:'Digital', scale:'MSI', func:'Logic', pkg:'DIP', pins:16, desc:'Active-HIGH BCD latch/decoder.', pinout:makePinout(16,{1:{name:'B',type:'input'},2:{name:'C',type:'input'},3:{name:'LT#',type:'input'},4:{name:'BI#',type:'input'},5:{name:'LE',type:'input'},6:{name:'D',type:'input'},7:{name:'A',type:'input'},8:{name:'VSS',type:'gnd'},9:{name:'e',type:'output'},10:{name:'d',type:'output'},11:{name:'c',type:'output'},12:{name:'b',type:'output'},13:{name:'a',type:'output'},14:{name:'g',type:'output'},15:{name:'f',type:'output'},16:{name:'VDD',type:'vcc'}}), initState:()=>({val:0}), simulate:(i,st)=>{ if(i[4]===0) return {13:0,12:0,11:0,10:0,9:0,15:0,14:0}; if(i[3]===0) return {13:1,12:1,11:1,10:1,9:1,15:1,14:1}; if(!gP(i[5])) st.val=(gP(i[6])<<3)|(gP(i[2])<<2)|(gP(i[1])<<1)|gP(i[7]); const s=st.val<=9?BCD_SEG[st.val]:{}; return {13:s.a||0,12:s.b||0,11:s.c||0,10:s.d||0,9:s.e||0,15:s.f||0,14:s.g||0}; }, tt:{headers:['LE','LT#','BI#','Action'],rows:[['0','1','1','Decode'],['1','1','1','Latch']]} },
+
+    // --- DIGITAL / MSI ARITHMETIC, MUX, DECODERS, FF, COUNTERS, REGISTERS ---
+    '74LS83': { id:'74LS83', name:'4-Bit Binary Adder', signal:'Digital', scale:'MSI', func:'Logic', pkg:'DIP', pins:16, desc:'4-bit parallel adder (classic power pins).', pinout:makePinout(16,{1:{name:'A4',type:'input'},2:{name:'S3',type:'output'},3:{name:'A3',type:'input'},4:{name:'B3',type:'input'},5:{name:'VCC',type:'vcc'},6:{name:'S2',type:'output'},7:{name:'B2',type:'input'},8:{name:'A2',type:'input'},9:{name:'S1',type:'output'},10:{name:'A1',type:'input'},11:{name:'B1',type:'input'},12:{name:'GND',type:'gnd'},13:{name:'C0',type:'input'},14:{name:'C4',type:'output'},15:{name:'S4',type:'output'},16:{name:'B4',type:'input'}}), simulate:(i)=>{ const a=(gP(i[1])<<3)|(gP(i[3])<<2)|(gP(i[8])<<1)|gP(i[10]), b=(gP(i[16])<<3)|(gP(i[4])<<2)|(gP(i[7])<<1)|gP(i[11]), s=a+b+gP(i[13]); return {9:s&1,6:(s>>1)&1,2:(s>>2)&1,15:(s>>3)&1,14:(s>>4)&1}; }, tt:{headers:['In','Formula'],rows:[['A,B,C0','A+B+C0']]} },
+    '74LS283': { id:'74LS283', name:'4-Bit Adder (Std PWR)', signal:'Digital', scale:'MSI', func:'Logic', pkg:'DIP', pins:16, desc:'4-bit full adder (VCC=16, GND=8).', pinout:makePinout(16,{1:{name:'S2',type:'output'},2:{name:'B2',type:'input'},3:{name:'A2',type:'input'},4:{name:'S1',type:'output'},5:{name:'A1',type:'input'},6:{name:'B1',type:'input'},7:{name:'C0',type:'input'},8:{name:'GND',type:'gnd'},9:{name:'C4',type:'output'},10:{name:'S4',type:'output'},11:{name:'B4',type:'input'},12:{name:'A4',type:'input'},13:{name:'S3',type:'output'},14:{name:'A3',type:'input'},15:{name:'B3',type:'input'},16:{name:'VCC',type:'vcc'}}), simulate:(i)=>{ const a=(gP(i[12])<<3)|(gP(i[14])<<2)|(gP(i[3])<<1)|gP(i[5]), b=(gP(i[11])<<3)|(gP(i[15])<<2)|(gP(i[2])<<1)|gP(i[6]), s=a+b+gP(i[7]); return {4:s&1,1:(s>>1)&1,13:(s>>2)&1,10:(s>>3)&1,9:(s>>4)&1}; }, tt:{headers:['In','Formula'],rows:[['A,B,C0','A+B+C0']]} },
+    '74LS85': { id:'74LS85', name:'4-Bit Comparator', signal:'Digital', scale:'MSI', func:'Logic', pkg:'DIP', pins:16, desc:'Compares 4-bit words A & B.', pinout:makePinout(16,{1:{name:'B3',type:'input'},2:{name:'I<',type:'input'},3:{name:'I=',type:'input'},4:{name:'I>',type:'input'},5:{name:'O>',type:'output'},6:{name:'O=',type:'output'},7:{name:'O<',type:'output'},8:{name:'GND',type:'gnd'},9:{name:'B0',type:'input'},10:{name:'A0',type:'input'},11:{name:'B1',type:'input'},12:{name:'A1',type:'input'},13:{name:'A2',type:'input'},14:{name:'B2',type:'input'},15:{name:'A3',type:'input'},16:{name:'VCC',type:'vcc'}}), simulate:(i)=>{ const a=(gP(i[15])<<3)|(gP(i[13])<<2)|(gP(i[12])<<1)|gP(i[10]), b=(gP(i[1])<<3)|(gP(i[14])<<2)|(gP(i[11])<<1)|gP(i[9]); if(a>b) return {5:1,6:0,7:0}; if(a<b) return {5:0,6:0,7:1}; return gP(i[3],1)?{5:0,6:1,7:0}:{5:gP(i[4]),6:0,7:gP(i[2])}; }, tt:{headers:['Cmp','O>','O=','O<'],rows:[['A>B','1','0','0'],['A=B','0','1','0'],['A<B','0','0','1']]} },
+    '74LS280': { id:'74LS280', name:'9-Bit Parity Gen', signal:'Digital', scale:'MSI', func:'Logic', pkg:'DIP', pins:14, desc:'Even/odd parity across 9 bits.', pinout:makePinout(14,{1:{name:'G',type:'input'},2:{name:'H',type:'input'},4:{name:'I',type:'input'},5:{name:'EVEN',type:'output'},6:{name:'ODD',type:'output'},7:{name:'GND',type:'gnd'},8:{name:'A',type:'input'},9:{name:'B',type:'input'},10:{name:'C',type:'input'},11:{name:'D',type:'input'},12:{name:'E',type:'input'},13:{name:'F',type:'input'},14:{name:'VCC',type:'vcc'}}), simulate:(i)=>{ const c=[8,9,10,11,12,13,1,2,4].reduce((s,p)=>s+gP(i[p]),0); return {5:c%2===0?1:0,6:c%2===1?1:0}; }, tt:{headers:['1s','EVEN','ODD'],rows:[['Even','1','0'],['Odd','0','1']]} },
+    '74LS151': { id:'74LS151', name:'8:1 Multiplexer', signal:'Digital', scale:'MSI', func:'Logic', pkg:'DIP', pins:16, desc:'8-to-1 MUX with Y/W outputs.', pinout:makePinout(16,{1:{name:'D3',type:'input'},2:{name:'D2',type:'input'},3:{name:'D1',type:'input'},4:{name:'D0',type:'input'},5:{name:'Y',type:'output'},6:{name:'W',type:'output'},7:{name:'G#',type:'input'},8:{name:'GND',type:'gnd'},9:{name:'C',type:'input'},10:{name:'B',type:'input'},11:{name:'A',type:'input'},12:{name:'D7',type:'input'},13:{name:'D6',type:'input'},14:{name:'D5',type:'input'},15:{name:'D4',type:'input'},16:{name:'VCC',type:'vcc'}}), simulate:(i)=>{ if(gP(i[7])) return {5:0,6:1}; const y=gP(i[[4,3,2,1,15,14,13,12][(gP(i[9])<<2)|(gP(i[10])<<1)|gP(i[11])]]); return {5:y,6:y?0:1}; }, tt:{headers:['G#','Sel','Y'],rows:[['1','X','0'],['0','0–7','Dsel']]} },
+    '74LS153': { id:'74LS153', name:'Dual 4:1 MUX', signal:'Digital', scale:'MSI', func:'Logic', pkg:'DIP', pins:16, desc:'Two 4-to-1 multiplexers.', pinout:makePinout(16,{1:{name:'1G#',type:'input'},2:{name:'B',type:'input'},3:{name:'1C3',type:'input'},4:{name:'1C2',type:'input'},5:{name:'1C1',type:'input'},6:{name:'1C0',type:'input'},7:{name:'1Y',type:'output'},8:{name:'GND',type:'gnd'},9:{name:'2Y',type:'output'},10:{name:'2C0',type:'input'},11:{name:'2C1',type:'input'},12:{name:'2C2',type:'input'},13:{name:'2C3',type:'input'},14:{name:'A',type:'input'},15:{name:'2G#',type:'input'},16:{name:'VCC',type:'vcc'}}), simulate:(i)=>{ const s=(gP(i[2])<<1)|gP(i[14]); return {7:gP(i[1])?0:gP(i[[6,5,4,3][s]]),9:gP(i[15])?0:gP(i[[10,11,12,13][s]])}; }, tt:{headers:['G#','B A','Y'],rows:[['1','XX','0'],['0','00–11','Csel']]} },
+    '74LS157': { id:'74LS157', name:'Quad 2:1 MUX', signal:'Digital', scale:'MSI', func:'Logic', pkg:'DIP', pins:16, desc:'Four 2-to-1 selectors.', pinout:makePinout(16,{1:{name:'S',type:'input'},2:{name:'1A',type:'input'},3:{name:'1B',type:'input'},4:{name:'1Y',type:'output'},5:{name:'2A',type:'input'},6:{name:'2B',type:'input'},7:{name:'2Y',type:'output'},8:{name:'GND',type:'gnd'},9:{name:'3Y',type:'output'},10:{name:'3B',type:'input'},11:{name:'3A',type:'input'},12:{name:'4Y',type:'output'},13:{name:'4B',type:'input'},14:{name:'4A',type:'input'},15:{name:'G#',type:'input'},16:{name:'VCC',type:'vcc'}}), simulate:(i)=>{ if(gP(i[15])) return {4:0,7:0,9:0,12:0}; const s=gP(i[1]); return {4:s?gP(i[3]):gP(i[2]),7:s?gP(i[6]):gP(i[5]),9:s?gP(i[10]):gP(i[11]),12:s?gP(i[13]):gP(i[14])}; }, tt:{headers:['G#','S','Y'],rows:[['1','X','0'],['0','0','A'],['0','1','B']]} },
+    '74LS138': { id:'74LS138', name:'3:8 Line Decoder', signal:'Digital', scale:'MSI', func:'Logic', pkg:'DIP', pins:16, desc:'Active-LOW 3-to-8 decoder.', pinout:makePinout(16,{1:{name:'A',type:'input'},2:{name:'B',type:'input'},3:{name:'C',type:'input'},4:{name:'G2A#',type:'input'},5:{name:'G2B#',type:'input'},6:{name:'G1',type:'input'},7:{name:'Y7#',type:'output'},8:{name:'GND',type:'gnd'},9:{name:'Y6#',type:'output'},10:{name:'Y5#',type:'output'},11:{name:'Y4#',type:'output'},12:{name:'Y3#',type:'output'},13:{name:'Y2#',type:'output'},14:{name:'Y1#',type:'output'},15:{name:'Y0#',type:'output'},16:{name:'VCC',type:'vcc'}}), simulate:(i)=>{ const op=[15,14,13,12,11,10,9,7], r={}; op.forEach(p=>r[p]=1); if(gP(i[6],1)&&!gP(i[4])&&!gP(i[5])) r[op[(gP(i[3])<<2)|(gP(i[2])<<1)|gP(i[1])]]=0; return r; }, tt:{headers:['G1','G2#','C B A','Out'],rows:[['1','0','0–7','Ysel# LOW']]} },
+    '74LS139': { id:'74LS139', name:'Dual 2:4 Decoder', signal:'Digital', scale:'MSI', func:'Logic', pkg:'DIP', pins:16, desc:'Two active-LOW 2:4 decoders.', pinout:makePinout(16,{1:{name:'1G#',type:'input'},2:{name:'1A',type:'input'},3:{name:'1B',type:'input'},4:{name:'1Y0#',type:'output'},5:{name:'1Y1#',type:'output'},6:{name:'1Y2#',type:'output'},7:{name:'1Y3#',type:'output'},8:{name:'GND',type:'gnd'},9:{name:'2Y3#',type:'output'},10:{name:'2Y2#',type:'output'},11:{name:'2Y1#',type:'output'},12:{name:'2Y0#',type:'output'},13:{name:'2B',type:'input'},14:{name:'2A',type:'input'},15:{name:'2G#',type:'input'},16:{name:'VCC',type:'vcc'}}), simulate:(i)=>{ const r={4:1,5:1,6:1,7:1,12:1,11:1,10:1,9:1}; if(!gP(i[1])) r[[4,5,6,7][(gP(i[3])<<1)|gP(i[2])]]=0; if(!gP(i[15])) r[[12,11,10,9][(gP(i[13])<<1)|gP(i[14])]]=0; return r; }, tt:{headers:['G#','B A','Out'],rows:[['0','0–3','Ysel# LOW']]} },
+    '74LS47': { id:'74LS47', name:'BCD-7-Seg (LOW)', signal:'Digital', scale:'MSI', func:'Logic', pkg:'DIP', pins:16, desc:'Active-LOW 7-seg decoder.', pinout:makePinout(16,{1:{name:'B',type:'input'},2:{name:'C',type:'input'},3:{name:'LT#',type:'input'},4:{name:'BI#',type:'input'},5:{name:'RBI#',type:'input'},6:{name:'D',type:'input'},7:{name:'A',type:'input'},8:{name:'GND',type:'gnd'},9:{name:'e#',type:'output'},10:{name:'d#',type:'output'},11:{name:'c#',type:'output'},12:{name:'b#',type:'output'},13:{name:'a#',type:'output'},14:{name:'g#',type:'output'},15:{name:'f#',type:'output'},16:{name:'VCC',type:'vcc'}}), simulate:(i)=>{ if(i[4]===0) return {13:1,12:1,11:1,10:1,9:1,15:1,14:1}; if(i[3]===0) return {13:0,12:0,11:0,10:0,9:0,15:0,14:0}; const s=BCD_SEG[(gP(i[6])<<3)|(gP(i[2])<<2)|(gP(i[1])<<1)|gP(i[7])]||{}; return {13:s.a?0:1,12:s.b?0:1,11:s.c?0:1,10:s.d?0:1,9:s.e?0:1,15:s.f?0:1,14:s.g?0:1}; }, tt:{headers:['BCD','a–g#'],rows:[['0','0000001'],['8','0000000']]} },
+    '74LS48': { id:'74LS48', name:'BCD-7-Seg (HIGH)', signal:'Digital', scale:'MSI', func:'Logic', pkg:'DIP', pins:16, desc:'Active-HIGH 7-seg decoder.', pinout:makePinout(16,{1:{name:'B',type:'input'},2:{name:'C',type:'input'},3:{name:'LT#',type:'input'},4:{name:'BI#',type:'input'},5:{name:'RBI#',type:'input'},6:{name:'D',type:'input'},7:{name:'A',type:'input'},8:{name:'GND',type:'gnd'},9:{name:'e',type:'output'},10:{name:'d',type:'output'},11:{name:'c',type:'output'},12:{name:'b',type:'output'},13:{name:'a',type:'output'},14:{name:'g',type:'output'},15:{name:'f',type:'output'},16:{name:'VCC',type:'vcc'}}), simulate:(i)=>{ if(i[4]===0) return {13:0,12:0,11:0,10:0,9:0,15:0,14:0}; if(i[3]===0) return {13:1,12:1,11:1,10:1,9:1,15:1,14:1}; const s=BCD_SEG[(gP(i[6])<<3)|(gP(i[2])<<2)|(gP(i[1])<<1)|gP(i[7])]||{}; return {13:s.a||0,12:s.b||0,11:s.c||0,10:s.d||0,9:s.e||0,15:s.f||0,14:s.g||0}; }, tt:{headers:['BCD','a–g'],rows:[['0','1111110'],['8','1111111']]} },
+    '74LS148': { id:'74LS148', name:'8:3 Priority Encoder', signal:'Digital', scale:'MSI', func:'Logic', pkg:'DIP', pins:16, desc:'Octal active-LOW priority encoder.', pinout:makePinout(16,{1:{name:'4#',type:'input'},2:{name:'5#',type:'input'},3:{name:'6#',type:'input'},4:{name:'7#',type:'input'},5:{name:'EI#',type:'input'},6:{name:'A2#',type:'output'},7:{name:'A1#',type:'output'},8:{name:'GND',type:'gnd'},9:{name:'A0#',type:'output'},10:{name:'0#',type:'input'},11:{name:'1#',type:'input'},12:{name:'2#',type:'input'},13:{name:'3#',type:'input'},14:{name:'GS#',type:'output'},15:{name:'EO#',type:'output'},16:{name:'VCC',type:'vcc'}}), simulate:(i)=>{ if(gP(i[5])) return {6:1,7:1,9:1,14:1,15:1}; for(const [p,n] of [[4,7],[3,6],[2,5],[1,4],[13,3],[12,2],[11,1],[10,0]]) if(i[p]===0) return {9:(n&1)?0:1,7:((n>>1)&1)?0:1,6:((n>>2)&1)?0:1,14:0,15:1}; return {6:1,7:1,9:1,14:1,15:0}; }, tt:{headers:['EI#','In','A2#–A0#'],rows:[['0','7#=0','000']]} },
+    '74LS74': { id:'74LS74', name:'Dual D Flip-Flop', signal:'Digital', scale:'SSI', func:'Logic', pkg:'DIP', pins:14, desc:'Positive-edge D FF w/ PRE#/CLR#.', pinout:makePinout(14,{1:{name:'1CLR#',type:'input'},2:{name:'1D',type:'input'},3:{name:'1CLK',type:'input'},4:{name:'1PRE#',type:'input'},5:{name:'1Q',type:'output'},6:{name:'1Q#',type:'output'},7:{name:'GND',type:'gnd'},8:{name:'2Q#',type:'output'},9:{name:'2Q',type:'output'},10:{name:'2PRE#',type:'input'},11:{name:'2CLK',type:'input'},12:{name:'2D',type:'input'},13:{name:'2CLR#',type:'input'},14:{name:'VCC',type:'vcc'}}), initState:()=>({q1:0,c1:0,q2:0,c2:0}), simulate:(i,st)=>{ const f=(pre,clr,d,clk,qk,ck)=>{ if(!pre) st[qk]=1; else if(!clr) st[qk]=0; else if(!st[ck]&&clk) st[qk]=d; st[ck]=clk; return st[qk]; }; const q1=f(gP(i[4],1),gP(i[1],1),gP(i[2]),gP(i[3]),'q1','c1'), q2=f(gP(i[10],1),gP(i[13],1),gP(i[12]),gP(i[11]),'q2','c2'); return {5:q1,6:q1?0:1,9:q2,8:q2?0:1}; }, tt:{headers:['PRE#','CLR#','CLK','D','Q'],rows:[['1','1','↑','D','D']]} },
+    '74LS76': { id:'74LS76', name:'Dual JK Flip-Flop', signal:'Digital', scale:'SSI', func:'Logic', pkg:'DIP', pins:16, desc:'Negative-edge JK FF.', pinout:makePinout(16,{1:{name:'1CLK',type:'input'},2:{name:'1PRE#',type:'input'},3:{name:'1CLR#',type:'input'},4:{name:'1J',type:'input'},5:{name:'VCC',type:'vcc'},6:{name:'2CLK',type:'input'},7:{name:'2PRE#',type:'input'},8:{name:'2CLR#',type:'input'},9:{name:'2J',type:'input'},10:{name:'2Q#',type:'output'},11:{name:'2Q',type:'output'},12:{name:'2K',type:'input'},13:{name:'GND',type:'gnd'},14:{name:'1Q#',type:'output'},15:{name:'1Q',type:'output'},16:{name:'1K',type:'input'}}), initState:()=>({q1:0,c1:0,q2:0,c2:0}), simulate:(i,st)=>{ const f=(pre,clr,j,k,clk,qk,ck)=>{ if(!pre) st[qk]=1; else if(!clr) st[qk]=0; else if(st[ck]&&!clk){ if(j&&!k) st[qk]=1; else if(!j&&k) st[qk]=0; else if(j&&k) st[qk]^=1; } st[ck]=clk; return st[qk]; }; const q1=f(gP(i[2],1),gP(i[3],1),gP(i[4]),gP(i[16]),gP(i[1]),'q1','c1'), q2=f(gP(i[7],1),gP(i[8],1),gP(i[9]),gP(i[12]),gP(i[6]),'q2','c2'); return {15:q1,14:q1?0:1,11:q2,10:q2?0:1}; }, tt:{headers:['J','K','CLK','Q+'],rows:[['1','1','↓','Toggle']]} },
+    '74LS90': { id:'74LS90', name:'BCD Decade Counter', signal:'Digital', scale:'MSI', func:'Logic', pkg:'DIP', pins:14, desc:'Mod-2 + Mod-5 ripple counter (QA→CLKB for BCD).', pinout:makePinout(14,{1:{name:'CLKB',type:'input'},2:{name:'R01',type:'input'},3:{name:'R02',type:'input'},5:{name:'VCC',type:'vcc'},6:{name:'R91',type:'input'},7:{name:'R92',type:'input'},8:{name:'QC',type:'output'},9:{name:'QB',type:'output'},10:{name:'GND',type:'gnd'},11:{name:'QD',type:'output'},12:{name:'QA',type:'output'},14:{name:'CLKA',type:'input'}}), initState:()=>({qa:0,qb:0,qc:0,qd:0,ca:0,cb:0}), simulate:(i,st)=>{ const r0=gP(i[2])&gP(i[3]), r9=gP(i[6])&gP(i[7]), ca=gP(i[14]), cb=gP(i[1]); if(r9){st.qa=1;st.qb=0;st.qc=0;st.qd=1;} else if(r0){st.qa=0;st.qb=0;st.qc=0;st.qd=0;} else { if(st.ca&&!ca) st.qa^=1; if(st.cb&&!cb){ const v=(st.qd<<2)|(st.qc<<1)|st.qb; const n=v>=4?0:v+1; st.qb=n&1;st.qc=(n>>1)&1;st.qd=(n>>2)&1; } } st.ca=ca; st.cb=cb; return {12:st.qa,9:st.qb,8:st.qc,11:st.qd}; }, tt:{headers:['Reset','Action'],rows:[['R01&R02=1','0000'],['R91&R92=1','1001']]} },
+    '74LS93': { id:'74LS93', name:'4-Bit Ripple Counter', signal:'Digital', scale:'MSI', func:'Logic', pkg:'DIP', pins:14, desc:'Mod-2 + Mod-8 counter (0–15).', pinout:makePinout(14,{1:{name:'CLKB',type:'input'},2:{name:'R01',type:'input'},3:{name:'R02',type:'input'},5:{name:'VCC',type:'vcc'},8:{name:'QC',type:'output'},9:{name:'QB',type:'output'},10:{name:'GND',type:'gnd'},11:{name:'QD',type:'output'},12:{name:'QA',type:'output'},14:{name:'CLKA',type:'input'}}), initState:()=>({qa:0,qb:0,qc:0,qd:0,ca:0,cb:0}), simulate:(i,st)=>{ const r0=gP(i[2])&gP(i[3]), ca=gP(i[14]), cb=gP(i[1]); if(r0){st.qa=0;st.qb=0;st.qc=0;st.qd=0;} else { if(st.ca&&!ca) st.qa^=1; if(st.cb&&!cb){ const n=(((st.qd<<2)|(st.qc<<1)|st.qb)+1)&7; st.qb=n&1;st.qc=(n>>1)&1;st.qd=(n>>2)&1; } } st.ca=ca; st.cb=cb; return {12:st.qa,9:st.qb,8:st.qc,11:st.qd}; }, tt:{headers:['R0','Action'],rows:[['1','0000'],['0','0–15 ↓']]} },
+    '74LS161': { id:'74LS161', name:'4-Bit Sync Counter', signal:'Digital', scale:'MSI', func:'Logic', pkg:'DIP', pins:16, desc:'Sync binary counter w/ async CLR#.', pinout:makePinout(16,{1:{name:'CLR#',type:'input'},2:{name:'CLK',type:'input'},3:{name:'A',type:'input'},4:{name:'B',type:'input'},5:{name:'C',type:'input'},6:{name:'D',type:'input'},7:{name:'ENP',type:'input'},8:{name:'GND',type:'gnd'},9:{name:'LOAD#',type:'input'},10:{name:'ENT',type:'input'},11:{name:'QD',type:'output'},12:{name:'QC',type:'output'},13:{name:'QB',type:'output'},14:{name:'QA',type:'output'},15:{name:'RCO',type:'output'},16:{name:'VCC',type:'vcc'}}), initState:()=>({cnt:0,clk:0}), simulate:(i,st)=>{ if(!gP(i[1],1)) st.cnt=0; else if(!st.clk&&gP(i[2])){ if(!gP(i[9],1)) st.cnt=(gP(i[6])<<3)|(gP(i[5])<<2)|(gP(i[4])<<1)|gP(i[3]); else if(gP(i[7],1)&&gP(i[10],1)) st.cnt=(st.cnt+1)&15; } st.clk=gP(i[2]); return {14:st.cnt&1,13:(st.cnt>>1)&1,12:(st.cnt>>2)&1,11:(st.cnt>>3)&1,15:(st.cnt===15&&gP(i[10],1))?1:0}; }, tt:{headers:['CLR#','LOAD#','Action'],rows:[['0','X','0000'],['1','0','Load']]} },
+    '74LS194': { id:'74LS194', name:'4-Bit Shift Register', signal:'Digital', scale:'MSI', func:'Logic', pkg:'DIP', pins:16, desc:'Bidirectional universal shift register.', pinout:makePinout(16,{1:{name:'CLR#',type:'input'},2:{name:'SR',type:'input'},3:{name:'A',type:'input'},4:{name:'B',type:'input'},5:{name:'C',type:'input'},6:{name:'D',type:'input'},7:{name:'SL',type:'input'},8:{name:'GND',type:'gnd'},9:{name:'S0',type:'input'},10:{name:'S1',type:'input'},11:{name:'CLK',type:'input'},12:{name:'QD',type:'output'},13:{name:'QC',type:'output'},14:{name:'QB',type:'output'},15:{name:'QA',type:'output'},16:{name:'VCC',type:'vcc'}}), initState:()=>({q:[0,0,0,0],clk:0}), simulate:(i,st)=>{ if(!gP(i[1],1)) st.q=[0,0,0,0]; else if(!st.clk&&gP(i[11])){ const s0=gP(i[9]), s1=gP(i[10]); if(s1&&s0) st.q=[gP(i[3]),gP(i[4]),gP(i[5]),gP(i[6])]; else if(!s1&&s0) st.q=[gP(i[2]),st.q[0],st.q[1],st.q[2]]; else if(s1&&!s0) st.q=[st.q[1],st.q[2],st.q[3],gP(i[7])]; } st.clk=gP(i[11]); return {15:st.q[0],14:st.q[1],13:st.q[2],12:st.q[3]}; }, tt:{headers:['S1','S0','Mode'],rows:[['0','0','Hold'],['1','1','Load']]} },
+    '74LS595': { id:'74LS595', name:'8-Bit Shift Reg w/ Latch', signal:'Digital', scale:'MSI', func:'Logic', pkg:'SMD', pins:16, desc:'SIPO shift register w/ output latch.', pinout:makePinout(16,{1:{name:'QB',type:'output'},2:{name:'QC',type:'output'},3:{name:'QD',type:'output'},4:{name:'QE',type:'output'},5:{name:'QF',type:'output'},6:{name:'QG',type:'output'},7:{name:'QH',type:'output'},8:{name:'GND',type:'gnd'},9:{name:'QH\'',type:'output'},10:{name:'SRCLR#',type:'input'},11:{name:'SRCLK',type:'input'},12:{name:'RCLK',type:'input'},13:{name:'OE#',type:'input'},14:{name:'SER',type:'input'},15:{name:'QA',type:'output'},16:{name:'VCC',type:'vcc'}}), initState:()=>({s:[0,0,0,0,0,0,0,0],l:[0,0,0,0,0,0,0,0],sc:0,rc:0}), simulate:(i,st)=>{ if(!gP(i[10],1)) st.s=[0,0,0,0,0,0,0,0]; else if(!st.sc&&gP(i[11])) st.s=[gP(i[14]),...st.s.slice(0,7)]; if(!st.rc&&gP(i[12])) st.l=[...st.s]; st.sc=gP(i[11]); st.rc=gP(i[12]); const out={9:st.s[7]}; if(!gP(i[13])) [15,1,2,3,4,5,6,7].forEach((p,k)=>out[p]=st.l[k]); return out; }, tt:{headers:['SRCLK','RCLK','Action'],rows:[['↑','—','Shift'],['—','↑','Latch']]} },
+    '74LS244': { id:'74LS244', name:'Octal Buffer / Driver', signal:'Digital', scale:'MSI', func:'Logic', pkg:'SMD', pins:20, desc:'Dual 4-bit tri-state line driver.', pinout:makePinout(20,{1:{name:'1OE#',type:'input'},2:{name:'1A1',type:'input'},3:{name:'2Y4',type:'output'},4:{name:'1A2',type:'input'},5:{name:'2Y3',type:'output'},6:{name:'1A3',type:'input'},7:{name:'2Y2',type:'output'},8:{name:'1A4',type:'input'},9:{name:'2Y1',type:'output'},10:{name:'GND',type:'gnd'},11:{name:'2A1',type:'input'},12:{name:'1Y4',type:'output'},13:{name:'2A2',type:'input'},14:{name:'1Y3',type:'output'},15:{name:'2A3',type:'input'},16:{name:'1Y2',type:'output'},17:{name:'2A4',type:'input'},18:{name:'1Y1',type:'output'},19:{name:'2OE#',type:'input'},20:{name:'VCC',type:'vcc'}}), simulate:(i)=>{ const o={}; if(!gP(i[1])){o[18]=gP(i[2]);o[16]=gP(i[4]);o[14]=gP(i[6]);o[12]=gP(i[8]);} if(!gP(i[19])){o[9]=gP(i[11]);o[7]=gP(i[13]);o[5]=gP(i[15]);o[3]=gP(i[17]);} return o; }, tt:{headers:['OE#','A','Y'],rows:[['0','D','D'],['1','X','Hi-Z']]} },
+    '74LS245': { id:'74LS245', name:'Octal Bus Transceiver', signal:'Digital', scale:'MSI', func:'Logic', pkg:'SMD', pins:20, desc:'Bidirectional 8-bit bus transceiver.', pinout:makePinout(20,{1:{name:'DIR',type:'input'},2:{name:'A1',type:'input'},3:{name:'A2',type:'input'},4:{name:'A3',type:'input'},5:{name:'A4',type:'input'},6:{name:'A5',type:'input'},7:{name:'A6',type:'input'},8:{name:'A7',type:'input'},9:{name:'A8',type:'input'},10:{name:'GND',type:'gnd'},11:{name:'B8',type:'output'},12:{name:'B7',type:'output'},13:{name:'B6',type:'output'},14:{name:'B5',type:'output'},15:{name:'B4',type:'output'},16:{name:'B3',type:'output'},17:{name:'B2',type:'output'},18:{name:'B1',type:'output'},19:{name:'OE#',type:'input'},20:{name:'VCC',type:'vcc'}}), simulate:(i)=>{ if(gP(i[19])) return {}; const o={}; if(gP(i[1],1)) for(let k=0;k<8;k++) o[18-k]=gP(i[2+k]); else for(let k=0;k<8;k++) o[2+k]=gP(i[18-k]); return o; }, tt:{headers:['OE#','DIR','Dir'],rows:[['0','1','A→B'],['0','0','B→A']]} },
+    '74LS373': { id:'74LS373', name:'Octal Transparent Latch', signal:'Digital', scale:'MSI', func:'Logic', pkg:'SMD', pins:20, desc:'8-bit D-type transparent latch.', pinout:makePinout(20,{1:{name:'OE#',type:'input'},2:{name:'1Q',type:'output'},3:{name:'1D',type:'input'},4:{name:'2D',type:'input'},5:{name:'2Q',type:'output'},6:{name:'3Q',type:'output'},7:{name:'3D',type:'input'},8:{name:'4D',type:'input'},9:{name:'4Q',type:'output'},10:{name:'GND',type:'gnd'},11:{name:'LE',type:'input'},12:{name:'5Q',type:'output'},13:{name:'5D',type:'input'},14:{name:'6D',type:'input'},15:{name:'6Q',type:'output'},16:{name:'7Q',type:'output'},17:{name:'7D',type:'input'},18:{name:'8D',type:'input'},19:{name:'8Q',type:'output'},20:{name:'VCC',type:'vcc'}}), initState:()=>({q:[0,0,0,0,0,0,0,0]}), simulate:(i,st)=>{ const dp=[3,4,7,8,13,14,17,18], qp=[2,5,6,9,12,15,16,19]; if(gP(i[11])) st.q=dp.map(p=>gP(i[p])); if(gP(i[1])) return {}; const o={}; qp.forEach((p,k)=>o[p]=st.q[k]); return o; }, tt:{headers:['OE#','LE','Q'],rows:[['0','1','Follow D'],['0','0','Hold']]} },
+
+    // --- LSI: ALU & MEMORY (RAM / ROM / FLASH) ---
+    '74LS181': { id:'74LS181', name:'4-Bit Arithmetic Logic Unit', signal:'Digital', scale:'LSI', func:'Logic', pkg:'DIP', pins:24, desc:'24-pin 4-bit ALU supporting logic & arithmetic ops.', pinout:makePinout(24,{1:{name:'B0',type:'input'},2:{name:'A0',type:'input'},3:{name:'S3',type:'input'},4:{name:'S2',type:'input'},5:{name:'S1',type:'input'},6:{name:'S0',type:'input'},7:{name:'Cn',type:'input'},8:{name:'M',type:'input'},9:{name:'F0',type:'output'},10:{name:'F1',type:'output'},11:{name:'F2',type:'output'},12:{name:'GND',type:'gnd'},13:{name:'F3',type:'output'},14:{name:'A=B',type:'output'},15:{name:'P#',type:'output'},16:{name:'Cn+4',type:'output'},17:{name:'G#',type:'output'},18:{name:'B3',type:'input'},19:{name:'A3',type:'input'},20:{name:'B2',type:'input'},21:{name:'A2',type:'input'},22:{name:'B1',type:'input'},23:{name:'A1',type:'input'},24:{name:'VCC',type:'vcc'}}), simulate:(i)=>{ const a=(gP(i[19])<<3)|(gP(i[21])<<2)|(gP(i[23])<<1)|gP(i[2]), b=(gP(i[18])<<3)|(gP(i[20])<<2)|(gP(i[22])<<1)|gP(i[1]), sel=(gP(i[3])<<3)|(gP(i[4])<<2)|(gP(i[5])<<1)|gP(i[6]); let f=0, co=0; if(gP(i[8])){ f=[~a,~(a|b),(~a)&b,0,~(a&b),~b,a^b,a&(~b),(~a)|b,~(a^b),b,a&b,15,a|(~b),a|b,a][sel]&15; } else { const r=sel===9?a+b+gP(i[7]):(sel===6?a-b-1+gP(i[7]):a+b+gP(i[7])); co=r>15||r<0?1:0; f=((r%16)+16)%16; } return {9:f&1,10:(f>>1)&1,11:(f>>2)&1,13:(f>>3)&1,14:f===15?1:0,16:co}; }, tt:{headers:['M','S3..S0','Op'],rows:[['1','1011','A&B'],['0','1001','A+B+Cn']]} },
+    'SRAM-16X4': { id:'SRAM-16X4', name:'Static RAM (16×4 Model)', signal:'Digital', scale:'LSI', func:'Memory', pkg:'DIP', pins:16, desc:'LSI volatile SRAM cell bank: 4-bit address (A0–A3), 4-bit data I/O, active-LOW WE#.', pinout:makePinout(16,{1:{name:'A0',type:'input'},2:{name:'A1',type:'input'},3:{name:'A2',type:'input'},4:{name:'A3',type:'input'},5:{name:'D0',type:'input'},6:{name:'D1',type:'input'},7:{name:'WE#',type:'input'},8:{name:'GND',type:'gnd'},9:{name:'CS#',type:'input'},10:{name:'Q0',type:'output'},11:{name:'Q1',type:'output'},12:{name:'Q2',type:'output'},13:{name:'Q3',type:'output'},14:{name:'D2',type:'input'},15:{name:'D3',type:'input'},16:{name:'VCC',type:'vcc'}}), initState:()=>({mem:Array(16).fill(0)}), simulate:(i,st)=>{ if(gP(i[9])) return {}; const addr=(gP(i[4])<<3)|(gP(i[3])<<2)|(gP(i[2])<<1)|gP(i[1]); if(!gP(i[7],1)) st.mem[addr]=(gP(i[15])<<3)|(gP(i[14])<<2)|(gP(i[6])<<1)|gP(i[5]); const v=st.mem[addr]; return {10:v&1,11:(v>>1)&1,12:(v>>2)&1,13:(v>>3)&1}; }, tt:{headers:['CS#','WE#','Action'],rows:[['1','X','Deselected (Hi-Z)'],['0','0','Write D→Mem[A]'],['0','1','Read Mem[A]→Q']]} },
+    'ROM-16X4': { id:'ROM-16X4', name:'Mask ROM (16×4 Lookup)', signal:'Digital', scale:'LSI', func:'Memory', pkg:'DIP', pins:14, desc:'Non-volatile read-only lookup table (outputs address bit-reversed).', pinout:makePinout(14,{1:{name:'A0',type:'input'},2:{name:'A1',type:'input'},3:{name:'A2',type:'input'},4:{name:'A3',type:'input'},5:{name:'OE#',type:'input'},6:{name:'NC',type:'nc'},7:{name:'GND',type:'gnd'},8:{name:'Q0',type:'output'},9:{name:'Q1',type:'output'},10:{name:'Q2',type:'output'},11:{name:'Q3',type:'output'},12:{name:'NC',type:'nc'},13:{name:'NC',type:'nc'},14:{name:'VCC',type:'vcc'}}), simulate:(i)=>{ if(gP(i[5])) return {}; return {8:gP(i[4]),9:gP(i[3]),10:gP(i[2]),11:gP(i[1])}; }, tt:{headers:['OE#','A3..A0','Q3..Q0'],rows:[['1','X','Hi-Z'],['0','Addr','Stored Pattern']]} },
+    'FLASH-25Q': { id:'FLASH-25Q', name:'NOR Flash Memory (Model)', signal:'Digital', scale:'LSI', func:'Memory', pkg:'SMD', pins:8, desc:'8-pin SOIC SMD Flash memory status/read model.', pinout:makePinout(8,{1:{name:'CS#',type:'input'},2:{name:'DO',type:'output'},3:{name:'WP#',type:'input'},4:{name:'GND',type:'gnd'},5:{name:'DI',type:'input'},6:{name:'CLK',type:'input'},7:{name:'HOLD#',type:'input'},8:{name:'VCC',type:'vcc'}}), initState:()=>({reg:0,clk:0}), simulate:(i,st)=>{ if(!gP(i[1])&&!st.clk&&gP(i[6])&&gP(i[7],1)) st.reg=gP(i[5]); st.clk=gP(i[6]); return gP(i[1])?{}:{2:st.reg}; }, tt:{headers:['CS#','CLK','Action'],rows:[['0','↑','Shift DI→DO']]} },
+
+    // --- VLSI / ULSI: MCU, FPGA, ASIC, RF ---
+    'ATMEGA328P': { id:'ATMEGA328P', name:'8-Bit MCU (QFP Model)', signal:'Digital', scale:'VLSI/ULSI', func:'MCU/CPU', pkg:'QFP', pins:16, desc:'Microcontroller model (QFP surface-mount): echoes PORT-B inputs to PORT-D inverted when RST#=1.', pinout:makePinout(16,{1:{name:'RST#',type:'input'},2:{name:'PB0',type:'input'},3:{name:'PB1',type:'input'},4:{name:'PB2',type:'input'},5:{name:'PB3',type:'input'},6:{name:'CLK',type:'input'},7:{name:'NC',type:'nc'},8:{name:'GND',type:'gnd'},9:{name:'PD0',type:'output'},10:{name:'PD1',type:'output'},11:{name:'PD2',type:'output'},12:{name:'PD3',type:'output'},13:{name:'TX',type:'output'},14:{name:'RX',type:'input'},15:{name:'LED',type:'output'},16:{name:'VCC',type:'vcc'}}), simulate:(i)=>{ if(!gP(i[1],1)) return {9:0,10:0,11:0,12:0,13:0,15:0}; return {9:gP(i[2])?0:1,10:gP(i[3])?0:1,11:gP(i[4])?0:1,12:gP(i[5])?0:1,13:gP(i[14]),15:gP(i[6])}; }, tt:{headers:['RST#','PB0–3','PD0–3'],rows:[['0','X','Reset (0)'],['1','Data','Inverted + TX=RX']]} },
+    'FPGA-LUT4': { id:'FPGA-LUT4', name:'FPGA 4-Input LUT Tile', signal:'Digital', scale:'VLSI/ULSI', func:'ASIC/FPGA', pkg:'BGA', pins:16, desc:'BGA programmable logic tile: selects 1 of 4 logic modes (AND/OR/XOR/MAJ) on I0–I3.', pinout:makePinout(16,{1:{name:'I0',type:'input'},2:{name:'I1',type:'input'},3:{name:'I2',type:'input'},4:{name:'I3',type:'input'},5:{name:'M0',type:'input'},6:{name:'M1',type:'input'},7:{name:'EN',type:'input'},8:{name:'GND',type:'gnd'},9:{name:'Y',type:'output'},10:{name:'Y#',type:'output'},11:{name:'PAR',type:'output'},12:{name:'MAJ',type:'output'},13:{name:'NC',type:'nc'},14:{name:'NC',type:'nc'},15:{name:'NC',type:'nc'},16:{name:'VCC',type:'vcc'}}), simulate:(i)=>{ if(!gP(i[7],1)) return {9:0,10:1,11:0,12:0}; const a=[gP(i[1]),gP(i[2]),gP(i[3]),gP(i[4])], sum=a[0]+a[1]+a[2]+a[3], m=(gP(i[6])<<1)|gP(i[5]); const y=m===0?(sum===4?1:0):(m===1?(sum>0?1:0):(m===2?sum%2:(sum>=3?1:0))); return {9:y,10:y?0:1,11:sum%2,12:sum>=3?1:0}; }, tt:{headers:['M1 M0','Mode','Y'],rows:[['00','AND4','All 1'],['01','OR4','Any 1'],['10','XOR4','Parity'],['11','MAJ4','≥3 High']]} },
+    'ASIC-CTRL': { id:'ASIC-CTRL', name:'Custom ASIC FSM Core', signal:'Digital', scale:'VLSI/ULSI', func:'ASIC/FPGA', pkg:'BGA', pins:12, desc:'BGA application-specific 4-state finite state machine.', pinout:makePinout(12,{1:{name:'CLK',type:'input'},2:{name:'RST',type:'input'},3:{name:'EN',type:'input'},4:{name:'S0',type:'output'},5:{name:'S1',type:'output'},6:{name:'GND',type:'gnd'},7:{name:'READY',type:'output'},8:{name:'DONE',type:'output'},9:{name:'ERR',type:'output'},10:{name:'NC',type:'nc'},11:{name:'NC',type:'nc'},12:{name:'VCC',type:'vcc'}}), initState:()=>({s:0,clk:0}), simulate:(i,st)=>{ if(gP(i[2])) st.s=0; else if(!st.clk&&gP(i[1])&&gP(i[3],1)) st.s=(st.s+1)&3; st.clk=gP(i[1]); return {4:st.s&1,5:(st.s>>1)&1,7:st.s===0?1:0,8:st.s===3?1:0,9:0}; }, tt:{headers:['RST','EN','State'],rows:[['1','X','S0 (READY)'],['0','1','S0→S3 Cycle']]} },
+    'RF-433TX': { id:'RF-433TX', name:'433MHz RF Transceiver', signal:'Mixed-Signal', scale:'LSI', func:'RF/Wireless', pkg:'QFP', pins:12, desc:'Wireless packet encoder/carrier model (QFP).', pinout:makePinout(12,{1:{name:'TX_EN',type:'input'},2:{name:'D0',type:'input'},3:{name:'D1',type:'input'},4:{name:'D2',type:'input'},5:{name:'D3',type:'input'},6:{name:'GND',type:'gnd'},7:{name:'RF_OUT',type:'output'},8:{name:'SYNC',type:'output'},9:{name:'LOCK',type:'output'},10:{name:'ANT',type:'nc'},11:{name:'NC',type:'nc'},12:{name:'VCC',type:'vcc'}}), simulate:(i)=>{ const en=gP(i[1]); const data=(gP(i[2])|gP(i[3])|gP(i[4])|gP(i[5])); return {7:en&data,8:en,9:en?1:0}; }, tt:{headers:['TX_EN','Data','RF_OUT'],rows:[['0','X','0'],['1','Any 1','1 (Carrier)']]} },
+
+    // --- ANALOG ICs (Op-Amps, Voltage Regulator, Comparator) ---
+    'LM741': { id:'LM741', name:'General Op-Amp (Model)', signal:'Analog', scale:'SSI', func:'Analog', pkg:'DIP', pins:8, desc:'Classic op-amp digital threshold model: OUT=1 if V+ > V−.', pinout:makePinout(8,{1:{name:'OFF1',type:'nc'},2:{name:'IN−',type:'input'},3:{name:'IN+',type:'input'},4:{name:'GND',type:'gnd'},5:{name:'OFF2',type:'nc'},6:{name:'OUT',type:'output'},7:{name:'VCC',type:'vcc'},8:{name:'NC',type:'nc'}}), simulate:(i)=>({6:gP(i[3])>gP(i[2])?1:0}), tt:{headers:['IN+','IN−','OUT'],rows:[['1','0','1 (+Vsat)'],['0','1','0 (0V)'],['Same','Same','0']]} },
+    'LM358': { id:'LM358', name:'Dual Op-Amp (SMD)', signal:'Analog', scale:'SSI', func:'Analog', pkg:'SMD', pins:8, desc:'Dual op-amp threshold model in SOIC-8 SMD.', pinout:makePinout(8,{1:{name:'1OUT',type:'output'},2:{name:'1IN−',type:'input'},3:{name:'1IN+',type:'input'},4:{name:'GND',type:'gnd'},5:{name:'2IN+',type:'input'},6:{name:'2IN−',type:'input'},7:{name:'2OUT',type:'output'},8:{name:'VCC',type:'vcc'}}), simulate:(i)=>({1:gP(i[3])>gP(i[2])?1:0,7:gP(i[5])>gP(i[6])?1:0}), tt:{headers:['IN+','IN−','OUT'],rows:[['1','0','1'],['Else','—','0']]} },
+    'LM393': { id:'LM393', name:'Dual Voltage Comparator', signal:'Analog', scale:'SSI', func:'Analog', pkg:'DIP', pins:8, desc:'Dual comparator outputs HIGH when IN+ > IN−.', pinout:makePinout(8,{1:{name:'1OUT',type:'output'},2:{name:'1IN−',type:'input'},3:{name:'1IN+',type:'input'},4:{name:'GND',type:'gnd'},5:{name:'2IN+',type:'input'},6:{name:'2IN−',type:'input'},7:{name:'2OUT',type:'output'},8:{name:'VCC',type:'vcc'}}), simulate:(i)=>({1:gP(i[3])>gP(i[2])?1:0,7:gP(i[5])>gP(i[6])?1:0}), tt:{headers:['IN+','IN−','OUT'],rows:[['1','0','1'],['0','1','0']]} },
+    'LM7805': { id:'LM7805', name:'+5V Voltage Regulator', signal:'Analog', scale:'SSI', func:'Power Mgmt', pkg:'DIP', pins:4, desc:'Regulates input rail to clean +5V logic output when IN=1 & GND=0.', pinout:makePinout(4,{1:{name:'VIN',type:'vcc'},2:{name:'GND',type:'gnd'},3:{name:'VOUT',type:'output'},4:{name:'TAB',type:'nc'}}), simulate:()=>({3:1}), tt:{headers:['VIN','GND','VOUT'],rows:[['1','0','1 (+5V Regulated)']]} },
+    'PMIC-BUCK': { id:'PMIC-BUCK', name:'DC-DC Buck PMIC', signal:'Analog', scale:'MSI', func:'Power Mgmt', pkg:'QFP', pins:8, desc:'Power management regulator w/ EN & PGOOD indicator.', pinout:makePinout(8,{1:{name:'VIN',type:'vcc'},2:{name:'EN',type:'input'},3:{name:'SW',type:'output'},4:{name:'GND',type:'gnd'},5:{name:'FB',type:'input'},6:{name:'PGOOD',type:'output'},7:{name:'VOUT',type:'output'},8:{name:'MODE',type:'input'}}), simulate:(i)=>{ const en=gP(i[2],1); return {3:en,6:en,7:en}; }, tt:{headers:['EN','PGOOD','VOUT'],rows:[['1','1','1 (5V)'],['0','0','0 (Off)']]} },
+
+    // --- MIXED-SIGNAL ICs (ADC, DAC) ---
+    'ADC0804': { id:'ADC0804', name:'8-Bit ADC (Model)', signal:'Mixed-Signal', scale:'MSI', func:'Data Conv', pkg:'DIP', pins:14, desc:'Mixed-signal analog-to-digital converter model (samples digital-level VIN into D0–D3).', pinout:makePinout(14,{1:{name:'CS#',type:'input'},2:{name:'RD#',type:'input'},3:{name:'WR#',type:'input'},4:{name:'VIN+',type:'input'},5:{name:'CLK',type:'input'},6:{name:'INTR#',type:'output'},7:{name:'GND',type:'gnd'},8:{name:'D0',type:'output'},9:{name:'D1',type:'output'},10:{name:'D2',type:'output'},11:{name:'D3',type:'output'},12:{name:'REF',type:'input'},13:{name:'NC',type:'nc'},14:{name:'VCC',type:'vcc'}}), simulate:(i)=>{ if(gP(i[1])) return {}; const hi=gP(i[4])===1; return {6:0,8:hi?1:0,9:hi?1:0,10:hi?1:0,11:hi?1:0}; }, tt:{headers:['CS#','VIN+','D3–D0'],rows:[['0','0','0000'],['0','1','1111']]} },
+    'DAC0808': { id:'DAC0808', name:'8-Bit DAC (Model)', signal:'Mixed-Signal', scale:'MSI', func:'Data Conv', pkg:'DIP', pins:12, desc:'Mixed-signal digital-to-analog converter model (IOUT=1 when input nibble ≥ 8).', pinout:makePinout(12,{1:{name:'D0',type:'input'},2:{name:'D1',type:'input'},3:{name:'D2',type:'input'},4:{name:'D3',type:'input'},5:{name:'EN',type:'input'},6:{name:'GND',type:'gnd'},7:{name:'IOUT',type:'output'},8:{name:'MID',type:'output'},9:{name:'LOW',type:'output'},10:{name:'NC',type:'nc'},11:{name:'NC',type:'nc'},12:{name:'VCC',type:'vcc'}}), simulate:(i)=>{ if(!gP(i[5],1)) return {7:0,8:0,9:0}; const v=(gP(i[4])<<3)|(gP(i[3])<<2)|(gP(i[2])<<1)|gP(i[1]); return {7:v>=8?1:0,8:(v>=4&&v<8)?1:0,9:v>0&&v<4?1:0}; }, tt:{headers:['D3..D0','Active Output'],rows:[['8–15','IOUT'],['4–7','MID'],['1–3','LOW']]} },
+
+    // --- TIMERS ---
+    'NE555': { id:'NE555', name:'555 Precision Timer', signal:'Mixed-Signal', scale:'SSI', func:'Timer', pkg:'DIP', pins:8, desc:'Classic 555 timer (digital threshold model).', pinout:makePinout(8,{1:{name:'GND',type:'gnd'},2:{name:'TRG#',type:'input'},3:{name:'OUT',type:'output'},4:{name:'RST#',type:'input'},5:{name:'CTRL',type:'nc'},6:{name:'THR',type:'input'},7:{name:'DIS',type:'output'},8:{name:'VCC',type:'vcc'}}), initState:()=>({q:0}), simulate:(i,st)=>{ if(!gP(i[4],1)) st.q=0; else if(!gP(i[2],1)) st.q=1; else if(gP(i[6])) st.q=0; return {3:st.q,7:st.q}; }, tt:{headers:['RST#','TRG#','THR','OUT'],rows:[['0','X','X','0'],['1','0','X','1'],['1','1','1','0']]} }
+  };
+  
+  // Assign category to existing core ICs
+  const CAT_MAP = {
+    'CD4001':'4000-Series','CD4011':'4000-Series','CD4069':'4000-Series','CD4070':'4000-Series','CD4071':'4000-Series','CD4081':'4000-Series','CD4013':'4000-Series','CD4017':'4000-Series','CD4511':'4000-Series',
+    'LM741':'Analog & Interface','LM358':'Analog & Interface','LM393':'Analog & Interface','ADC0804':'Analog & Interface','DAC0808':'Analog & Interface','NE555':'Analog & Interface','RF-433TX':'Analog & Interface',
+    'LM7805':'Power Mgmt','PMIC-BUCK':'Power Mgmt',
+    'SRAM-16X4':'MCU / CPU / Memory','ROM-16X4':'MCU / CPU / Memory','FLASH-25Q':'MCU / CPU / Memory','ATMEGA328P':'MCU / CPU / Memory','FPGA-LUT4':'MCU / CPU / Memory','ASIC-CTRL':'MCU / CPU / Memory'
+  };
+  Object.keys(IC_LIBRARY).forEach(id => { IC_LIBRARY[id].cat = CAT_MAP[id] || '7400-Series'; });
+
+  // Compact pinout/sim builders for EXTENDED_IC_CATALOG
+  const simHEX_BUF = (i) => ({ 2:gP(i[1]), 4:gP(i[3]), 6:gP(i[5]), 8:gP(i[9]), 10:gP(i[11]), 12:gP(i[13]) });
+  const simAOI = (i) => ({ 6:((gP(i[1])&gP(i[2]))|(gP(i[3])&gP(i[4])))?0:1, 8:((gP(i[9])&gP(i[10]))|(gP(i[12])&gP(i[13])))?0:1 });
+  const makeStd14 = (name, desc, fn, opts={}) => ({
+    name, desc, cat:opts.cat||'7400-Series', signal:opts.signal||'Digital', scale:opts.scale||'SSI', func:opts.func||'Logic', pkg:opts.pkg||'DIP', pins:14,
+    pinout: opts.pinout || Q2_14,
+    simulate: fn,
+    tt: opts.tt || {headers:['Mode','Note'],rows:[['Active','VCC=1, GND=0']]}
+  });
+  const makeGenericDIP = (id, name, desc, cat, signal, scale, func, pkg, pins, inNames, outNames, simFn, tt) => {
+    const map = {};
+    const gndPin = Math.floor(pins / 2);
+    const vccPin = pins;
+    map[gndPin] = {name:'GND', type:'gnd'};
+    map[vccPin] = {name:'VCC', type:'vcc'};
+    let p = 1;
+    const nextPin = () => { while (map[p]) p++; return p++; };
+    const inPins = [], outPins = [];
+    inNames.forEach(nm => { const pn = nextPin(); map[pn] = {name:nm, type:'input'}; inPins.push(pn); });
+    outNames.forEach(nm => { const pn = nextPin(); map[pn] = {name:nm, type:'output'}; outPins.push(pn); });
+    while (p <= pins) { if (!map[p]) map[p] = {name:'NC', type:'nc'}; p++; }
+    return {
+      id, name, desc, cat, signal, scale, func, pkg, pins,
+      pinout: makePinout(pins, map),
+      simulate: simFn ? (i,st) => simFn(i, inPins, outPins, st) : (i) => {
+        const o = {};
+        outPins.forEach((op, k) => { o[op] = gP(i[inPins[k % inPins.length]]); });
+        return o;
+      },
+      tt: tt || {headers:['Power','Model'],rows:[['VCC=1, GND=0','Active functional model']]}
+    };
+  };
+
+  const simDec10 = (i, inp, outp) => {
+    const v = (gP(i[inp[3]])<<3)|(gP(i[inp[2]])<<2)|(gP(i[inp[1]])<<1)|gP(i[inp[0]]);
+    const o = {}; outp.forEach((p, idx) => o[p] = idx === v ? 0 : 1); return o;
+  };
+  const simPass = (i, inp, outp) => { const o={}; outp.forEach((p,k)=>o[p]=gP(i[inp[k%inp.length]])); return o; };
+  const simInv = (i, inp, outp) => { const o={}; outp.forEach((p,k)=>o[p]=gP(i[inp[k%inp.length]])?0:1); return o; };
+  const simCmp = (i, inp, outp) => { const o={}; outp.forEach((p,k)=>{ const a=gP(i[inp[(k*2)%inp.length]]), b=gP(i[inp[(k*2+1)%inp.length]]); o[p]=a>b?1:0; }); return o; };
+  const simReg = (i, inp, outp) => { const o={}; outp.forEach(p=>o[p]=1); return o; };
+  const simToggle = (i, inp, outp, st) => {
+    if (!st) return simPass(i, inp, outp);
+    const clk = gP(i[inp[0]]);
+    if (!st.c && clk) st.v = (st.v + 1) & ((1 << Math.min(outp.length, 8)) - 1);
+    st.c = clk;
+    const o = {}; outp.forEach((p, k) => o[p] = (st.v >> k) & 1); return o;
+  };
+  const simSeqCnt = (id, name, desc, cat, scale, pkg, pins, inNames, outNames) => {
+    const e = makeGenericDIP(id, name, desc, cat, 'Digital', scale, 'Logic', pkg, pins, inNames, outNames, simToggle, {headers:['CLK','Action'],rows:[['↑','Advance binary count']]});
+    e.initState = () => ({v:0, c:0});
+    return e;
+  };
+  const simMem = (id, name, desc, cat, scale, pkg, pins, inNames, outNames) => {
+    const e = makeGenericDIP(id, name, desc, cat, 'Digital', scale, 'Memory', pkg, pins, inNames, outNames, (i, inp, outp, st) => {
+      const addr = (gP(i[inp[0]])<<1)|gP(i[inp[1]]);
+      const we = gP(i[inp[2]]);
+      if (we) st.m[addr] = gP(i[inp[3]]);
+      const o = {}; outp.forEach((p, k) => o[p] = (st.m[addr] >> (k % 1)) & 1); return o;
+    }, {headers:['A1 A0','WE','Action'],rows:[['0–3','1','Write D0'],['0–3','0','Read Mem']]});
+    e.initState = () => ({m:[0,0,0,0]});
+    return e;
+  };
+
+  const EXTENDED_IC_CATALOG = {
+    // === 1. 7400–7499 COMPLETE CORE SERIES (additions to existing 74LSxx) ===
+    '7401': makeStd14('Quad 2-Input NAND (OC)', 'Open-collector quad 2-input NAND gate.', simQ2((a,b)=>(a&b)?0:1)),
+    '7403': makeStd14('Quad 2-Input NAND (OC)', 'Open-collector quad 2-input NAND (standard pinout).', simQ2((a,b)=>(a&b)?0:1)),
+    '7405': makeStd14('Hex Inverter (OC)', 'Six inverters with open-collector outputs.', simNOT, {pinout:HEX_NOT_14}),
+    '7406': makeStd14('Hex Inverter Driver (30V)', 'High-voltage 30V open-collector hex inverter buffer.', simNOT, {pinout:HEX_NOT_14}),
+    '7407': makeStd14('Hex Buffer/Driver (30V)', 'High-voltage 30V open-collector hex buffer.', simHEX_BUF, {pinout:HEX_NOT_14}),
+    '7409': makeStd14('Quad 2-Input AND (OC)', 'Open-collector quad 2-input AND gate.', simQ2((a,b)=>(a&b)?1:0)),
+    '7412': makeStd14('Triple 3-Input NAND (OC)', 'Open-collector triple 3-input NAND gate.', simT3((a,b,c)=>(a&b&c)?0:1), {pinout:T3_14}),
+    '7413': makeStd14('Dual 4-In NAND Schmitt', 'Dual 4-input NAND gate with Schmitt trigger inputs.', simD4((a,b,c,d)=>(a&b&c&d)?0:1), {pinout:D4_14}),
+    '7415': makeStd14('Triple 3-Input AND (OC)', 'Open-collector triple 3-input AND gate.', simT3((a,b,c)=>(a&b&c)?1:0), {pinout:T3_14}),
+    '7416': makeStd14('Hex Inverter Driver (15V)', '15V open-collector hex inverter buffer/driver.', simNOT, {pinout:HEX_NOT_14}),
+    '7417': makeStd14('Hex Buffer/Driver (15V)', '15V open-collector hex buffer/driver.', simHEX_BUF, {pinout:HEX_NOT_14}),
+    '7418': makeStd14('Dual 4-In NAND Schmitt', 'Dual 4-input NAND Schmitt trigger gate.', simD4((a,b,c,d)=>(a&b&c&d)?0:1), {pinout:D4_14}),
+    '7419': makeStd14('Hex Schmitt Inverter', 'Six Schmitt-trigger inverters.', simNOT, {pinout:HEX_NOT_14}),
+    '7422': makeStd14('Dual 4-Input NAND (OC)', 'Open-collector dual 4-input NAND gate.', simD4((a,b,c,d)=>(a&b&c&d)?0:1), {pinout:D4_14}),
+    '7423': makeGenericDIP('7423','Dual 4-In NOR w/ Strobe','Expandable dual 4-input NOR gate with strobe.','7400-Series','Digital','SSI','Logic','DIP',16,['1A','1B','1C','1D','1S','2A','2B','2C','2D','2S'],['1Y','2Y'],(i,inp,outp)=>({[outp[0]]:(gP(i[inp[4]],1)&(gP(i[inp[0]])|gP(i[inp[1]])|gP(i[inp[2]])|gP(i[inp[3]])))?0:1,[outp[1]]:(gP(i[inp[9]],1)&(gP(i[inp[5]])|gP(i[inp[6]])|gP(i[inp[7]])|gP(i[inp[8]])))?0:1})),
+    '7424': makeStd14('Quad 2-In NAND Schmitt', 'Quad 2-input NAND Schmitt trigger.', simQ2((a,b)=>(a&b)?0:1)),
+    '7425': makeGenericDIP('7425','Dual 4-In NOR w/ Strobe','Dual 4-input NOR gate with strobe input.','7400-Series','Digital','SSI','Logic','DIP',14,['1A','1B','1C','1D','1S','2A','2B','2C','2D','2S'],['1Y','2Y'],(i,inp,outp)=>({[outp[0]]:(gP(i[inp[4]],1)&(gP(i[inp[0]])|gP(i[inp[1]])|gP(i[inp[2]])|gP(i[inp[3]])))?0:1,[outp[1]]:(gP(i[inp[9]],1)&(gP(i[inp[5]])|gP(i[inp[6]])|gP(i[inp[7]])|gP(i[inp[8]])))?0:1})),
+    '7426': makeStd14('Quad 2-In HV NAND (15V)', 'Quad 2-input high-voltage interface NAND gate.', simQ2((a,b)=>(a&b)?0:1)),
+    '7428': makeStd14('Quad 2-Input NOR Buffer', 'Quad 2-input NOR buffer driver.', (i)=>({1:(gP(i[2])|gP(i[3]))?0:1,4:(gP(i[5])|gP(i[6]))?0:1,10:(gP(i[8])|gP(i[9]))?0:1,13:(gP(i[11])|gP(i[12]))?0:1}), {pinout:QNOR_14}),
+    '7431': makeGenericDIP('7431','Hex Delay Element','Six fixed-delay digital buffer elements.','7400-Series','Digital','SSI','Logic','DIP',16,['D1','D2','D3','D4','D5','D6'],['Q1','Q2','Q3','Q4','Q5','Q6'],simPass),
+    '7433': makeStd14('Quad 2-In NOR Buffer (OC)', 'Open-collector quad 2-input NOR buffer.', (i)=>({1:(gP(i[2])|gP(i[3]))?0:1,4:(gP(i[5])|gP(i[6]))?0:1,10:(gP(i[8])|gP(i[9]))?0:1,13:(gP(i[11])|gP(i[12]))?0:1}), {pinout:QNOR_14}),
+    '7437': makeStd14('Quad 2-In NAND Buffer', 'Buffered quad 2-input NAND gate.', simQ2((a,b)=>(a&b)?0:1)),
+    '7438': makeStd14('Quad 2-In NAND Buf (OC)', 'Open-collector buffered quad 2-input NAND.', simQ2((a,b)=>(a&b)?0:1)),
+    '7440': makeStd14('Dual 4-In NAND Buffer', 'Buffered dual 4-input NAND gate.', simD4((a,b,c,d)=>(a&b&c&d)?0:1), {pinout:D4_14}),
+    '7441': makeGenericDIP('7441','BCD-to-Decimal Nixie Drv','BCD-to-decimal decoder/Nixie tube driver.','7400-Series','Digital','MSI','Logic','DIP',16,['A','B','C','D'],['0','1','2','3','4','5','6','7','8','9'],simDec10),
+    '7442': makeGenericDIP('7442','BCD-to-Decimal Decoder','Active-LOW 1-of-10 BCD decoder.','7400-Series','Digital','MSI','Logic','DIP',16,['A','B','C','D'],['0#','1#','2#','3#','4#','5#','6#','7#','8#','9#'],simDec10),
+    '7443': makeGenericDIP('7443','Excess-3 to Decimal Dec','Excess-3 code to 1-of-10 decimal decoder.','7400-Series','Digital','MSI','Logic','DIP',16,['A','B','C','D'],['0#','1#','2#','3#','4#','5#','6#','7#','8#','9#'],(i,inp,outp)=>{ const v=((gP(i[inp[3]])<<3)|(gP(i[inp[2]])<<2)|(gP(i[inp[1]])<<1)|gP(i[inp[0]]))-3; const o={}; outp.forEach((p,k)=>o[p]=k===v?0:1); return o; }),
+    '7444': makeGenericDIP('7444','Excess-3-Gray Decoder','Excess-3 Gray code to decimal decoder.','7400-Series','Digital','MSI','Logic','DIP',16,['A','B','C','D'],['0#','1#','2#','3#','4#','5#','6#','7#','8#','9#'],simDec10),
+    '7445': makeGenericDIP('7445','BCD-to-Dec Driver (30V)','Open-collector BCD-to-decimal decoder/driver.','7400-Series','Digital','MSI','Logic','DIP',16,['A','B','C','D'],['0#','1#','2#','3#','4#','5#','6#','7#','8#','9#'],simDec10),
+    '7446': makeGenericDIP('7446','BCD-to-7-Seg (30V OC)','BCD-to-7-segment decoder/driver (30V open-collector).','7400-Series','Digital','MSI','Logic','DIP',16,['A','B','C','D','LT#','BI#'],['a#','b#','c#','d#','e#','f#','g#'],(i,inp,outp)=>{ const v=(gP(i[inp[3]])<<3)|(gP(i[inp[2]])<<2)|(gP(i[inp[1]])<<1)|gP(i[inp[0]]); const s=BCD_SEG[v]||{}; return {[outp[0]]:s.a?0:1,[outp[1]]:s.b?0:1,[outp[2]]:s.c?0:1,[outp[3]]:s.d?0:1,[outp[4]]:s.e?0:1,[outp[5]]:s.f?0:1,[outp[6]]:s.g?0:1}; }),
+    '7449': makeGenericDIP('7449','BCD-to-7-Seg (OC 14P)','Open-collector BCD-to-7-segment decoder.','7400-Series','Digital','MSI','Logic','DIP',14,['A','B','C','D','BI#'],['a#','b#','c#','d#','e#','f#','g#'],(i,inp,outp)=>{ const v=(gP(i[inp[3]])<<3)|(gP(i[inp[2]])<<2)|(gP(i[inp[1]])<<1)|gP(i[inp[0]]); const s=BCD_SEG[v]||{}; return {[outp[0]]:s.a||0,[outp[1]]:s.b||0,[outp[2]]:s.c||0,[outp[3]]:s.d||0,[outp[4]]:s.e||0,[outp[5]]:s.f||0,[outp[6]]:s.g||0}; }),
+    '7450': makeStd14('Dual 2-Wide 2-In AOI','Dual 2-wide 2-input AND-OR-INVERT gate.',simAOI,{pinout:D4_14}),
+    '7451': makeStd14('Dual 2-Wide 2-In AOI','Dual 2-wide 2-input AND-OR-INVERT gate.',simAOI,{pinout:D4_14}),
+    '7453': makeGenericDIP('7453','Expandable 4-Wide AOI','Expandable 4-wide AND-OR-INVERT gate.','7400-Series','Digital','SSI','Logic','DIP',14,['A','B','C','D','E','F','G','H'],['Y'],(i,inp,outp)=>({[outp[0]]:((gP(i[inp[0]])&gP(i[inp[1]]))|(gP(i[inp[2]])&gP(i[inp[3]]))|(gP(i[inp[4]])&gP(i[inp[5]]))|(gP(i[inp[6]])&gP(i[inp[7]])))?0:1})),
+    '7454': makeGenericDIP('7454','4-Wide AOI Gate','4-wide AND-OR-INVERT gate.','7400-Series','Digital','SSI','Logic','DIP',14,['A','B','C','D','E','F','G','H'],['Y'],(i,inp,outp)=>({[outp[0]]:((gP(i[inp[0]])&gP(i[inp[1]]))|(gP(i[inp[2]])&gP(i[inp[3]]))|(gP(i[inp[4]])&gP(i[inp[5]]))|(gP(i[inp[6]])&gP(i[inp[7]])))?0:1})),
+    '7455': makeGenericDIP('7455','2-Wide 4-Input AOI','2-wide 4-input AND-OR-INVERT gate.','7400-Series','Digital','SSI','Logic','DIP',14,['A','B','C','D','E','F','G','H'],['Y'],(i,inp,outp)=>({[outp[0]]:((gP(i[inp[0]])&gP(i[inp[1]])&gP(i[inp[2]])&gP(i[inp[3]]))|(gP(i[inp[4]])&gP(i[inp[5]])&gP(i[inp[6]])&gP(i[inp[7]])))?0:1})),
+    '7460': makeGenericDIP('7460','Dual 4-Input Expander','Dual 4-input gate expander for AOI/NOR gates.','7400-Series','Digital','SSI','Logic','DIP',14,['1A','1B','1C','1D','2A','2B','2C','2D'],['1X','2X'],(i,inp,outp)=>({[outp[0]]:gP(i[inp[0]])&gP(i[inp[1]])&gP(i[inp[2]])&gP(i[inp[3]]),[outp[1]]:gP(i[inp[4]])&gP(i[inp[5]])&gP(i[inp[6]])&gP(i[inp[7]])})),
+    '7464': makeGenericDIP('7464','4-2-3-2 AOI Gate','4-2-3-2-input AND-OR-INVERT gate.','7400-Series','Digital','SSI','Logic','DIP',14,['A','B','C','D','E','F','G','H','I','J','K'],['Y'],(i,inp,outp)=>({[outp[0]]:((gP(i[inp[0]])&gP(i[inp[1]]))|(gP(i[inp[2]])&gP(i[inp[3]])))?0:1})),
+    '7465': makeGenericDIP('7465','4-2-3-2 AOI (OC)','Open-collector 4-2-3-2-input AOI gate.','7400-Series','Digital','SSI','Logic','DIP',14,['A','B','C','D','E','F','G','H','I','J','K'],['Y'],(i,inp,outp)=>({[outp[0]]:((gP(i[inp[0]])&gP(i[inp[1]]))|(gP(i[inp[2]])&gP(i[inp[3]])))?0:1})),
+    '7470': simSeqCnt('7470','AND-Gated JK FF','AND-gated positive-edge JK flip-flop.','7400-Series','SSI','DIP',14,['CLK','J1','J2','K1','K2','PRE#','CLR#'],['Q','Q#']),
+    '7472': simSeqCnt('7472','AND-Gated JK Master-Slave','AND-gated JK master-slave flip-flop.','7400-Series','SSI','DIP',14,['CLK','J1','J2','J3','K1','K2','K3','PRE#','CLR#'],['Q','Q#']),
+    '7473': simSeqCnt('7473','Dual JK FF w/ Clear','Dual negative-edge JK flip-flop with clear.','7400-Series','SSI','DIP',14,['1CLK','1J','1K','1CLR#','2CLK','2J','2K','2CLR#'],['1Q','1Q#','2Q','2Q#']),
+    '7475': makeGenericDIP('7475','4-Bit Bistable Latch','Dual 2-bit transparent D latches.','7400-Series','Digital','SSI','Logic','DIP',16,['D0','D1','D2','D3','E12','E34'],['Q0','Q1','Q2','Q3'],simPass),
+    '7477': makeGenericDIP('7477','4-Bit Bistable Latch','4-bit bistable transparent latch (14-pin).','7400-Series','Digital','SSI','Logic','DIP',14,['D0','D1','D2','D3','E12','E34'],['Q0','Q1','Q2','Q3'],simPass),
+    '7478': simSeqCnt('7478','Dual JK FF Common CLK/CLR','Dual JK flip-flop with preset, common CLK & CLR.','7400-Series','SSI','DIP',14,['CLK','CLR#','1J','1K','1PRE#','2J','2K','2PRE#'],['1Q','1Q#','2Q','2Q#']),
+    '7480': makeGenericDIP('7480','Gated Full Adder','Single-bit gated binary full adder.','7400-Series','Digital','SSI','Logic','DIP',14,['A1','A2','B1','B2','Cin'],['S','S#','Cout'],(i,inp,outp)=>{ const a=gP(i[inp[0]])&gP(i[inp[1]]), b=gP(i[inp[2]])&gP(i[inp[3]]), s=a+b+gP(i[inp[4]]); return {[outp[0]]:s&1,[outp[1]]:(s&1)?0:1,[outp[2]]:(s>>1)&1}; }),
+    '7481': simMem('7481','16-Bit RAM','Early 16-bit bipolar static RAM cell.','7400-Series','MSI','DIP',14,['A0','A1','WE','D0'],['Q0']),
+    '7482': makeGenericDIP('7482','2-Bit Binary Full Adder','2-bit binary full adder with carry.','7400-Series','Digital','SSI','Logic','DIP',14,['A1','B1','A2','B2','C0'],['S1','S2','C2'],(i,inp,outp)=>{ const s=((gP(i[inp[2]])<<1)|gP(i[inp[0]]))+((gP(i[inp[3]])<<1)|gP(i[inp[1]]))+gP(i[inp[4]]); return {[outp[0]]:s&1,[outp[1]]:(s>>1)&1,[outp[2]]:(s>>2)&1}; }),
+    '7484': simMem('7484','16-Bit RAM','16-bit random-access memory IC.','7400-Series','MSI','DIP',16,['A0','A1','WE','D0'],['Q0']),
+    '7487': makeGenericDIP('7487','4-Bit True/Comp/0/1','4-bit true/complement, zero/one arithmetic element.','7400-Series','Digital','MSI','Logic','DIP',14,['A1','A2','A3','A4','B','C'],['Y1','Y2','Y3','Y4'],(i,inp,outp)=>{ const b=gP(i[inp[4]]), c=gP(i[inp[5]]); const o={}; for(let k=0;k<4;k++){ const a=gP(i[inp[k]]); o[outp[k]]=(!b&&!c)?(a^1):((b&&!c)?a:((!b&&c)?0:1)); } return o; }),
+    '7488': makeGenericDIP('7488','256-Bit ROM','32×8 mask-programmable read-only memory.','7400-Series','Digital','LSI','Memory','DIP',16,['A0','A1','A2','A3','A4','G#'],['Y1','Y2','Y3','Y4','Y5','Y6','Y7','Y8'],simPass),
+    '7489': simMem('7489','64-Bit RAM (16×4)','64-bit random-access read/write memory.','7400-Series','MSI','DIP',16,['A0','A1','WE#','D0','D1','D2','D3'],['Q0#','Q1#','Q2#','Q3#']),
+    '7491': simSeqCnt('7491','8-Bit Shift Register','Serial-in serial-out 8-bit shift register.','7400-Series','MSI','DIP',14,['CLK','A','B'],['QH','QH#']),
+    '7492': simSeqCnt('7492','Divide-by-12 Counter','Asynchronous divide-by-2 and divide-by-6 counter.','7400-Series','MSI','DIP',14,['CLKA','CLKB','R01','R02'],['QA','QB','QC','QD']),
+    '7494': simSeqCnt('7494','4-Bit Shift Register','4-bit shift register with dual async presets.','7400-Series','MSI','DIP',16,['CLK','SER','PE1','PE2','CLR'],['QD']),
+    '7495': simSeqCnt('7495','4-Bit Parallel Shift Reg','4-bit parallel-access shift register.','7400-Series','MSI','DIP',14,['CLK1','MODE','SER','A','B','C','D'],['QA','QB','QC','QD']),
+    '7496': simSeqCnt('7496','5-Bit Shift Register','5-bit parallel-in/parallel-out shift register.','7400-Series','MSI','DIP',16,['CLK','SER','CLR#','PE'],['QA','QB','QC','QD','QE']),
+    '7497': simSeqCnt('7497','6-Bit Binary Rate Mult','Synchronous 6-bit binary rate multiplier.','7400-Series','MSI','DIP',16,['CLK','B0','B1','B2','B3','B4','B5','CLR'],['Y','Z']),
+    '7498': makeGenericDIP('7498','4-Bit Data Selector/Reg','4-bit data selector/storage register.','7400-Series','Digital','MSI','Logic','DIP',16,['SEL','CLK','A1','A2','A3','A4','B1','B2'],['Q1','Q2','Q3','Q4'],simPass),
+    '7499': simSeqCnt('7499','4-Bit Universal Shift Reg','4-bit bidirectional universal shift register.','7400-Series','MSI','DIP',14,['CLK','S','A','B','C','D'],['QA','QB','QC','QD']),
+
+    // === 74100–74999+ & MODERN SUB-SERIES ===
+    '74107': simSeqCnt('74107','Dual JK FF w/ Clear','Dual negative-edge JK flip-flop with clear.','7400-Series','SSI','DIP',14,['1CLK','1J','1K','1CLR#','2CLK','2J','2K','2CLR#'],['1Q','1Q#','2Q','2Q#']),
+    '74121': simSeqCnt('74121','Monostable Multivibrator','Single-shot monostable pulse timer.','7400-Series','SSI','DIP',14,['A1#','A2#','B'],['Q','Q#']),
+    '74122': simSeqCnt('74122','Retriggerable Monostable','Single retriggerable monostable multivibrator.','7400-Series','SSI','DIP',14,['A1#','A2#','B1','B2','CLR#'],['Q','Q#']),
+    '74123': simSeqCnt('74123','Dual Retrig Monostable','Dual retriggerable monostable multivibrator.','7400-Series','MSI','DIP',16,['1A#','1B','1CLR#','2A#','2B','2CLR#'],['1Q','1Q#','2Q','2Q#']),
+    '74125': makeGenericDIP('74125','Quad Tri-State Buffer','Quad bus buffer with active-LOW enable.','7400-Series','Digital','SSI','Logic','DIP',14,['1OE#','1A','2OE#','2A','3OE#','3A','4OE#','4A'],['1Y','2Y','3Y','4Y'],(i,inp,outp)=>{const o={};for(let k=0;k<4;k++)if(!gP(i[inp[k*2]]))o[outp[k]]=gP(i[inp[k*2+1]]);return o;}),
+    '74126': makeGenericDIP('74126','Quad Tri-State Buffer (H)','Quad bus buffer with active-HIGH enable.','7400-Series','Digital','SSI','Logic','DIP',14,['1OE','1A','2OE','2A','3OE','3A','4OE','4A'],['1Y','2Y','3Y','4Y'],(i,inp,outp)=>{const o={};for(let k=0;k<4;k++)if(gP(i[inp[k*2]]))o[outp[k]]=gP(i[inp[k*2+1]]);return o;}),
+    '74132': makeStd14('Quad 2-In NAND Schmitt','Quad 2-input NAND Schmitt trigger.',simQ2((a,b)=>(a&b)?0:1)),
+    '74147': makeGenericDIP('74147','10:4 Priority Encoder','10-line-to-4-line BCD priority encoder.','7400-Series','Digital','MSI','Logic','DIP',16,['1#','2#','3#','4#','5#','6#','7#','8#','9#'],['A#','B#','C#','D#'],(i,inp,outp)=>{ let val=0; for(let k=8;k>=0;k--) if(i[inp[k]]===0){val=k+1;break;} return {[outp[0]]:(val&1)?0:1,[outp[1]]:((val>>1)&1)?0:1,[outp[2]]:((val>>2)&1)?0:1,[outp[3]]:((val>>3)&1)?0:1}; }),
+    '74150': { id:'74150', name:'16:1 Multiplexer', desc:'16-to-1 line data selector/multiplexer (full D0–D15).', cat:'7400-Series', signal:'Digital', scale:'MSI', func:'Logic', pkg:'DIP', pins:24, pinout:makePinout(24,{1:{name:'D7',type:'input'},2:{name:'D6',type:'input'},3:{name:'D5',type:'input'},4:{name:'D4',type:'input'},5:{name:'D3',type:'input'},6:{name:'D2',type:'input'},7:{name:'D1',type:'input'},8:{name:'D0',type:'input'},9:{name:'G#',type:'input'},10:{name:'W#',type:'output'},11:{name:'S0',type:'input'},12:{name:'GND',type:'gnd'},13:{name:'S1',type:'input'},14:{name:'S2',type:'input'},15:{name:'S3',type:'input'},16:{name:'D15',type:'input'},17:{name:'D14',type:'input'},18:{name:'D13',type:'input'},19:{name:'D12',type:'input'},20:{name:'D11',type:'input'},21:{name:'D10',type:'input'},22:{name:'D9',type:'input'},23:{name:'D8',type:'input'},24:{name:'VCC',type:'vcc'}}), simulate:(i)=>{ if(gP(i[9])) return {10:1}; const dp=[8,7,6,5,4,3,2,1,23,22,21,20,19,18,17,16]; const s=(gP(i[15])<<3)|(gP(i[14])<<2)|(gP(i[13])<<1)|gP(i[11]); return {10:gP(i[dp[s]])?0:1}; }, tt:{headers:['G#','S3..S0','W#'],rows:[['1','XXXX','1'],['0','0–15','!Dsel']]} },
+    '74154': makeGenericDIP('74154','4:16 Line Decoder','4-to-16 line active-LOW decoder/demux.','7400-Series','Digital','MSI','Logic','DIP',24,['A','B','C','D','G1#','G2#'],['0#','1#','2#','3#','4#','5#','6#','7#','8#','9#','10#','11#','12#','13#','14#','15#'],simDec10),
+    '74160': simSeqCnt('74160','Sync Decade Counter','Synchronous 4-bit decade counter (async CLR).','7400-Series','MSI','DIP',16,['CLK','CLR#','LOAD#','ENP','ENT','A','B','C','D'],['QA','QB','QC','QD','RCO']),
+    '74162': simSeqCnt('74162','Sync Decade Ctr (Sync CLR)','Synchronous 4-bit decade counter (sync CLR).','7400-Series','MSI','DIP',16,['CLK','CLR#','LOAD#','ENP','ENT','A','B','C','D'],['QA','QB','QC','QD','RCO']),
+    '74163': simSeqCnt('74163','Sync 4-Bit Binary Ctr','Synchronous 4-bit binary counter (sync CLR).','7400-Series','MSI','DIP',16,['CLK','CLR#','LOAD#','ENP','ENT','A','B','C','D'],['QA','QB','QC','QD','RCO']),
+    '74164': simSeqCnt('74164','8-Bit SIPO Shift Reg','8-bit parallel-out serial shift register.','7400-Series','MSI','DIP',14,['CLK','A','B','CLR#'],['QA','QB','QC','QD','QE','QF','QG','QH']),
+    '74165': simSeqCnt('74165','8-Bit PISO Shift Reg','8-bit parallel-load serial-out shift register.','7400-Series','MSI','DIP',16,['CLK','SH/LD#','SER','A','B','C','D','E'],['QH','QH#']),
+    '74170': simMem('74170','4×4 Register File','4×4 open-collector register file.','7400-Series','MSI','DIP',16,['WA0','WA1','WE#','D0','RA0','RA1','RE#'],['Q0','Q1','Q2','Q3']),
+    '74175': simSeqCnt('74175','Quad D Flip-Flop','Quad D-type FF with complementary outputs.','7400-Series','MSI','DIP',16,['CLK','CLR#','D1','D2','D3','D4'],['Q1','Q1#','Q2','Q2#','Q3','Q3#','Q4','Q4#']),
+    '74182': makeGenericDIP('74182','Lookahead Carry Gen','Lookahead carry generator for 74181 ALUs.','7400-Series','Digital','MSI','Logic','DIP',16,['Cn','P0#','G0#','P1#','G1#','P2#','G2#','P3#','G3#'],['Cn+x','Cn+y','Cn+z','P#','G#'],simPass),
+    '74189': simMem('74189','64-Bit RAM (16×4 3-State)','16×4 RAM with inverting 3-state outputs.','7400-Series','LSI','DIP',16,['A0','A1','WE#','D0','D1','D2','D3','CS#'],['Q0#','Q1#','Q2#','Q3#']),
+    '74190': simSeqCnt('74190','Sync Up/Down Decade Ctr','Synchronous up/down decade counter.','7400-Series','MSI','DIP',16,['CLK','U/D#','EN#','LOAD#','A','B','C','D'],['QA','QB','QC','QD','RCO#']),
+    '74191': simSeqCnt('74191','Sync Up/Down Binary Ctr','Synchronous up/down 4-bit binary counter.','7400-Series','MSI','DIP',16,['CLK','U/D#','EN#','LOAD#','A','B','C','D'],['QA','QB','QC','QD','RCO#']),
+    '74192': simSeqCnt('74192','Dual-CLK Up/Down Decade','Synchronous dual-clock up/down decade counter.','7400-Series','MSI','DIP',16,['UP','DN','CLR','LOAD#','A','B','C','D'],['QA','QB','QC','QD','CO#','BO#']),
+    '74193': simSeqCnt('74193','Dual-CLK Up/Down Binary','Synchronous dual-clock up/down binary counter.','7400-Series','MSI','DIP',16,['UP','DN','CLR','LOAD#','A','B','C','D'],['QA','QB','QC','QD','CO#','BO#']),
+    '74198': simSeqCnt('74198','8-Bit Universal Shift Reg','8-bit bidirectional shift register.','7400-Series','LSI','DIP',24,['CLK','S0','S1','CLR#','SR','SL','A','B','C','D'],['QA','QB','QC','QD','QE','QF','QG','QH']),
+    '74200': simMem('74200','256-Bit 3-State RAM','256-bit static RAM with 3-state outputs.','7400-Series','LSI','DIP',16,['A0','A1','WE#','D0','CS#'],['Q0']),
+    '74219': simMem('74219','64-Bit Non-Inv RAM','16×4 RAM with non-inverting 3-state outputs.','7400-Series','LSI','DIP',16,['A0','A1','WE#','D0','CS#'],['Q0','Q1','Q2','Q3']),
+    '74222': simMem('74222','16×4 Sync FIFO','16×4 synchronous FIFO memory.','7400-Series','LSI','DIP',16,['CLK','SI','SO','D0','D1','D2','D3'],['Q0','Q1','Q2','Q3','OR','IR']),
+    '74240': makeGenericDIP('74240','Octal Inv Buffer (3-State)','Octal inverting buffer/line driver.','7400-Series','Digital','MSI','Logic','DIP',20,['1OE#','1A1','1A2','1A3','1A4','2OE#','2A1','2A2','2A3','2A4'],['1Y1#','1Y2#','1Y3#','1Y4#','2Y1#','2Y2#','2Y3#','2Y4#'],simInv),
+    '74241': makeGenericDIP('74241','Octal Buffer (3-State)','Octal non-inverting buffer/line driver.','7400-Series','Digital','MSI','Logic','DIP',20,['1OE#','1A1','1A2','1A3','1A4','2OE','2A1','2A2','2A3','2A4'],['1Y1','1Y2','1Y3','1Y4','2Y1','2Y2','2Y3','2Y4'],simPass),
+    '74242': makeGenericDIP('74242','Quad Inv Bus Transceiver','Quad inverting 3-state bus transceiver.','7400-Series','Digital','MSI','Logic','DIP',14,['GAB#','GBA','A1','A2','A3','A4'],['B1#','B2#','B3#','B4#'],simInv),
+    '74243': makeGenericDIP('74243','Quad Bus Transceiver','Quad non-inverting 3-state bus transceiver.','7400-Series','Digital','MSI','Logic','DIP',14,['GAB#','GBA','A1','A2','A3','A4'],['B1','B2','B3','B4'],simPass),
+    '74251': makeGenericDIP('74251','8:1 MUX (3-State)','3-state 8-to-1 line multiplexer.','7400-Series','Digital','MSI','Logic','DIP',16,['S0','S1','S2','OE#','D0','D1','D2','D3','D4','D5','D6','D7'],['Y','W#'],simPass),
+    '74253': makeGenericDIP('74253','Dual 4:1 MUX (3-State)','Dual 3-state 4-to-1 multiplexer.','7400-Series','Digital','MSI','Logic','DIP',16,['1OE#','2OE#','S0','S1','1C0','1C1','1C2','1C3','2C0','2C1'],['1Y','2Y'],simPass),
+    '74257': makeGenericDIP('74257','Quad 2:1 MUX (3-State)','Quad 2-to-1 multiplexer with 3-state outputs.','7400-Series','Digital','MSI','Logic','DIP',16,['SEL','OE#','1A','1B','2A','2B','3A','3B','4A','4B'],['1Y','2Y','3Y','4Y'],simPass),
+    '74259': makeGenericDIP('74259','8-Bit Addressable Latch','8-bit addressable latch / 1-of-8 decoder.','7400-Series','Digital','MSI','Logic','DIP',16,['S0','S1','S2','D','G#','CLR#'],['Q0','Q1','Q2','Q3','Q4','Q5','Q6','Q7'],simPass),
+    '74273': simSeqCnt('74273','Octal D Flip-Flop','Octal D-type flip-flop with common clear.','7400-Series','MSI','DIP',20,['CLK','CLR#','D0','D1','D2','D3','D4','D5','D6','D7'],['Q0','Q1','Q2','Q3','Q4','Q5','Q6','Q7']),
+    '74284': makeGenericDIP('74284','4×4 Multiplier (Low)','4×4 binary parallel multiplier (low 4 bits).','7400-Series','Digital','LSI','Logic','DIP',16,['A0','A1','A2','A3','B0','B1','B2','B3'],['P0','P1','P2','P3'],(i,inp,outp)=>{const a=(gP(i[inp[3]])<<3)|(gP(i[inp[2]])<<2)|(gP(i[inp[1]])<<1)|gP(i[inp[0]]),b=(gP(i[inp[7]])<<3)|(gP(i[inp[6]])<<2)|(gP(i[inp[5]])<<1)|gP(i[inp[4]]),p=a*b;return {[outp[0]]:p&1,[outp[1]]:(p>>1)&1,[outp[2]]:(p>>2)&1,[outp[3]]:(p>>3)&1};}),
+    '74285': makeGenericDIP('74285','4×4 Multiplier (High)','4×4 binary parallel multiplier (high 4 bits).','7400-Series','Digital','LSI','Logic','DIP',16,['A0','A1','A2','A3','B0','B1','B2','B3'],['P4','P5','P6','P7'],(i,inp,outp)=>{const a=(gP(i[inp[3]])<<3)|(gP(i[inp[2]])<<2)|(gP(i[inp[1]])<<1)|gP(i[inp[0]]),b=(gP(i[inp[7]])<<3)|(gP(i[inp[6]])<<2)|(gP(i[inp[5]])<<1)|gP(i[inp[4]]),p=(a*b)>>4;return {[outp[0]]:p&1,[outp[1]]:(p>>1)&1,[outp[2]]:(p>>2)&1,[outp[3]]:(p>>3)&1};}),
+    '74322': simSeqCnt('74322','8-Bit Shift Reg w/ Sign Ext','8-bit shift register with sign extend.','7400-Series','LSI','DIP',20,['CLK','S/P#','DS0','DS1','CLR#','OE#'],['Q0','Q1','Q2','Q3','Q4','Q5','Q6','Q7']),
+    '74323': simSeqCnt('74323','8-Bit Universal Shift Reg','8-bit universal shift/storage register.','7400-Series','LSI','DIP',20,['CLK','S0','S1','SR','SL','CLR#','OE1#'],['Q0','Q1','Q2','Q3','Q4','Q5','Q6','Q7']),
+    '74367': makeGenericDIP('74367','Hex Bus Driver (3-State)','Hex non-inverting 3-state bus driver.','7400-Series','Digital','SSI','Logic','DIP',16,['1G#','2G#','1A1','1A2','1A3','1A4','2A1','2A2'],['1Y1','1Y2','1Y3','1Y4','2Y1','2Y2'],simPass),
+    '74374': simSeqCnt('74374','Octal D FF (3-State)','Octal edge-triggered D flip-flop with 3-state outputs.','7400-Series','MSI','DIP',20,['CLK','OE#','D0','D1','D2','D3','D4','D5','D6','D7'],['Q0','Q1','Q2','Q3','Q4','Q5','Q6','Q7']),
+    '74393': simSeqCnt('74393','Dual 4-Bit Binary Ctr','Dual 4-bit asynchronous binary counter.','7400-Series','MSI','DIP',14,['1CLK','1CLR','2CLK','2CLR'],['1QA','1QB','1QC','1QD','2QA','2QB','2QC','2QD']),
+    '74442': makeGenericDIP('74442','Quad 3-Way Bus Transcvr','Quad 3-way bus transceiver.','7400-Series','Digital','MSI','Logic','DIP',20,['S0','S1','A0','A1','A2','A3','B0','B1'],['C0','C1','C2','C3'],simPass),
+    '74465': makeGenericDIP('74465','Octal Buffer (3-State)','Octal 3-state non-inverting line buffer.','7400-Series','Digital','MSI','Logic','DIP',20,['G1#','G2#','A0','A1','A2','A3','A4','A5','A6','A7'],['Y0','Y1','Y2','Y3','Y4','Y5','Y6','Y7'],simPass),
+    '74541': makeGenericDIP('74541','Octal Buffer (3-State)','Octal buffer/line driver with 3-state outputs.','7400-Series','Digital','MSI','Logic','DIP',20,['G1#','G2#','A0','A1','A2','A3','A4','A5','A6','A7'],['Y0','Y1','Y2','Y3','Y4','Y5','Y6','Y7'],simPass),
+    '74573': makeGenericDIP('74573','Octal Transparent Latch','Octal D transparent latch (straight-through pinout).','7400-Series','Digital','MSI','Logic','DIP',20,['OE#','LE','D0','D1','D2','D3','D4','D5','D6','D7'],['Q0','Q1','Q2','Q3','Q4','Q5','Q6','Q7'],simPass),
+    '74624': simSeqCnt('74624','Voltage-Controlled Osc','VCO with enable, range control & 2-phase output.','7400-Series','MSI','DIP',14,['EN#','RNG','FC'],['Y','Z']),
+    '74645': makeGenericDIP('74645','Octal Bus Transceiver','High-drive octal bidirectional bus transceiver.','7400-Series','Digital','MSI','Logic','DIP',20,['DIR','G#','A0','A1','A2','A3','A4','A5','A6','A7'],['B0','B1','B2','B3','B4','B5','B6','B7'],simPass),
+    '74669': simSeqCnt('74669','Sync Up/Down Binary Ctr','Synchronous 4-bit up/down binary counter.','7400-Series','MSI','DIP',16,['CLK','U/D#','LOAD#','ENP#','ENT#','A','B','C','D'],['QA','QB','QC','QD','RCO#']),
+    '74682': makeGenericDIP('74682','8-Bit Magnitude Comp','8-bit identity & magnitude comparator.','7400-Series','Digital','LSI','Logic','DIP',20,['P0','P1','P2','P3','Q0','Q1','Q2','Q3'],['P=Q#','P>Q#'],(i,inp,outp)=>{const p=(gP(i[inp[3]])<<3)|(gP(i[inp[2]])<<2)|(gP(i[inp[1]])<<1)|gP(i[inp[0]]),q=(gP(i[inp[7]])<<3)|(gP(i[inp[6]])<<2)|(gP(i[inp[5]])<<1)|gP(i[inp[4]]);return {[outp[0]]:p===q?0:1,[outp[1]]:p>q?0:1};}),
+    '74688': makeGenericDIP('74688','8-Bit Equality Comp','8-bit identity comparator with enable.','7400-Series','Digital','LSI','Logic','DIP',20,['G#','P0','P1','P2','P3','Q0','Q1','Q2','Q3'],['P=Q#'],(i,inp,outp)=>{if(gP(i[inp[0]]))return {[outp[0]]:1};let eq=1;for(let k=0;k<4;k++)if(gP(i[inp[1+k]])!==gP(i[inp[5+k]]))eq=0;return {[outp[0]]:eq?0:1};}),
+    '74HC4017': simSeqCnt('74HC4017','CMOS Decade Ctr (74HC)','High-speed CMOS port of CD4017 Johnson counter.','7400-Series','MSI','DIP',16,['CLK','EN#','RST'],['Q0','Q1','Q2','Q3','Q4','Q5','Q6','Q7','Q8','Q9','CO']),
+    '74HC4051': makeGenericDIP('74HC4051','8-Ch Analog MUX/Demux','High-speed CMOS 8-channel analog multiplexer.','7400-Series','Mixed-Signal','MSI','Analog','DIP',16,['S0','S1','S2','E#','Y0','Y1','Y2','Y3','Y4','Y5','Y6','Y7'],['Z'],(i,inp,outp)=>{if(gP(i[inp[3]]))return {};const s=(gP(i[inp[2]])<<2)|(gP(i[inp[1]])<<1)|gP(i[inp[0]]);return {[outp[0]]:gP(i[inp[4+s]])};}),
+    '74HC4066': makeGenericDIP('74HC4066','Quad Bilateral Switch','High-speed CMOS quad bilateral analog switch.','7400-Series','Mixed-Signal','SSI','Analog','DIP',14,['C1','I1','C2','I2','C3','I3','C4','I4'],['O1','O2','O3','O4'],(i,inp,outp)=>{const o={};for(let k=0;k<4;k++)o[outp[k]]=gP(i[inp[k*2]])?gP(i[inp[k*2+1]]):0;return o;}),
+    '74LVC1G00': makeGenericDIP('74LVC1G00','Single 2-In NAND (SMD)','Single 2-input NAND gate in SOT/SMD package.','7400-Series','Digital','SSI','Logic','SMD',6,['A','B'],['Y'],(i,inp,outp)=>({[outp[0]]:(gP(i[inp[0]])&gP(i[inp[1]]))?0:1})),
+    '74LVC2G04': makeGenericDIP('74LVC2G04','Dual Inverter (SMD)','Dual inverter gate in tiny SMD package.','7400-Series','Digital','SSI','Logic','SMD',6,['1A','2A'],['1Y','2Y'],simInv),
+
+    // === 2. 4000-SERIES CMOS ===
+    'CD4026': simSeqCnt('CD4026','Decade Ctr + 7-Seg Out','Decade counter with decoded 7-segment display outputs.','4000-Series','MSI','DIP',16,['CLK','CI','RST','DEI'],['a','b','c','d','e','f','g','CO']),
+    'CD4027': simSeqCnt('CD4027','Dual JK Master-Slave FF','CMOS dual JK master-slave flip-flop.','4000-Series','SSI','DIP',16,['1CLK','1J','1K','1SET','1RST','2CLK','2J','2K'],['1Q','1Q#','2Q','2Q#']),
+    'CD4029': simSeqCnt('CD4029','Preset Up/Down Counter','Presettable binary/decade up/down counter.','4000-Series','MSI','DIP',16,['CLK','B/D#','U/D#','PE','CI#','J1','J2','J3','J4'],['Q1','Q2','Q3','Q4','CO#']),
+    'CD4040': simSeqCnt('CD4040','12-Stage Binary Counter','12-stage asynchronous binary ripple counter.','4000-Series','MSI','DIP',16,['CLK','RST'],['Q1','Q2','Q3','Q4','Q5','Q6','Q7','Q8','Q9','Q10','Q11','Q12']),
+    'CD4046': makeGenericDIP('CD4046','Phase-Locked Loop (PLL)','CMOS micropower PLL with VCO and phase comparators.','4000-Series','Mixed-Signal','MSI','Analog','DIP',16,['SIG_IN','COMP_IN','INH'],['PC1','PC2','VCO_OUT','DEMOD'],simPass),
+    'CD4049': makeGenericDIP('CD4049','Hex Inverting Buffer','CMOS hex inverting buffer/logic-level converter.','4000-Series','Digital','SSI','Logic','DIP',16,['1A','2A','3A','4A','5A','6A'],['1Y','2Y','3Y','4Y','5Y','6Y'],simInv),
+    'CD4051': makeGenericDIP('CD4051','8-Ch Analog Multiplexer','Single 8-channel CMOS analog multiplexer/demux.','4000-Series','Mixed-Signal','MSI','Analog','DIP',16,['A','B','C','INH','CH0','CH1','CH2','CH3','CH4','CH5','CH6','CH7'],['COM'],(i,inp,outp)=>{if(gP(i[inp[3]]))return {};const s=(gP(i[inp[2]])<<2)|(gP(i[inp[1]])<<1)|gP(i[inp[0]]);return {[outp[0]]:gP(i[inp[4+s]])};}),
+    'CD4060': simSeqCnt('CD4060','14-Stage Ctr & Osc','14-stage binary ripple counter with built-in oscillator.','4000-Series','MSI','DIP',16,['CLK','RST'],['Q4','Q5','Q6','Q7','Q8','Q9','Q10','Q12','Q13','Q14']),
+    'CD4066': makeGenericDIP('CD4066','Quad Bilateral Switch','CMOS quad bilateral analog switch.','4000-Series','Mixed-Signal','SSI','Analog','DIP',14,['C1','I1','C2','I2','C3','I3','C4','I4'],['O1','O2','O3','O4'],(i,inp,outp)=>{const o={};for(let k=0;k<4;k++)o[outp[k]]=gP(i[inp[k*2]])?gP(i[inp[k*2+1]]):0;return o;}),
+    'CD4093': makeStd14('Quad 2-In NAND Schmitt','CMOS quad 2-input NAND Schmitt trigger.',simCQ2((a,b)=>(a&b)?0:1),{cat:'4000-Series',pinout:CMOS_Q2}),
+
+    // === 3. ESSENTIAL ANALOG, TIMER & INTERFACE ICs ===
+    'NE556': simSeqCnt('NE556','Dual 555 Timer','Dual precision timer in a single 14-pin DIP.','Analog & Interface','MSI','DIP',14,['1TRG#','1RST#','1THR','2TRG#','2RST#','2THR'],['1OUT','1DIS','2OUT','2DIS']),
+    'ICL8038': simSeqCnt('ICL8038','Precision Waveform Gen','Sine/square/triangle precision waveform generator.','Analog & Interface','MSI','DIP',14,['FM','DUTY','MOD'],['SINE','SQ','TRI']),
+    'XR2206': simSeqCnt('XR2206','Function Generator IC','Monolithic function generator (sine/square/triangle).','Analog & Interface','MSI','DIP',16,['FSK','AM','SYM'],['SYNC','OUT']),
+    'LM324': makeGenericDIP('LM324','Quad Low-Power Op-Amp','Quad general-purpose op-amp (digital threshold model).','Analog & Interface','Analog','SSI','Analog','DIP',14,['1+','1-','2+','2-','3+','3-','4+','4-'],['1OUT','2OUT','3OUT','4OUT'],simCmp),
+    'TL071': makeGenericDIP('TL071','JFET Low-Noise Op-Amp','Single JFET-input low-noise op-amp.','Analog & Interface','Analog','SSI','Analog','DIP',8,['IN+','IN-'],['OUT'],simCmp),
+    'TL072': makeGenericDIP('TL072','Dual JFET Op-Amp','Dual JFET-input low-noise audio op-amp.','Analog & Interface','Analog','SSI','Analog','DIP',8,['1+','1-','2+','2-'],['1OUT','2OUT'],simCmp),
+    'TL074': makeGenericDIP('TL074','Quad JFET Op-Amp','Quad JFET-input low-noise audio op-amp.','Analog & Interface','Analog','SSI','Analog','DIP',14,['1+','1-','2+','2-','3+','3-','4+','4-'],['1OUT','2OUT','3OUT','4OUT'],simCmp),
+    'NE5532': makeGenericDIP('NE5532','Dual Audio Op-Amp','High-performance dual low-noise audio op-amp.','Analog & Interface','Analog','SSI','Analog','DIP',8,['1+','1-','2+','2-'],['1OUT','2OUT'],simCmp),
+    'OP07': makeGenericDIP('OP07','Precision Op-Amp','Ultra-low offset precision instrumentation op-amp.','Analog & Interface','Analog','SSI','Analog','DIP',8,['IN+','IN-'],['OUT'],simCmp),
+    'LM339': makeGenericDIP('LM339','Quad Voltage Comparator','Quad open-collector voltage comparator.','Analog & Interface','Analog','SSI','Analog','DIP',14,['1+','1-','2+','2-','3+','3-','4+','4-'],['1OUT','2OUT','3OUT','4OUT'],simCmp),
+    'LM311': makeGenericDIP('LM311','High-Speed Comparator','Single high-speed differential voltage comparator.','Analog & Interface','Analog','SSI','Analog','DIP',8,['IN+','IN-','STRB'],['OUT'],simCmp),
+    'LM386': makeGenericDIP('LM386','Low-Voltage Audio Amp','Low-voltage audio power amplifier.','Analog & Interface','Analog','SSI','Analog','DIP',8,['IN+','IN-','GAIN'],['OUT'],simCmp),
+    'TDA2030': makeGenericDIP('TDA2030','Hi-Fi Audio Power Amp','14W Hi-Fi audio power amplifier IC.','Analog & Interface','Analog','SSI','Analog','DIP',6,['IN+','IN-'],['OUT'],simCmp),
+    'TDA2050': makeGenericDIP('TDA2050','32W Hi-Fi Audio Amp','32W Hi-Fi audio power amplifier IC.','Analog & Interface','Analog','SSI','Analog','DIP',6,['IN+','IN-'],['OUT'],simCmp),
+    'PAM8403': makeGenericDIP('PAM8403','Class-D Stereo Amp','3W Class-D stereo audio amplifier (SMD).','Analog & Interface','Analog','MSI','Analog','SMD',16,['INL','INR','MUTE#','SHDN#'],['OUTL','OUTR'],simPass),
+    'ULN2003': makeGenericDIP('ULN2003','7-Ch Darlington Driver','7-channel high-current Darlington relay/stepper array.','Analog & Interface','Analog','MSI','Analog','DIP',16,['I1','I2','I3','I4','I5','I6','I7'],['O1','O2','O3','O4','O5','O6','O7'],simInv),
+    'ULN2803': makeGenericDIP('ULN2803','8-Ch Darlington Driver','8-channel high-current Darlington driver array.','Analog & Interface','Analog','MSI','Analog','DIP',18,['I1','I2','I3','I4','I5','I6','I7','I8'],['O1','O2','O3','O4','O5','O6','O7','O8'],simInv),
+    'L293D': makeGenericDIP('L293D','Dual H-Bridge Motor Drv','Dual H-bridge motor driver (600mA/ch).','Analog & Interface','Analog','MSI','Analog','DIP',16,['EN1','1A','2A','EN2','3A','4A'],['1Y','2Y','3Y','4Y'],(i,inp,outp)=>({[outp[0]]:gP(i[inp[0]])&gP(i[inp[1]]),[outp[1]]:gP(i[inp[0]])&gP(i[inp[2]]),[outp[2]]:gP(i[inp[3]])&gP(i[inp[4]]),[outp[3]]:gP(i[inp[3]])&gP(i[inp[5]])})),
+    'L298N': makeGenericDIP('L298N','High-Current Dual H-Br','High-current dual full-bridge motor driver (2A/ch).','Analog & Interface','Analog','MSI','Analog','DIP',16,['ENA','IN1','IN2','ENB','IN3','IN4'],['OUT1','OUT2','OUT3','OUT4'],(i,inp,outp)=>({[outp[0]]:gP(i[inp[0]])&gP(i[inp[1]]),[outp[1]]:gP(i[inp[0]])&gP(i[inp[2]]),[outp[2]]:gP(i[inp[3]])&gP(i[inp[4]]),[outp[3]]:gP(i[inp[3]])&gP(i[inp[5]])})),
+    'MAX232': makeGenericDIP('MAX232','RS-232 Transceiver','Dual RS-232 serial level-shifting transceiver.','Analog & Interface','Mixed-Signal','MSI','Analog','DIP',16,['T1IN','T2IN','R1IN','R2IN'],['T1OUT','T2OUT','R1OUT','R2OUT'],simInv),
+    'MAX485': makeGenericDIP('MAX485','RS-485 Transceiver','Low-power RS-485/RS-422 differential transceiver.','Analog & Interface','Mixed-Signal','MSI','Analog','DIP',8,['DI','DE','RE#','A/B'],['RO'],simPass),
+    'ADC0808': makeGenericDIP('ADC0808','8-Bit 8-Ch ADC','8-channel 8-bit successive approximation ADC.','Analog & Interface','Mixed-Signal','MSI','Data Conv','DIP',28,['IN0','IN1','IN2','IN3','ADD_A','ADD_B','START','OE','CLK'],['EOC','D0','D1','D2','D3','D4','D5','D6','D7'],simPass),
+    'ADS1115': makeGenericDIP('ADS1115','16-Bit I2C ADC','4-channel 16-bit I2C precision ADC (SMD).','Analog & Interface','Mixed-Signal','LSI','Data Conv','SMD',10,['A0','A1','A2','A3','SCL','SDA'],['ALRT'],simPass),
+    'MCP3008': makeGenericDIP('MCP3008','10-Bit SPI ADC','8-channel 10-bit SPI ADC.','Analog & Interface','Mixed-Signal','MSI','Data Conv','DIP',16,['CH0','CH1','CH2','CH3','CS#','DIN','CLK'],['DOUT'],simPass),
+    'MCP4725': makeGenericDIP('MCP4725','12-Bit I2C DAC','Single-channel 12-bit I2C DAC (SMD).','Analog & Interface','Mixed-Signal','MSI','Data Conv','SMD',6,['SCL','SDA','A0'],['VOUT'],simPass),
+
+    // === 4. POWER MANAGEMENT & VOLTAGE REGULATORS ===
+    '7812': makeGenericDIP('7812','+12V Linear Regulator','Fixed +12V positive linear voltage regulator.','Power Mgmt','Analog','SSI','Power Mgmt','DIP',4,['EN'],['VOUT'],simReg),
+    '7905': makeGenericDIP('7905','−5V Linear Regulator','Fixed −5V negative linear voltage regulator.','Power Mgmt','Analog','SSI','Power Mgmt','DIP',4,['EN'],['VOUT'],simReg),
+    '7912': makeGenericDIP('7912','−12V Linear Regulator','Fixed −12V negative linear voltage regulator.','Power Mgmt','Analog','SSI','Power Mgmt','DIP',4,['EN'],['VOUT'],simReg),
+    'LM317': makeGenericDIP('LM317','Adjustable +Regulator','Adjustable positive linear voltage regulator (1.25–37V).','Power Mgmt','Analog','SSI','Power Mgmt','DIP',4,['ADJ'],['VOUT'],simReg),
+    'LM337': makeGenericDIP('LM337','Adjustable −Regulator','Adjustable negative linear voltage regulator.','Power Mgmt','Analog','SSI','Power Mgmt','DIP',4,['ADJ'],['VOUT'],simReg),
+    'AMS1117': makeGenericDIP('AMS1117','3.3V/5V LDO Regulator','Low-dropout SMD linear regulator (SOT-223).','Power Mgmt','Analog','SSI','Power Mgmt','SMD',4,['ADJ/G'],['VOUT'],simReg),
+    'LD1117': makeGenericDIP('LD1117','LDO Voltage Regulator','Low-dropout fixed/adjustable linear regulator.','Power Mgmt','Analog','SSI','Power Mgmt','SMD',4,['ADJ/G'],['VOUT'],simReg),
+    'LM2596': makeGenericDIP('LM2596','3A Buck Regulator','Step-down switching buck regulator (150kHz).','Power Mgmt','Mixed-Signal','MSI','Power Mgmt','SMD',6,['FB','ON/OFF#'],['SW','VOUT'],simReg),
+    'XL6009': makeGenericDIP('XL6009','4A Boost Regulator','Step-up DC-DC switching boost converter.','Power Mgmt','Mixed-Signal','MSI','Power Mgmt','SMD',6,['EN','FB'],['SW','VOUT'],simReg),
+    'MC34063': makeGenericDIP('MC34063','DC-DC Controller IC','Versatile buck/boost/inverting switching controller.','Power Mgmt','Mixed-Signal','MSI','Power Mgmt','DIP',8,['FB','IPK','TC'],['SWC','SWE'],simReg),
+    'TL494': makeGenericDIP('TL494','PWM Control Circuit','Switchmode pulse-width modulation controller.','Power Mgmt','Mixed-Signal','MSI','Power Mgmt','DIP',16,['IN1+','IN1-','IN2+','IN2-','DTC','FB'],['C1','E1','C2','E2','REF'],simReg),
+
+    // === 5. MICROCONTROLLERS, MICROPROCESSORS & MEMORY ===
+    'ATTINY85': simSeqCnt('ATTINY85','ATtiny85 8-Bit MCU','Compact 8-pin AVR 8-bit microcontroller.','MCU / CPU / Memory','VLSI/ULSI','DIP',8,['RST#','PB0','PB1'],['PB2','PB3','PB4']),
+    'PIC16F877A': simSeqCnt('PIC16F877A','PIC16F877A 8-Bit MCU','40-pin Microchip PIC 8-bit MCU (compact model).','MCU / CPU / Memory','VLSI/ULSI','DIP',20,['CLK','MCLR#','RA0','RA1','RB0','RB1','RB2','RB3'],['RD0','RD1','RD2','RD3','RC6','RC7']),
+    'AT89C51': simSeqCnt('AT89C51','AT89C51 (8051 MCU)','Classic 8051 architecture 8-bit microcontroller.','MCU / CPU / Memory','VLSI/ULSI','DIP',20,['CLK','RST','P1.0','P1.1','P1.2','P1.3'],['P2.0','P2.1','P2.2','P2.3','TXD']),
+    'ESP8266': simSeqCnt('ESP8266','ESP8266 Wi-Fi SoC','32-bit Wi-Fi microcontroller SoC (QFN/SMD).','MCU / CPU / Memory','VLSI/ULSI','QFP',16,['EN','RST','GPIO0','GPIO2','RX'],['TX','GPIO4','GPIO5','GPIO12','GPIO13','GPIO14']),
+    'ESP32': simSeqCnt('ESP32','ESP32 Dual-Core Wi-Fi/BT','32-bit dual-core Wi-Fi & Bluetooth SoC.','MCU / CPU / Memory','VLSI/ULSI','QFP',20,['EN','CLK','IO0','IO2','IO4','IO5','RX0'],['TX0','IO12','IO13','IO14','IO18','IO19','IO21','IO22']),
+    'STM32F103': simSeqCnt('STM32F103','STM32F103 ARM Cortex-M3','32-bit ARM Cortex-M3 MCU ("Blue Pill").','MCU / CPU / Memory','VLSI/ULSI','QFP',20,['CLK','NRST','PA0','PA1','PA2','PA3','PB0'],['PC13','PA9','PA10','PB6','PB7','PB8','PB9']),
+    'RP2040': simSeqCnt('RP2040','RP2040 Dual Cortex-M0+','Raspberry Pi dual-core ARM Cortex-M0+ MCU.','MCU / CPU / Memory','VLSI/ULSI','BGA',20,['CLK','RUN','GP0','GP1','GP2','GP3','GP4'],['GP16','GP17','GP18','GP19','GP20','GP25']),
+    'SAMD21': simSeqCnt('SAMD21','SAMD21 ARM Cortex-M0+','Low-power 32-bit ARM Cortex-M0+ MCU.','MCU / CPU / Memory','VLSI/ULSI','QFP',20,['CLK','RST#','PA02','PA04','PA05','PA06'],['PA10','PA11','PA17','PB02','PB03']),
+    'INTEL-8085': simSeqCnt('INTEL-8085','Intel 8085 CPU','Classic 8-bit microprocessor (compact bus model).','MCU / CPU / Memory','LSI','DIP',20,['CLK','RST','RDY','INTR','AD0','AD1','AD2','AD3'],['ALE','RD#','WR#','IO/M#','A8','A9','A10','A11']),
+    'INTEL-8086': simSeqCnt('INTEL-8086','Intel 8086 16-Bit CPU','Classic 16-bit x86 microprocessor.','MCU / CPU / Memory','VLSI/ULSI','DIP',20,['CLK','RST','RDY','INTR','AD0','AD1','AD2','AD3'],['ALE','RD#','WR#','M/IO#','S0','S1','S2']),
+    'ZILOG-Z80': simSeqCnt('ZILOG-Z80','Zilog Z80 8-Bit CPU','Iconic 8-bit microprocessor.','MCU / CPU / Memory','LSI','DIP',20,['CLK','RST#','INT#','NMI#','WAIT#','D0','D1','D2'],['MREQ#','IORQ#','RD#','WR#','M1#','A0','A1','A2']),
+    'MOS-6502': simSeqCnt('MOS-6502','MOS 6502 8-Bit CPU','Classic 8-bit CPU (NES / Apple II / C64).','MCU / CPU / Memory','LSI','DIP',20,['PHI0','RES#','IRQ#','NMI#','RDY','D0','D1','D2'],['R/W#','SYNC','A0','A1','A2','A3']),
+    '24LC256': simMem('24LC256','24LC256 I2C EEPROM','256-Kbit serial I2C EEPROM memory.','MCU / CPU / Memory','LSI','DIP',8,['A0','A1','WP','SCL'],['SDA']),
+    'AT28C64': simMem('AT28C64','AT28C64 Parallel EEPROM','64-Kbit (8K×8) parallel EEPROM.','MCU / CPU / Memory','LSI','DIP',16,['A0','A1','WE#','D0','OE#','CE#'],['Q0','Q1','Q2','Q3']),
+    'W25Q32': simMem('W25Q32','W25Q32 SPI Flash','32-Mbit NOR SPI Flash memory (SOIC-8).','MCU / CPU / Memory','VLSI/ULSI','SMD',8,['CS#','CLK','DI','WP#'],['DO']),
+    'SRAM-62256': simMem('SRAM-62256','62256 Static RAM (32K×8)','256-Kbit (32K×8) CMOS Static RAM.','MCU / CPU / Memory','LSI','DIP',20,['A0','A1','WE#','D0','D1','D2','D3','CE#','OE#'],['Q0','Q1','Q2','Q3','Q4','Q5','Q6','Q7']),
+
+    // === 6. OPTOCOUPLERS & SENSORS ===
+    'PC817': makeGenericDIP('PC817','PC817 Optocoupler','4-pin DIP phototransistor optoisolator.','Opto & Sensors','Mixed-Signal','SSI','Opto/Sensor','DIP',4,['ANODE'],['COLL'],simPass),
+    '4N35': makeGenericDIP('4N35','4N35 Optoisolator','General-purpose phototransistor optocoupler.','Opto & Sensors','Mixed-Signal','SSI','Opto/Sensor','DIP',6,['ANODE','BASE'],['COLL','EMIT'],simPass),
+    'MOC3021': makeGenericDIP('MOC3021','MOC3021 Triac Driver','Random-phase triac driver optocoupler.','Opto & Sensors','Mixed-Signal','SSI','Opto/Sensor','DIP',6,['ANODE'],['MT1','MT2'],simPass),
+    '6N137': makeGenericDIP('6N137','6N137 High-Speed Opto','10 Mbps high-speed logic-gate optocoupler.','Opto & Sensors','Mixed-Signal','SSI','Opto/Sensor','DIP',8,['ANODE','VE'],['VO'],simInv),
+    'LM35': makeGenericDIP('LM35','LM35 Temp Sensor','Precision centigrade analog temperature sensor.','Opto & Sensors','Analog','SSI','Opto/Sensor','DIP',4,['TEST'],['VOUT'],simReg),
+    'DS18B20': makeGenericDIP('DS18B20','DS18B20 1-Wire Temp','Programmable digital 1-Wire temperature sensor.','Opto & Sensors','Digital','MSI','Opto/Sensor','DIP',4,['EN'],['DQ'],simReg),
+    'DS1307': simSeqCnt('DS1307','DS1307 Real-Time Clock','I2C BCD real-time clock (RTC) chip.','Opto & Sensors','MSI','DIP',8,['SCL','SDA','VBAT'],['SQW/OUT']),
+    'DS3231': simSeqCnt('DS3231','DS3231 Precision RTC','High-accuracy TCXO I2C real-time clock (SMD).','Opto & Sensors','LSI','SMD',16,['SCL','SDA','RST#','VBAT'],['32KHZ','SQW#'])
+  };
+
+  Object.assign(IC_LIBRARY, EXTENDED_IC_CATALOG);
+  Object.keys(IC_LIBRARY).forEach(k => { if (!IC_LIBRARY[k].id) IC_LIBRARY[k].id = k; });
+  const IC_IDS = Object.keys(IC_LIBRARY);
+
+  // --- UPGRADED DATASHEET-ACCURATE BEHAVIORAL MODELS ---
+  const EXCESS3_GRAY_DEC = {0b0010:0,0b0110:1,0b0111:2,0b0101:3,0b0100:4,0b1100:5,0b1101:6,0b1111:7,0b1110:8,0b1010:9};
+  const findPins = (ic, names) => names.map(nm => Number(Object.keys(ic.pinout).find(p => ic.pinout[p].name === nm)));
+
+  if (IC_LIBRARY['74154']) {
+    const ic = IC_LIBRARY['74154'];
+    const inp = findPins(ic, ['A','B','C','D','G1#','G2#']);
+    const outp = findPins(ic, ['0#','1#','2#','3#','4#','5#','6#','7#','8#','9#','10#','11#','12#','13#','14#','15#']);
+    ic.simulate = (i) => {
+      const o = {}; outp.forEach(p => o[p] = 1);
+      if (gP(i[inp[4]]) || gP(i[inp[5]])) return o;
+      const v = (gP(i[inp[3]])<<3)|(gP(i[inp[2]])<<2)|(gP(i[inp[1]])<<1)|gP(i[inp[0]]);
+      o[outp[v]] = 0; return o;
+    };
+    ic.tt = {headers:['G1# G2#','D..A','Out'],rows:[['0 0','0000–1111','Ysel# LOW'],['Any 1','X','All HIGH']]};
+  }
+  if (IC_LIBRARY['7444']) {
+    const ic = IC_LIBRARY['7444'];
+    const inp = findPins(ic, ['A','B','C','D']);
+    const outp = findPins(ic, ['0#','1#','2#','3#','4#','5#','6#','7#','8#','9#']);
+    ic.simulate = (i) => {
+      const code = (gP(i[inp[3]])<<3)|(gP(i[inp[2]])<<2)|(gP(i[inp[1]])<<1)|gP(i[inp[0]]);
+      const d = EXCESS3_GRAY_DEC[code];
+      const o = {}; outp.forEach((p,k)=>o[p]=k===d?0:1); return o;
+    };
+  }
+  if (IC_LIBRARY['74189']) {
+    const ic = IC_LIBRARY['74189'];
+    const inp = findPins(ic, ['A0','A1','WE#','D0','D1','D2','D3','CS#']);
+    const outp = findPins(ic, ['Q0#','Q1#','Q2#','Q3#']);
+    ic.initState = () => ({m:[0,0,0,0]});
+    ic.simulate = (i, st) => {
+      if (gP(i[inp[7]])) return {};
+      const addr = (gP(i[inp[1]])<<1)|gP(i[inp[0]]);
+      if (!gP(i[inp[2]], 1)) st.m[addr] = (gP(i[inp[6]])<<3)|(gP(i[inp[5]])<<2)|(gP(i[inp[4]])<<1)|gP(i[inp[3]]);
+      const v = st.m[addr];
+      return {[outp[0]]:(v&1)?0:1,[outp[1]]:((v>>1)&1)?0:1,[outp[2]]:((v>>2)&1)?0:1,[outp[3]]:((v>>3)&1)?0:1};
+    };
+    ic.tt = {headers:['CS#','WE#','Action'],rows:[['1','X','Hi-Z'],['0','0','Write D0–D3'],['0','1','Read inverted Q#']]};
+  }
+  if (IC_LIBRARY['74251']) {
+    const ic = IC_LIBRARY['74251'];
+    const inp = findPins(ic, ['S0','S1','S2','OE#','D0','D1','D2','D3','D4','D5','D6','D7']);
+    const outp = findPins(ic, ['Y','W#']);
+    ic.simulate = (i) => {
+      if (gP(i[inp[3]])) return {};
+      const s = (gP(i[inp[2]])<<2)|(gP(i[inp[1]])<<1)|gP(i[inp[0]]);
+      const y = gP(i[inp[4+s]]);
+      return {[outp[0]]:y,[outp[1]]:y?0:1};
+    };
+  }
+  if (IC_LIBRARY['74253']) {
+    const ic = IC_LIBRARY['74253'];
+    ic.pinout = makePinout(16, {
+      1:{name:'1OE#',type:'input'}, 2:{name:'S1',type:'input'}, 3:{name:'1C3',type:'input'}, 4:{name:'1C2',type:'input'},
+      5:{name:'1C1',type:'input'}, 6:{name:'1C0',type:'input'}, 7:{name:'1Y',type:'output'}, 8:{name:'GND',type:'gnd'},
+      9:{name:'2Y',type:'output'}, 10:{name:'2C0',type:'input'}, 11:{name:'2C1',type:'input'}, 12:{name:'2C2',type:'input'},
+      13:{name:'2C3',type:'input'}, 14:{name:'S0',type:'input'}, 15:{name:'2OE#',type:'input'}, 16:{name:'VCC',type:'vcc'}
+    });
+    ic.simulate = (i) => {
+      const s = (gP(i[2])<<1)|gP(i[14]);
+      const o = {};
+      if (!gP(i[1])) o[7] = gP(i[[6,5,4,3][s]]);
+      if (!gP(i[15])) o[9] = gP(i[[10,11,12,13][s]]);
+      return o;
+    };
+    ic.tt = {headers:['OE#','S1 S0','Y'],rows:[['1','XX','Hi-Z'],['0','00–11','C0–C3']]};
+  }
+  if (IC_LIBRARY['74257']) {
+    const ic = IC_LIBRARY['74257'];
+    const inp = findPins(ic, ['SEL','OE#','1A','1B','2A','2B','3A','3B','4A','4B']);
+    const outp = findPins(ic, ['1Y','2Y','3Y','4Y']);
+    ic.simulate = (i) => {
+      if (gP(i[inp[1]])) return {};
+      const s = gP(i[inp[0]]);
+      return {[outp[0]]:s?gP(i[inp[3]]):gP(i[inp[2]]),[outp[1]]:s?gP(i[inp[5]]):gP(i[inp[4]]),[outp[2]]:s?gP(i[inp[7]]):gP(i[inp[6]]),[outp[3]]:s?gP(i[inp[9]]):gP(i[inp[8]])};
+    };
+  }
+  if (IC_LIBRARY['74259']) {
+    const ic = IC_LIBRARY['74259'];
+    const inp = findPins(ic, ['S0','S1','S2','D','G#','CLR#']);
+    const outp = findPins(ic, ['Q0','Q1','Q2','Q3','Q4','Q5','Q6','Q7']);
+    ic.initState = () => ({q:[0,0,0,0,0,0,0,0]});
+    ic.simulate = (i, st) => {
+      if (!gP(i[inp[5]],1)) st.q = [0,0,0,0,0,0,0,0];
+      else if (!gP(i[inp[4]])) st.q[(gP(i[inp[2]])<<2)|(gP(i[inp[1]])<<1)|gP(i[inp[0]])] = gP(i[inp[3]]);
+      const o = {}; outp.forEach((p,k)=>o[p]=st.q[k]); return o;
+    };
+  }
+  if (IC_LIBRARY['74573']) {
+    const ic = IC_LIBRARY['74573'];
+    const inp = findPins(ic, ['OE#','LE','D0','D1','D2','D3','D4','D5','D6','D7']);
+    const outp = findPins(ic, ['Q0','Q1','Q2','Q3','Q4','Q5','Q6','Q7']);
+    ic.initState = () => ({q:[0,0,0,0,0,0,0,0]});
+    ic.simulate = (i, st) => {
+      if (gP(i[inp[1]])) for (let k=0;k<8;k++) st.q[k] = gP(i[inp[2+k]]);
+      if (gP(i[inp[0]])) return {};
+      const o = {}; outp.forEach((p,k)=>o[p]=st.q[k]); return o;
+    };
+  }
+  if (IC_LIBRARY['74645']) {
+    const ic = IC_LIBRARY['74645'];
+    const inp = findPins(ic, ['DIR','G#','A0','A1','A2','A3','A4','A5','A6','A7']);
+    const outp = findPins(ic, ['B0','B1','B2','B3','B4','B5','B6','B7']);
+    ic.simulate = (i) => {
+      if (gP(i[inp[1]])) return {};
+      const o = {}; for (let k=0;k<8;k++) o[outp[k]] = gP(i[inp[2+k]]); return o;
+    };
+  }
+  ['74273','74374'].forEach(id => {
+    const ic = IC_LIBRARY[id]; if (!ic) return;
+    const is374 = id === '74374';
+    const inp = findPins(ic, is374 ? ['CLK','OE#','D0','D1','D2','D3','D4','D5','D6','D7'] : ['CLK','CLR#','D0','D1','D2','D3','D4','D5','D6','D7']);
+    const outp = findPins(ic, ['Q0','Q1','Q2','Q3','Q4','Q5','Q6','Q7']);
+    ic.initState = () => ({q:[0,0,0,0,0,0,0,0], c:0});
+    ic.simulate = (i, st) => {
+      const clk = gP(i[inp[0]]);
+      if (!is374 && !gP(i[inp[1]],1)) st.q = [0,0,0,0,0,0,0,0];
+      else if (!st.c && clk) for (let k=0;k<8;k++) st.q[k] = gP(i[inp[2+k]]);
+      st.c = clk;
+      if (is374 && gP(i[inp[1]])) return {};
+      const o = {}; outp.forEach((p,k)=>o[p]=st.q[k]); return o;
+    };
+  });
+  ['7473','74107'].forEach(id => {
+    const ic = IC_LIBRARY[id]; if (!ic) return;
+    const inp = findPins(ic, ['1CLK','1J','1K','1CLR#','2CLK','2J','2K','2CLR#']);
+    const outp = findPins(ic, ['1Q','1Q#','2Q','2Q#']);
+    ic.initState = () => ({q1:0,c1:0,q2:0,c2:0});
+    ic.simulate = (i, st) => {
+      const step = (clk,j,k,clr,qk,ck) => {
+        if (!clr) st[qk] = 0;
+        else if (st[ck] && !clk) { if (j&&!k) st[qk]=1; else if (!j&&k) st[qk]=0; else if (j&&k) st[qk]^=1; }
+        st[ck] = clk; return st[qk];
+      };
+      const q1 = step(gP(i[inp[0]]),gP(i[inp[1]]),gP(i[inp[2]]),gP(i[inp[3]],1),'q1','c1');
+      const q2 = step(gP(i[inp[4]]),gP(i[inp[5]]),gP(i[inp[6]]),gP(i[inp[7]],1),'q2','c2');
+      return {[outp[0]]:q1,[outp[1]]:q1?0:1,[outp[2]]:q2,[outp[3]]:q2?0:1};
+    };
+  });
+  if (IC_LIBRARY['74393']) {
+    const ic = IC_LIBRARY['74393'];
+    const inp = findPins(ic, ['1CLK','1CLR','2CLK','2CLR']);
+    const outp = findPins(ic, ['1QA','1QB','1QC','1QD','2QA','2QB','2QC','2QD']);
+    ic.initState = () => ({a:0,b:0,ca:0,cb:0});
+    ic.simulate = (i, st) => {
+      const c1=gP(i[inp[0]]), c2=gP(i[inp[2]]);
+      if (gP(i[inp[1]])) st.a=0; else if (st.ca && !c1) st.a=(st.a+1)&15;
+      if (gP(i[inp[3]])) st.b=0; else if (st.cb && !c2) st.b=(st.b+1)&15;
+      st.ca=c1; st.cb=c2;
+      return {[outp[0]]:st.a&1,[outp[1]]:(st.a>>1)&1,[outp[2]]:(st.a>>2)&1,[outp[3]]:(st.a>>3)&1,[outp[4]]:st.b&1,[outp[5]]:(st.b>>1)&1,[outp[6]]:(st.b>>2)&1,[outp[7]]:(st.b>>3)&1};
+    };
+  }
+  ['74160','74162','74163'].forEach(id => {
+    const ic = IC_LIBRARY[id]; if (!ic) return;
+    const dec = id !== '74163';
+    const inp = findPins(ic, ['CLK','CLR#','LOAD#','ENP','ENT','A','B','C','D']);
+    const outp = findPins(ic, ['QA','QB','QC','QD','RCO']);
+    ic.initState = () => ({v:0,c:0});
+    ic.simulate = (i, st) => {
+      const clk = gP(i[inp[0]]), clr = gP(i[inp[1]],1), load = gP(i[inp[2]],1);
+      if (id === '74160' && !clr) st.v = 0;
+      else if (!st.c && clk) {
+        if (!clr) st.v = 0;
+        else if (!load) st.v = (gP(i[inp[8]])<<3)|(gP(i[inp[7]])<<2)|(gP(i[inp[6]])<<1)|gP(i[inp[5]]);
+        else if (gP(i[inp[3]],1) && gP(i[inp[4]],1)) st.v = dec ? (st.v>=9?0:st.v+1) : ((st.v+1)&15);
+      }
+      st.c = clk;
+      const max = dec ? 9 : 15;
+      return {[outp[0]]:st.v&1,[outp[1]]:(st.v>>1)&1,[outp[2]]:(st.v>>2)&1,[outp[3]]:(st.v>>3)&1,[outp[4]]:(st.v===max&&gP(i[inp[4]],1))?1:0};
+    };
+  });
+  ['74190','74191'].forEach(id => {
+    const ic = IC_LIBRARY[id]; if (!ic) return;
+    const dec = id === '74190';
+    const inp = findPins(ic, ['CLK','U/D#','EN#','LOAD#','A','B','C','D']);
+    const outp = findPins(ic, ['QA','QB','QC','QD','RCO#']);
+    ic.initState = () => ({v:0,c:0});
+    ic.simulate = (i, st) => {
+      const clk=gP(i[inp[0]]), dn=gP(i[inp[1]]), en=gP(i[inp[2]]), load=gP(i[inp[3]],1), max=dec?9:15;
+      if (!load) st.v = (gP(i[inp[7]])<<3)|(gP(i[inp[6]])<<2)|(gP(i[inp[5]])<<1)|gP(i[inp[4]]);
+      else if (!en && !st.c && clk) st.v = dn ? (st.v<=0?max:st.v-1) : (st.v>=max?0:st.v+1);
+      st.c = clk;
+      return {[outp[0]]:st.v&1,[outp[1]]:(st.v>>1)&1,[outp[2]]:(st.v>>2)&1,[outp[3]]:(st.v>>3)&1,[outp[4]]:((dn&&st.v===0)||(!dn&&st.v===max))?0:1};
+    };
+  });
+  // Tag open-collector & high-level behavioral model chips
+  const OC_SET = new Set(['7401','7403','7405','7406','7407','7409','7412','7415','7416','7417','7422','7426','7433','7438','7446','74LS47','7449','7465']);
+  Object.keys(IC_LIBRARY).forEach(k => {
+    const ic = IC_LIBRARY[k];
+    if (OC_SET.has(k)) ic.oc = true;
+    if (ic.cat === 'MCU / CPU / Memory' || ic.cat === 'Analog & Interface' || ic.cat === 'Opto & Sensors' || ic.cat === 'Power Mgmt') ic.model = true;
+  });
+
+
+
+  // =========================================================================
+  // 2. STATE & STRICT POWER-AWARE SIMULATION ENGINE
+  // =========================================================================
+  const state = {
+    power: true,
+    glow: true,
+    mode: 'wire',
+    activeColor: WIRE_COLORS[0],
+    activeTab: 'ics',
+    fSearch: '',
+    fCat: 'All',
+    fSignal: 'All',
+    fScale: 'All',
+    fFunc: 'All',
+    fPkg: 'All',
+    nodes: [],
+    wires: [],
+    conflicts: [],
+    unpoweredCount: 0,
+    seq: { ic:1, switch:1, led:1, dsp:1, clock:1, vcc:1, gnd:1, wire:1 },
+    selectedPin: null,
+    view: { x: 80, y: 120, scale: 0.9 },
+    history: [],
+    historyIdx: -1,
+    kmap: { numVars: 3, cells: [0,1,1,0,1,0,0,1] }
+  };
+
+  const termKey = (ep) => `${ep.nodeId}:${ep.pin}`;
+
+  class DSU {
+    constructor(){ this.p = new Map(); }
+    find(x){
+      if(!this.p.has(x)){ this.p.set(x,x); return x; }
+      let r=x; while(this.p.get(r)!==r) r=this.p.get(r);
+      let c=x; while(this.p.get(c)!==r){ const n=this.p.get(c); this.p.set(c,r); c=n; }
+      return r;
+    }
+    union(a,b){ const ra=this.find(a), rb=this.find(b); if(ra!==rb) this.p.set(rb,ra); }
+  }
+
+  function simulate(target = state) {
+    if (!target.power) {
+      target.wires.forEach(w => { w.level = 0; w.conflict = false; });
+      target.nodes.forEach(n => {
+        if (n.type === 'led') n.value = 0;
+        if (n.type === 'dsp') n.segs = {a:0,b:0,c:0,d:0,e:0,f:0,g:0,dp:0};
+        if (n.type === 'ic') { n.pinLevels = {}; n.powered = false; }
+      });
+      target.conflicts = [];
+      target.unpoweredCount = 0;
+      return;
+    }
+
+    const dsu = new DSU();
+    for (const w of target.wires) dsu.union(termKey(w.from), termKey(w.to));
+
+    const fixed = new Map();
+    for (const n of target.nodes) {
+      if (n.type === 'vcc') fixed.set(`${n.id}:out`, 1);
+      else if (n.type === 'gnd') fixed.set(`${n.id}:out`, 0);
+      else if (n.type === 'switch') fixed.set(`${n.id}:out`, n.value ? 1 : 0);
+      else if (n.type === 'clock') fixed.set(`${n.id}:out`, n.value ? 1 : 0);
+    }
+
+    const icDrv = new Map();
+    const conflictRoots = new Set();
+    let netV = new Map();
+
+    const buildNetV = () => {
+      netV = new Map(); conflictRoots.clear();
+      const apply = (k, v) => {
+        const r = dsu.find(k);
+        if (netV.has(r) && netV.get(r) !== v) { conflictRoots.add(r); netV.set(r, 'X'); }
+        else netV.set(r, v);
+      };
+      for (const [k, v] of fixed) apply(k, v);
+      for (const [k, v] of icDrv) apply(k, v);
+    };
+
+    const icNodes = target.nodes.filter(n => n.type === 'ic');
+    let unpowered = 0;
+
+    for (let pass = 0; pass < 16; pass++) {
+      buildNetV();
+      let changed = false;
+      unpowered = 0;
+
+      for (const n of icNodes) {
+        const def = IC_LIBRARY[n.icId]; if (!def) continue;
+
+        // STRICT POWER CHECK: IC must have VCC pin(s) at 1 and GND pin(s) at 0!
+        let vccPins = [], gndPins = [];
+        for (let p = 1; p <= def.pins; p++) {
+          if (def.pinout[p]?.type === 'vcc') vccPins.push(p);
+          if (def.pinout[p]?.type === 'gnd') gndPins.push(p);
+        }
+        const hasVcc = vccPins.length === 0 || vccPins.every(p => netV.get(dsu.find(`${n.id}:${p}`)) === 1);
+        const hasGnd = gndPins.length === 0 || gndPins.every(p => netV.get(dsu.find(`${n.id}:${p}`)) === 0);
+        n.powered = hasVcc && hasGnd;
+
+        const lvl = {};
+        for (let p = 1; p <= def.pins; p++) {
+          const r = dsu.find(`${n.id}:${p}`);
+          if (netV.has(r)) lvl[p] = netV.get(r);
+        }
+
+        if (!n.powered) {
+          unpowered++;
+          // Remove any previously driven outputs from this IC
+          for (let p = 1; p <= def.pins; p++) {
+            const k = `${n.id}:${p}`;
+            if (icDrv.has(k)) { icDrv.delete(k); changed = true; }
+          }
+          n.pinLevels = lvl;
+          continue;
+        }
+
+        const inp = {};
+        for (let p = 1; p <= def.pins; p++) {
+          const r = dsu.find(`${n.id}:${p}`);
+          const nv = netV.get(r);
+          if (nv === 0 || nv === 1) inp[p] = nv;
+        }
+        // Snapshot sequential state during combinational settling so multi-pass loops do not double-clock
+        const snapState = n.internalState ? JSON.parse(JSON.stringify(n.internalState)) : undefined;
+        const out = def.simulate(inp, snapState) || {};
+        n._pendingState = snapState;
+        for (let p = 1; p <= def.pins; p++) {
+          if (def.pinout[p]?.type === 'output') {
+            const k = `${n.id}:${p}`;
+            if (p in out) {
+              const v = out[p] ? 1 : 0;
+              if (icDrv.get(k) !== v) changed = true;
+              icDrv.set(k, v);
+              lvl[p] = v;
+            } else if (icDrv.has(k)) {
+              icDrv.delete(k); changed = true;
+            }
+          }
+        }
+        n.pinLevels = lvl;
+      }
+      if (!changed) break;
+    }
+    // Phase 2: commit sequential state transitions once combinational nets settle
+    for (const n of icNodes) {
+      if (n.powered && n._pendingState !== undefined) {
+        n.internalState = n._pendingState;
+      }
+      delete n._pendingState;
+    }
+    buildNetV();
+
+    for (const w of target.wires) {
+      const r = dsu.find(termKey(w.from));
+      w.level = netV.has(r) ? netV.get(r) : 0;
+      w.conflict = conflictRoots.has(r);
+    }
+    target.conflicts = Array.from(conflictRoots);
+    target.unpoweredCount = unpowered;
+
+    for (const n of target.nodes) {
+      if (n.type === 'led') n.value = netV.get(dsu.find(`${n.id}:in`)) === 1 ? 1 : 0;
+      else if (n.type === 'dsp') {
+        const s = {a:0,b:0,c:0,d:0,e:0,f:0,g:0,dp:0};
+        if (n.mode === 'bcd') {
+          const hasAny = ['1','2','4','8'].some(p => dsu.p.has(`${n.id}:${p}`));
+          if (hasAny) {
+            const v = ((netV.get(dsu.find(`${n.id}:8`))===1?1:0)<<3) | ((netV.get(dsu.find(`${n.id}:4`))===1?1:0)<<2) | ((netV.get(dsu.find(`${n.id}:2`))===1?1:0)<<1) | (netV.get(dsu.find(`${n.id}:1`))===1?1:0);
+            Object.assign(s, BCD_SEG[v] || {});
+          }
+          s.dp = netV.get(dsu.find(`${n.id}:dp`))===1?1:0;
+        } else {
+          for (const k of ['a','b','c','d','e','f','g','dp']) s[k] = netV.get(dsu.find(`${n.id}:${k}`))===1?1:0;
+        }
+        n.segs = s;
+      }
+    }
+  }
+
+  // =========================================================================
+  // 3. ROTATION-AWARE PIN COORDINATES (0°, 90°, 180°, 270°)
+  // =========================================================================
+  const PIN_XY = new Map();
+
+  function getNodeSize(n) {
+    if (n.type === 'ic') {
+      const pins = IC_LIBRARY[n.icId]?.pins || 14;
+      const per = pins / 2;
+      const pitch = 44;
+      return { w: Math.max(220, per * pitch + 24), h: 112, per, pitch };
+    }
+    if (n.type === 'dsp') return { w: 128, h: n.mode === 'bcd' ? 148 : 162 };
+    return { w: 114, h: 48 };
+  }
+
+  function rotLocal(lx, ly, w, h, rot) {
+    const cx = w / 2, cy = h / 2;
+    const dx = lx - cx, dy = ly - cy;
+    const rad = ((rot || 0) * Math.PI) / 180;
+    const c = Math.round(Math.cos(rad)), s = Math.round(Math.sin(rad));
+    return { x: cx + dx * c - dy * s, y: cy + dx * s + dy * c };
+  }
+
+  function computePins() {
+    PIN_XY.clear();
+    for (const n of state.nodes) {
+      const sz = getNodeSize(n);
+      const rot = n.rot || 0;
+      const reg = (pin, lx, ly) => {
+        const p = rotLocal(lx, ly, sz.w, sz.h, rot);
+        PIN_XY.set(`${n.id}:${pin}`, { x: n.x + p.x, y: n.y + p.y });
+      };
+      if (n.type === 'switch' || n.type === 'vcc' || n.type === 'gnd' || n.type === 'clock') reg('out', sz.w, sz.h / 2);
+      else if (n.type === 'led') reg('in', 0, sz.h / 2);
+      else if (n.type === 'dsp') {
+        if (n.mode === 'bcd') ['8','4','2','1','dp'].forEach((p, idx) => reg(p, 14 + idx * 24, 132));
+        else ['a','b','c','d','e','f','g','dp'].forEach((p, idx) => reg(p, 18 + (idx % 4) * 28, 124 + Math.floor(idx / 4) * 24));
+      } else if (n.type === 'ic') {
+        const startX = (sz.w - (sz.per - 1) * sz.pitch) / 2;
+        for (let p = 1; p <= sz.per; p++) reg(String(p), startX + (p - 1) * sz.pitch, sz.h);
+        for (let p = sz.per + 1; p <= IC_LIBRARY[n.icId].pins; p++) reg(String(p), startX + (sz.per - 1 - (p - sz.per - 1)) * sz.pitch, 0);
+      }
+    }
+  }
+
+  // =========================================================================
+  // 4. RENDERING
+  // =========================================================================
+  const viewport = document.getElementById('viewport');
+  const worldGroup = document.getElementById('worldGroup');
+  const layerWires = document.getElementById('layerWires');
+  const layerNodes = document.getElementById('layerNodes');
+  const layerPreview = document.getElementById('layerPreview');
+
+  function applyView() {
+    worldGroup.setAttribute('transform', `translate(${state.view.x}, ${state.view.y}) scale(${state.view.scale})`);
+    const step = 28 * state.view.scale;
+    viewport.style.backgroundSize = `${Math.max(8, step)}px ${Math.max(8, step)}px`;
+    viewport.style.backgroundPosition = `${state.view.x}px ${state.view.y}px`;
+  }
+
+  function drawPin(parent, nodeId, pin, x, y, label = '', lvl = 0, lPos = 'above') {
+    const sel = state.selectedPin && state.selectedPin.nodeId === nodeId && state.selectedPin.pin === String(pin);
+    const g = el('g', { class:'pin-hit', 'data-nid':nodeId, 'data-pin':String(pin) }, parent);
+    el('circle', { class:'pin-ring', cx:x, cy:y, r:10, fill: sel ? '#0284c7' : '#0f172a', stroke: sel ? '#7dd3fc' : (lvl ? '#ff5252' : '#4a6080'), 'stroke-width': sel ? 2.4 : 1.6 }, g);
+    el('circle', { cx:x, cy:y, r:4, fill: lvl ? '#ff6b6b' : '#1e293b' }, g);
+    if (label) {
+      const ty = lPos === 'above' ? y - 14 : y + 18;
+      const t = el('text', { x, y:ty, 'text-anchor':'middle', fill:'#cbd5e1', 'font-size':9, 'font-weight':600, 'font-family':'var(--font-mono)', 'pointer-events':'none' }, g);
+      t.textContent = label;
+    }
+  }
+
+  function renderNodes() {
+    layerNodes.innerHTML = '';
+    document.getElementById('emptyHint').style.display = state.nodes.length ? 'none' : 'block';
+
+    for (const n of state.nodes) {
+      const sz = getNodeSize(n);
+      const rot = n.rot || 0;
+      const g = el('g', {
+        'data-node': n.id,
+        transform: `translate(${n.x}, ${n.y}) rotate(${rot} ${sz.w/2} ${sz.h/2})`
+      }, layerNodes);
+
+      const addCtrl = (x, y) => {
+        const rb = el('text', { x:x-16, y, fill:'#7dd3fc', 'font-size':12, 'font-weight':700, style:'cursor:pointer', 'data-rot':n.id }, g);
+        rb.textContent = '↻';
+        const db = el('text', { x, y, fill:'#94a3b8', 'font-size':13, 'font-weight':700, style:'cursor:pointer', 'data-del':n.id }, g);
+        db.textContent = '×';
+      };
+
+      if (n.type === 'switch') {
+        const on = n.value === 1 && state.power;
+        el('rect', { x:0, y:0, width:sz.w, height:sz.h, rx:10, fill:'#121c2e', stroke:'#2e405e', 'stroke-width':1.5, class:'node-drag', 'data-drag':n.id }, g);
+        const lbl = el('text', { x:10, y:16, fill:'#94a3b8', 'font-size':10, 'font-weight':700, 'font-family':'var(--font-mono)', class:'node-drag', 'data-drag':n.id }, g);
+        lbl.textContent = n.label;
+        const sw = el('g', { class:'sw-hit', 'data-sw':n.id }, g);
+        el('rect', { x:10, y:23, width:46, height:18, rx:9, fill: on?'#dc2626':'#1e293b', stroke: on?'#fca5a5':'#475569', 'stroke-width':1.2 }, sw);
+        el('circle', { cx: on?47:19, cy:32, r:6.5, fill:'#fff' }, sw);
+        const st = el('text', { x:72, y:36, fill: on?'#fca5a5':'#64748b', 'font-size':11, 'font-weight':800, 'font-family':'var(--font-mono)' }, sw);
+        st.textContent = on ? '1' : '0';
+        addCtrl(98, 16);
+        drawPin(g, n.id, 'out', sz.w, sz.h/2, '', on ? 1 : 0);
+      } else if (n.type === 'led') {
+        const on = n.value === 1 && state.power;
+        el('rect', { x:0, y:0, width:sz.w, height:sz.h, rx:10, fill:'#121c2e', stroke:'#2e405e', 'stroke-width':1.5, class:'node-drag', 'data-drag':n.id }, g);
+        el('circle', { cx:28, cy:24, r:11, fill: on?'#ef4444':'#1e293b', stroke: on?'#fecaca':'#475569', 'stroke-width':2, filter: on?'url(#glowLed)':'' }, g);
+        const lbl = el('text', { x:48, y:28, fill: on?'#fecaca':'#cbd5e1', 'font-size':10.5, 'font-weight':700, 'font-family':'var(--font-mono)', class:'node-drag', 'data-drag':n.id }, g);
+        lbl.textContent = n.label;
+        addCtrl(98, 16);
+        drawPin(g, n.id, 'in', 0, sz.h/2, '', on ? 1 : 0);
+      } else if (n.type === 'vcc' || n.type === 'gnd') {
+        const isV = n.type === 'vcc';
+        el('rect', { x:0, y:0, width:sz.w, height:sz.h, rx:10, fill:'#121c2e', stroke: isV?'#f43f5e':'#475569', 'stroke-width':1.5, class:'node-drag', 'data-drag':n.id }, g);
+        const lbl = el('text', { x:44, y:30, 'text-anchor':'middle', fill: isV?'#fda4af':'#cbd5e1', 'font-size':11.5, 'font-weight':800, 'font-family':'var(--font-mono)', class:'node-drag', 'data-drag':n.id }, g);
+        lbl.textContent = isV ? '+5V VCC' : '0V GND';
+        addCtrl(98, 16);
+        drawPin(g, n.id, 'out', sz.w, sz.h/2, '', (isV && state.power) ? 1 : 0);
+      } else if (n.type === 'clock') {
+        const on = n.value === 1 && state.power;
+        el('rect', { x:0, y:0, width:sz.w, height:sz.h, rx:10, fill:'#121c2e', stroke:'#eab308', 'stroke-width':1.5, class:'node-drag', 'data-drag':n.id }, g);
+        const lbl = el('text', { x:10, y:16, fill:'#fde047', 'font-size':10, 'font-weight':700, 'font-family':'var(--font-mono)', class:'node-drag', 'data-drag':n.id }, g);
+        lbl.textContent = n.label;
+        const ctrl = el('g', { style:'cursor:pointer', 'data-clk-step':n.id }, g);
+        el('rect', { x:10, y:23, width:52, height:18, rx:5, fill:'#1e293b', stroke:'#eab308', 'stroke-width':1 }, ctrl);
+        const ct = el('text', { x:36, y:35, 'text-anchor':'middle', fill:'#fef08a', 'font-size':9, 'font-weight':700, 'font-family':'var(--font-mono)' }, ctrl);
+        ct.textContent = n.hz === 0 ? 'PULSE' : `${n.hz}Hz`;
+        addCtrl(98, 16);
+        drawPin(g, n.id, 'out', sz.w, sz.h/2, '', on ? 1 : 0);
+      } else if (n.type === 'dsp') {
+        const s = n.segs || {};
+        el('rect', { x:0, y:0, width:sz.w, height:sz.h, rx:10, fill:'#0e1626', stroke:'#2e405e', 'stroke-width':1.5, class:'node-drag', 'data-drag':n.id }, g);
+        const lbl = el('text', { x:10, y:17, fill:'#94a3b8', 'font-size':10, 'font-weight':700, 'font-family':'var(--font-mono)', class:'node-drag', 'data-drag':n.id }, g);
+        lbl.textContent = n.label;
+        const tog = el('g', { style:'cursor:pointer', 'data-dsp-mode':n.id }, g);
+        el('rect', { x:48, y:5, width:38, height:16, rx:8, fill: n.mode==='bcd'?'rgba(56,189,248,0.2)':'rgba(249,115,22,0.2)', stroke: n.mode==='bcd'?'#38bdf8':'#f97316', 'stroke-width':1 }, tog);
+        const mt = el('text', { x:67, y:16, 'text-anchor':'middle', fill: n.mode==='bcd'?'#7dd3fc':'#fdba74', 'font-size':8, 'font-weight':700, 'font-family':'var(--font-mono)' }, tog);
+        mt.textContent = n.mode.toUpperCase();
+        addCtrl(114, 17);
+        const sx = 38, sy = 30;
+        const sc = (on) => ({ fill: on?'#ff3b30':'#1e293b', filter: on?'url(#glowLed)':'' });
+        el('rect', { x:sx+6, y:sy, width:34, height:7, rx:3, ...sc(s.a) }, g);
+        el('rect', { x:sx+40, y:sy+6, width:7, height:32, rx:3, ...sc(s.b) }, g);
+        el('rect', { x:sx+40, y:sy+44, width:7, height:32, rx:3, ...sc(s.c) }, g);
+        el('rect', { x:sx+6, y:sy+75, width:34, height:7, rx:3, ...sc(s.d) }, g);
+        el('rect', { x:sx-1, y:sy+44, width:7, height:32, rx:3, ...sc(s.e) }, g);
+        el('rect', { x:sx-1, y:sy+6, width:7, height:32, rx:3, ...sc(s.f) }, g);
+        el('rect', { x:sx+6, y:sy+38, width:34, height:7, rx:3, ...sc(s.g) }, g);
+        el('circle', { cx:sx+55, cy:sy+79, r:4, ...sc(s.dp) }, g);
+        if (n.mode === 'bcd') ['8','4','2','1','dp'].forEach((p, idx) => drawPin(g, n.id, p, 14 + idx * 24, 132, p, 0, 'above'));
+        else ['a','b','c','d','e','f','g','dp'].forEach((p, idx) => drawPin(g, n.id, p, 18 + (idx % 4) * 28, 124 + Math.floor(idx / 4) * 24, p, s[p], 'above'));
+      } else if (n.type === 'ic') {
+        const def = IC_LIBRARY[n.icId]; if (!def) continue;
+        const pkgStroke = def.pkg==='QFP'?'#22c55e':(def.pkg==='BGA'?'#c084fc':(def.pkg==='SMD'?'#facc15':'#3b5070'));
+        const bodyStroke = n.powered ? pkgStroke : '#f59e0b';
+        el('rect', { x:3, y:5, width:sz.w, height:sz.h, rx: def.pkg==='BGA'?4:10, fill:'rgba(0,0,0,0.4)' }, g);
+        el('rect', { x:0, y:0, width:sz.w, height:sz.h, rx: def.pkg==='BGA'?4:10, fill:'#182235', stroke:bodyStroke, 'stroke-width':1.9, class:'node-drag', 'data-drag':n.id }, g);
+        el('path', { d:`M 0 ${sz.h/2-11} A 11 11 0 0 1 0 ${sz.h/2+11}`, fill:'#0b111e', stroke:bodyStroke, 'stroke-width':1.5 }, g);
+        const title = el('text', { x:sz.w/2-14, y:sz.h/2-3, 'text-anchor':'middle', fill:'#7dd3fc', 'font-size':13.5, 'font-weight':800, 'font-family':'var(--font-mono)', class:'node-drag', 'data-drag':n.id }, g);
+        title.textContent = def.id;
+        const sub = el('text', { x:sz.w/2-14, y:sz.h/2+12, 'text-anchor':'middle', fill: n.powered?'#94a3b8':'#fbbf24', 'font-size':9.5, 'font-family':'var(--font-sans)', class:'node-drag', 'data-drag':n.id }, g);
+        sub.textContent = n.powered ? `${def.pkg} · ${def.scale}` : '⚠ Wire VCC & GND';
+
+        // Rotate, Info, Remove
+        const rBtn = el('g', { style:'cursor:pointer', 'data-rot':n.id }, g);
+        el('circle', { cx:sz.w-56, cy:sz.h/2, r:9, fill:'rgba(56,189,248,0.14)', stroke:'#38bdf8', 'stroke-width':1 }, rBtn);
+        const rtx = el('text', { x:sz.w-56, y:sz.h/2+3.5, 'text-anchor':'middle', fill:'#7dd3fc', 'font-size':10, 'font-weight':800 }, rBtn); rtx.textContent = '↻';
+        const iBtn = el('g', { style:'cursor:pointer', 'data-info':def.id }, g);
+        el('circle', { cx:sz.w-35, cy:sz.h/2, r:9, fill:'rgba(56,189,248,0.14)', stroke:'#38bdf8', 'stroke-width':1 }, iBtn);
+        const itx = el('text', { x:sz.w-35, y:sz.h/2+3.5, 'text-anchor':'middle', fill:'#7dd3fc', 'font-size':10, 'font-weight':800 }, iBtn); itx.textContent = '?';
+        const dBtn = el('g', { style:'cursor:pointer', 'data-del':n.id }, g);
+        el('circle', { cx:sz.w-14, cy:sz.h/2, r:9, fill:'rgba(239,68,68,0.16)', stroke:'#ef4444', 'stroke-width':1 }, dBtn);
+        const dtx = el('text', { x:sz.w-14, y:sz.h/2+3.5, 'text-anchor':'middle', fill:'#fca5a5', 'font-size':11, 'font-weight':800 }, dBtn); dtx.textContent = '×';
+
+        const startX = (sz.w - (sz.per - 1) * sz.pitch) / 2;
+        for (let p = 1; p <= sz.per; p++) {
+          const px = startX + (p - 1) * sz.pitch;
+          drawPin(g, n.id, String(p), px, sz.h, def.pinout[p]?.name || 'NC', n.pinLevels[p] || 0, 'above');
+          const pn = el('text', { x:px, y:sz.h+18, 'text-anchor':'middle', fill:'#64748b', 'font-size':8.5, 'font-family':'var(--font-mono)', 'pointer-events':'none' }, g); pn.textContent = p;
+        }
+        for (let p = sz.per + 1; p <= def.pins; p++) {
+          const px = startX + (sz.per - 1 - (p - sz.per - 1)) * sz.pitch;
+          drawPin(g, n.id, String(p), px, 0, def.pinout[p]?.name || 'NC', n.pinLevels[p] || 0, 'below');
+          const pn = el('text', { x:px, y:-14, 'text-anchor':'middle', fill:'#64748b', 'font-size':8.5, 'font-family':'var(--font-mono)', 'pointer-events':'none' }, g); pn.textContent = p;
+        }
+      }
+    }
+  }
+
+  function wirePath(p1, p2) {
+    const dx = Math.abs(p2.x - p1.x), dy = Math.abs(p2.y - p1.y);
+    const c = Math.max(28, Math.min(120, dx * 0.4 + dy * 0.15));
+    return `M ${p1.x} ${p1.y} C ${p1.x + (p2.x >= p1.x ? c : -c)} ${p1.y}, ${p2.x - (p2.x >= p1.x ? c : -c)} ${p2.y}, ${p2.x} ${p2.y}`;
+  }
+
+  function renderWires() {
+    layerWires.innerHTML = '';
+    for (const w of state.wires) {
+      const p1 = PIN_XY.get(termKey(w.from)), p2 = PIN_XY.get(termKey(w.to));
+      if (!p1 || !p2) continue;
+      const d = wirePath(p1, p2);
+      const wg = el('g', { 'data-wid':w.id }, layerWires);
+      el('path', { class:'wire-hit', d }, wg);
+      const hi = state.glow && state.power && w.level === 1 && !w.conflict;
+      el('path', {
+        class:`wire-path ${w.conflict ? 'wire-conflict' : ''}`, d,
+        stroke: w.conflict ? '#ef4444' : (hi ? '#ff5252' : w.color),
+        'stroke-width': hi ? 3.8 : 2.8,
+        opacity: state.power ? (w.level || w.conflict ? 0.96 : 0.72) : 0.38,
+        filter: hi ? 'url(#glowHi)' : ''
+      }, wg);
+    }
+  }
+
+  function updateStatus() {
+    const dot = document.getElementById('sdot'), txt = document.getElementById('stext'), ban = document.getElementById('banner');
+    const bp = document.getElementById('btnPower');
+    bp.className = `btn ${state.power ? 'pwr-on' : 'pwr-off'}`;
+    bp.innerHTML = `⏻ <span class="hide-sm">${state.power ? 'ON' : 'OFF'}</span>`;
+    const icCnt = state.nodes.filter(n => n.type === 'ic').length;
+    if (state.conflicts.length && state.power) {
+      dot.className = 'sdot err'; txt.textContent = `SHORT (${state.conflicts.length}) · ${icCnt} ICs · ${state.wires.length} wires`;
+      ban.className = 'top-banner show conflict'; ban.textContent = `⚠ Short circuit / contention on ${state.conflicts.length} net(s)!`;
+    } else if (state.selectedPin) {
+      dot.className = 'sdot warn'; txt.textContent = `Wiring ${state.selectedPin.nodeId}:${state.selectedPin.pin}…`;
+      ban.className = 'top-banner show wiring'; ban.textContent = `Tap destination pin to connect (Esc to cancel)`;
+    } else if (state.unpoweredCount > 0 && state.power) {
+      dot.className = 'sdot warn'; txt.textContent = `${state.unpoweredCount} IC(s) unpowered · ${state.wires.length} wires`;
+      ban.className = 'top-banner';
+    } else {
+      dot.className = state.power ? 'sdot ok' : 'sdot'; txt.textContent = `${icCnt} ICs · ${state.wires.length} wires`;
+      ban.className = 'top-banner';
+    }
+    document.getElementById('btnUndo').disabled = state.historyIdx <= 0;
+    document.getElementById('btnRedo').disabled = state.historyIdx >= state.history.length - 1;
+  }
+
+  function renderAll() {
+    simulate(); computePins(); renderNodes(); renderWires(); updateStatus(); applyView();
+    if (state.activeTab === 'truth') renderSidebar();
+  }
+
+  // =========================================================================
+  // 5. QUINE-McCLUSKEY & TRUTH TABLE
+  // =========================================================================
+  function solveQM(numVars, mins, dcs = [], names = null) {
+    const vars = names || Array.from({length:numVars},(_,i)=>String.fromCharCode(65+i));
+    const maxV = (1<<numVars)-1;
+    const mSet = new Set(mins.filter(m=>m>=0&&m<=maxV));
+    const dSet = new Set(dcs.filter(d=>d>=0&&d<=maxV&&!mSet.has(d)));
+    if(!mSet.size) return '0';
+    if(mSet.size+dSet.size===(1<<numVars)) return '1';
+    const bin = (n)=>n.toString(2).padStart(numVars,'0');
+    let grp = new Map();
+    for(const m of new Set([...mSet,...dSet])){ const b=bin(m), c=b.split('1').length-1; if(!grp.has(c)) grp.set(c,new Map()); grp.get(c).set(b,new Set([m])); }
+    const primes = new Map();
+    while(grp.size){
+      const nxt = new Map(), used = new Set(), ks = Array.from(grp.keys()).sort((a,b)=>a-b);
+      for(let i=0;i<ks.length-1;i++){
+        if(ks[i+1]!==ks[i]+1) continue;
+        for(const [t1,m1] of grp.get(ks[i])) for(const [t2,m2] of grp.get(ks[i+1])){
+          let d=0,idx=-1; for(let b=0;b<numVars;b++){ if(t1[b]!==t2[b]){ d++; idx=b; if(d>1) break; } }
+          if(d===1){ used.add(t1); used.add(t2); const p=t1.slice(0,idx)+'-'+t1.slice(idx+1); const c=p.split('1').length-1; if(!nxt.has(c)) nxt.set(c,new Map()); if(!nxt.get(c).has(p)) nxt.get(c).set(p,new Set()); const tg=nxt.get(c).get(p); m1.forEach(x=>tg.add(x)); m2.forEach(x=>tg.add(x)); }
+        }
+      }
+      for(const g of grp.values()) for(const [p,ms] of g) if(!used.has(p)) primes.set(p,ms);
+      grp = nxt;
+    }
+    const unc = new Set(mSet), chosen = new Set();
+    for(const m of mSet){ const c=[]; for(const [p,ms] of primes) if(ms.has(m)) c.push(p); if(c.length===1) chosen.add(c[0]); }
+    for(const p of chosen) primes.get(p).forEach(m=>unc.delete(m));
+    while(unc.size){
+      let best=null, bc=0; for(const [p,ms] of primes){ if(chosen.has(p)) continue; let c=0; ms.forEach(m=>{if(unc.has(m)) c++;}); if(c>bc){bc=c;best=p;} }
+      if(!best) break; chosen.add(best); primes.get(best).forEach(m=>unc.delete(m));
+    }
+    return Array.from(chosen).sort().map(p=>{ let s=''; for(let i=0;i<numVars;i++){ if(p[i]==='1') s+=vars[i]; else if(p[i]==='0') s+=`${vars[i]}'`; } return s||'1'; }).join(' + ') || '0';
+  }
+
+  function buildTruthTable() {
+    const sws = state.nodes.filter(n => n.type === 'switch'), lds = state.nodes.filter(n => n.type === 'led');
+    if (!sws.length || !lds.length) return { status:'empty', msg:'Place at least one Switch and one LED to compute a truth table.' };
+    if (sws.length > 8) return { status:'limit', msg:`${sws.length} switches connected (limit 8 for auto-table).` };
+    const total = 1 << sws.length, rows = [], mins = {}; lds.forEach(l => mins[l.id] = []);
+    for (let r = 0; r < total; r++) {
+      let live = true; const inVals = {};
+      const cloneNodes = state.nodes.map(n => ({ ...n, internalState: (n.type==='ic'&&IC_LIBRARY[n.icId]?.initState)?IC_LIBRARY[n.icId].initState():{}, pinLevels:{}, segs:{a:0,b:0,c:0,d:0,e:0,f:0,g:0,dp:0} }));
+      sws.forEach((sw, i) => { const bit=(r>>(sws.length-1-i))&1; inVals[sw.id]=bit; if(sw.value!==bit) live=false; const cn=cloneNodes.find(x=>x.id===sw.id); if(cn) cn.value=bit; });
+      const clone = { power:true, nodes:cloneNodes, wires:state.wires.map(w=>({from:{...w.from},to:{...w.to},level:0,conflict:false})), conflicts:[] };
+      simulate(clone);
+      const outVals = {}; lds.forEach(l => { const v=clone.nodes.find(x=>x.id===l.id)?.value||0; outVals[l.id]=v; if(v===1) mins[l.id].push(r); });
+      rows.push({ r, inVals, outVals, live });
+    }
+    const exprs = {}; const names = sws.map(s=>s.label);
+    lds.forEach(l => exprs[l.id] = { sop: mins[l.id].length?`Σm(${mins[l.id].join(',')})`:'0', min: solveQM(sws.length, mins[l.id], [], names) });
+    return { status:'ok', sws, lds, rows, exprs };
+  }
+
+  // =========================================================================
+  // 6. SPAWNERS, HISTORY, LOCAL STORAGE
+  // =========================================================================
+  function spawnPos(type) {
+    const r = viewport.getBoundingClientRect();
+    const cx = (-state.view.x + r.width / 2) / state.view.scale;
+    const cy = (-state.view.y + r.height / 2) / state.view.scale;
+    const off = (state.nodes.length % 7) * 24;
+    if (type === 'switch' || type === 'vcc' || type === 'gnd' || type === 'clock') return { x: Math.round((cx - 240 + off)/10)*10, y: Math.round((cy - 24 + off)/10)*10 };
+    if (type === 'led' || type === 'dsp') return { x: Math.round((cx + 200 + off)/10)*10, y: Math.round((cy - 24 + off)/10)*10 };
+    return { x: Math.round((cx - 130 + off)/10)*10, y: Math.round((cy - 56 + off)/10)*10 };
+  }
+
+  function addNode(type, extra = {}) {
+    const pos = spawnPos(type);
+    const id = `${type}_${state.seq[type]++}`;
+    let node;
+    if (type === 'ic') {
+      const def = IC_LIBRARY[extra.icId]; if (!def) return;
+      node = { id, type:'ic', icId:def.id, x:pos.x, y:pos.y, rot:0, powered:false, pinLevels:{}, internalState: def.initState?def.initState():{} };
+      toast(`Placed ${def.id} — wire VCC & GND to power it`, 'warn');
+    } else if (type === 'switch') node = { id, type:'switch', label:`SW${state.seq.switch-1}`, x:pos.x, y:pos.y, rot:0, value:0 };
+    else if (type === 'led') node = { id, type:'led', label:`LED${state.seq.led-1}`, x:pos.x, y:pos.y, rot:0, value:0 };
+    else if (type === 'dsp') node = { id, type:'dsp', label:`DSP${state.seq.dsp-1}`, mode:'bcd', x:pos.x, y:pos.y, rot:0, segs:{a:0,b:0,c:0,d:0,e:0,f:0,g:0,dp:0} };
+    else if (type === 'clock') node = { id, type:'clock', label:`CLK${state.seq.clock-1}`, hz:1, x:pos.x, y:pos.y, rot:0, value:0 };
+    else node = { id, type, label:type.toUpperCase(), x:pos.x, y:pos.y, rot:0 };
+    state.nodes.push(node);
+    pushHistory(); renderAll();
+    if (window.innerWidth <= 860 && type === 'ic') closeMobile();
+  }
+
+  function serialize() {
+    return {
+      nodes: state.nodes.map(n => { const c={...n}; delete c.pinLevels; delete c.segs; delete c.powered; delete c._pendingState; return c; }),
+      wires: state.wires.map(w => ({ from:{...w.from}, to:{...w.to}, color:w.color })),
+      seq: { ...state.seq }
+    };
+  }
+  function loadData(data, saveH = true) {
+    state.nodes = (data.nodes || []).map(n => {
+      if (n.type==='ic' && IC_LIBRARY[n.icId]) return { ...n, rot:n.rot||0, powered:false, pinLevels:{}, internalState:(n.internalState&&typeof n.internalState==='object')?JSON.parse(JSON.stringify(n.internalState)):(IC_LIBRARY[n.icId].initState?IC_LIBRARY[n.icId].initState():{}) };
+      if (n.type==='dsp') return { ...n, rot:n.rot||0, mode:n.mode||'bcd', segs:{a:0,b:0,c:0,d:0,e:0,f:0,g:0,dp:0} };
+      return { ...n, rot:n.rot||0 };
+    });
+    state.wires = (data.wires || []).map((w, i) => ({ id:`w${i+1}`, from:{...w.from}, to:{...w.to}, color:w.color||WIRE_COLORS[0], level:0, conflict:false }));
+    state.seq = data.seq ? { ...data.seq } : { ic:10, switch:10, led:10, dsp:10, clock:10, vcc:10, gnd:10, wire:(data.wires?.length||0)+1 };
+    state.selectedPin = null;
+    if (saveH) pushHistory();
+    renderAll();
+  }
+  function pushHistory() {
+    const snap = JSON.stringify(serialize());
+    if (state.historyIdx >= 0 && state.history[state.historyIdx] === snap) return;
+    state.history = state.history.slice(0, state.historyIdx + 1);
+    state.history.push(snap); if (state.history.length > 40) state.history.shift();
+    state.historyIdx = state.history.length - 1;
+    safeSet('deld_v4_autosave', snap);
+  }
+  function undo(){ if(state.historyIdx>0){ state.historyIdx--; loadData(JSON.parse(state.history[state.historyIdx]),false); toast('Undo'); } }
+  function redo(){ if(state.historyIdx<state.history.length-1){ state.historyIdx++; loadData(JSON.parse(state.history[state.historyIdx]),false); toast('Redo'); } }
+
+  function fitAll() {
+    if (!state.nodes.length) { state.view = { x: 80, y: 120, scale: 0.9 }; applyView(); return; }
+    let minX=Infinity, minY=Infinity, maxX=-Infinity, maxY=-Infinity;
+    for (const n of state.nodes) { const sz = getNodeSize(n); minX=Math.min(minX,n.x-40); minY=Math.min(minY,n.y-40); maxX=Math.max(maxX,n.x+sz.w+40); maxY=Math.max(maxY,n.y+sz.h+40); }
+    const r = viewport.getBoundingClientRect(); if (!r.width || !r.height) return;
+    const sc = Math.max(0.25, Math.min(1.25, Math.min((r.width-60)/(maxX-minX), (r.height-120)/(maxY-minY))));
+    state.view.scale = sc;
+    state.view.x = (r.width-(maxX-minX)*sc)/2 - minX*sc;
+    state.view.y = (r.height-40-(maxY-minY)*sc)/2 - minY*sc;
+    applyView();
+  }
+
+  // =========================================================================
+  // 7. SIDEBAR (ICs WITH TAXONOMY FILTERS, SAVED CIRCUITS, TRUTH, K-MAP)
+  // =========================================================================
+  function openDatasheet(icId) {
+    const d = IC_LIBRARY[icId]; if (!d) return;
+    document.getElementById('dsTitle').textContent = `${d.id} — ${d.name}`;
+    const pinRows = []; for (let p=1; p<=d.pins; p++) { const pd=d.pinout[p]||{name:'NC',type:'nc'}; pinRows.push(`<tr><td>${p}</td><td>${pd.name}</td><td>${pd.type.toUpperCase()}</td></tr>`); }
+    document.getElementById('dsBody').innerHTML = `
+      <div class="badges"><span class="badge sig-${d.signal==='Analog'?'analog':(d.signal==='Mixed-Signal'?'mixed':'digital')}">${d.signal}</span><span class="badge">${d.scale}</span><span class="badge">${d.func}</span><span class="badge pkg">${d.pkg} · ${d.pins}-pin</span></div>
+      <div style="font-size:12.5px;color:var(--text-muted);">${d.desc}</div>
+      <div class="stat-lbl">Function / Truth Table</div>
+      <div class="tt-wrap"><table class="tt"><thead><tr>${d.tt.headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${d.tt.rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+      <div class="stat-lbl">Pinout (${d.pins} pins — VCC &amp; GND required)</div>
+      <div class="tt-wrap" style="max-height:230px;overflow-y:auto;"><table class="tt"><thead><tr><th>Pin</th><th>Name</th><th>Type</th></tr></thead><tbody>${pinRows.join('')}</tbody></table></div>
+      <div style="display:flex;justify-content:flex-end;"><button type="button" class="btn primary" id="dsAdd">+ Place ${d.id}</button></div>
+    `;
+    document.getElementById('dsAdd').addEventListener('click', () => { addNode('ic',{icId:d.id}); document.getElementById('dsModal').classList.remove('open'); });
+    document.getElementById('dsModal').classList.add('open');
+  }
+
+  function renderSidebar() {
+    const body = document.getElementById('sbody');
+    document.querySelectorAll('.stab').forEach(b => b.classList.toggle('active', b.dataset.tab === state.activeTab));
+
+    if (state.activeTab === 'ics') {
+      const q = state.fSearch.trim().toLowerCase();
+      const list = IC_IDS.map(id => IC_LIBRARY[id]).filter(ic =>
+        (state.fCat === 'All' || ic.cat === state.fCat) &&
+        (state.fSignal === 'All' || ic.signal === state.fSignal) &&
+        (state.fScale === 'All' || ic.scale === state.fScale) &&
+        (state.fFunc === 'All' || ic.func === state.fFunc) &&
+        (state.fPkg === 'All' || ic.pkg === state.fPkg) &&
+        (!q || ic.id.toLowerCase().includes(q) || ic.name.toLowerCase().includes(q) || ic.desc.toLowerCase().includes(q) || ic.func.toLowerCase().includes(q) || (ic.cat||'').toLowerCase().includes(q))
+      );
+      body.innerHTML = `
+        <input type="text" class="input" id="fSearch" placeholder="Search ${IC_IDS.length} ICs (Op-Amp, ADC, RAM, FPGA)..." value="${state.fSearch.replace(/"/g,'&quot;')}" />
+        <div style="margin-bottom:4px;"><div class="filter-lbl">Category / Family</div><select class="select" id="fCat">${['All','7400-Series','4000-Series','Analog & Interface','Power Mgmt','MCU / CPU / Memory','Opto & Sensors'].map(v=>`<option ${v===state.fCat?'selected':''}>${v}</option>`).join('')}</select></div>
+        <div class="filter-grid">
+          <div><div class="filter-lbl">Signal Type</div><select class="select" id="fSignal">${['All','Digital','Analog','Mixed-Signal'].map(v=>`<option ${v===state.fSignal?'selected':''}>${v}</option>`).join('')}</select></div>
+          <div><div class="filter-lbl">Integration Scale</div><select class="select" id="fScale">${['All','SSI','MSI','LSI','VLSI/ULSI'].map(v=>`<option ${v===state.fScale?'selected':''}>${v}</option>`).join('')}</select></div>
+          <div><div class="filter-lbl">Function</div><select class="select" id="fFunc">${['All','Logic','Analog','Data Conv','Memory','Power Mgmt','Timer','RF/Wireless','ASIC/FPGA','MCU/CPU','Opto/Sensor'].map(v=>`<option ${v===state.fFunc?'selected':''}>${v}</option>`).join('')}</select></div>
+          <div><div class="filter-lbl">Package</div><select class="select" id="fPkg">${['All','DIP','SMD','QFP','BGA'].map(v=>`<option ${v===state.fPkg?'selected':''}>${v}</option>`).join('')}</select></div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;font-size:10px;color:var(--text-dim);">
+          <span>${list.length} / ${IC_IDS.length} ICs · Wire VCC &amp; GND</span>
+          <button type="button" class="btn sm" id="btnResetFilters" style="height:20px;padding:0 6px;font-size:9.5px;">Reset</button>
+        </div>
+        ${list.map(ic => `
+          <div class="card">
+            <div class="card-top"><span class="ic-id">${ic.id}</span><span class="badge pkg">${ic.pkg} · ${ic.pins}P</span></div>
+            <div class="ic-title">${ic.name}</div>
+            <div class="badges">
+              <span class="badge sig-${ic.signal==='Analog'?'analog':(ic.signal==='Mixed-Signal'?'mixed':'digital')}">${ic.signal}</span>
+              <span class="badge">${ic.scale}</span>
+              <span class="badge">${ic.func}</span>
+              ${ic.oc?'<span class="badge oc">OC</span>':''}
+              ${ic.model?'<span class="badge model">Model</span>':''}
+            </div>
+            <div class="ic-desc">${ic.desc}</div>
+            <div class="ic-btns">
+              <button type="button" class="btn sm primary" data-add="${ic.id}" style="flex:1">+ Place</button>
+              <button type="button" class="btn sm" data-ds="${ic.id}">Info</button>
+            </div>
+          </div>
+        `).join('')}
+      `;
+      const s = document.getElementById('fSearch');
+      s.addEventListener('input', e => { state.fSearch = e.target.value; renderSidebar(); });
+      if (state.fSearch) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); }
+      ['fCat','fSignal','fScale','fFunc','fPkg'].forEach(k => document.getElementById(k).addEventListener('change', e => { state[k] = e.target.value; renderSidebar(); }));
+      const rf=document.getElementById('btnResetFilters'); if(rf) rf.addEventListener('click',()=>{state.fSearch='';state.fCat='All';state.fSignal='All';state.fScale='All';state.fFunc='All';state.fPkg='All';renderSidebar();});
+      body.querySelectorAll('[data-add]').forEach(b => b.addEventListener('click', () => addNode('ic',{icId:b.dataset.add})));
+      body.querySelectorAll('[data-ds]').forEach(b => b.addEventListener('click', () => openDatasheet(b.dataset.ds)));
+    } else if (state.activeTab === 'saved') {
+      const list = JSON.parse(safeGet('deld_v4_saved') || '[]');
+      body.innerHTML = `
+        <div class="card">
+          <div class="stat-lbl">Save Current Circuit Locally</div>
+          <div style="display:flex;gap:6px;margin-top:4px;">
+            <input type="text" class="input" id="saveNameInp" placeholder="e.g. Lab 5 Full Adder" />
+            <button type="button" class="btn primary sm" id="doSaveBtn" style="height:32px;padding:0 12px;">Save</button>
+          </div>
+        </div>
+        <div style="font-size:10px;color:var(--text-dim);">${list.length} saved in browser storage</div>
+        ${list.length ? list.map((it, i) => `
+          <div class="card">
+            <div class="ic-title">${it.name}</div>
+            <div class="ic-desc">${it.data.nodes.length} nodes · ${it.data.wires.length} wires · ${it.savedAt || ''}</div>
+            <div class="ic-btns">
+              <button type="button" class="btn sm primary" data-ls="${i}" style="flex:1">Load</button>
+              <button type="button" class="btn sm" data-ren="${i}">Rename</button>
+              <button type="button" class="btn sm danger" data-dls="${i}">×</button>
+            </div>
+          </div>
+        `).join('') : `<div style="font-size:11.5px;color:var(--text-dim);padding:12px 0;text-align:center;">No saved circuits yet. Build something and save it above!</div>`}
+      `;
+      document.getElementById('doSaveBtn').addEventListener('click', () => {
+        const name = document.getElementById('saveNameInp').value.trim();
+        if (!name) { toast('Enter a circuit name first', 'warn'); return; }
+        const cur = JSON.parse(safeGet('deld_v4_saved') || '[]');
+        cur.unshift({ name, savedAt: new Date().toLocaleString(), data: serialize() });
+        safeSet('deld_v4_saved', JSON.stringify(cur.slice(0, 40)));
+        toast(`Saved "${name}"`); renderSidebar();
+      });
+      body.querySelectorAll('[data-ls]').forEach(b => b.addEventListener('click', () => {
+        const it = list[Number(b.dataset.ls)]; if (it) { loadData(it.data, true); fitAll(); toast(`Loaded "${it.name}"`); if (window.innerWidth<=860) closeMobile(); }
+      }));
+      body.querySelectorAll('[data-ren]').forEach(b => b.addEventListener('click', () => {
+        const idx = Number(b.dataset.ren);
+        const inp = document.getElementById('saveNameInp');
+        if (inp.value.trim()) { list[idx].name = inp.value.trim(); safeSet('deld_v4_saved', JSON.stringify(list)); toast('Renamed'); renderSidebar(); }
+        else { inp.value = list[idx].name; inp.focus(); toast('Type new name above, then click Rename again', 'warn'); }
+      }));
+      body.querySelectorAll('[data-dls]').forEach(b => b.addEventListener('click', () => {
+        list.splice(Number(b.dataset.dls), 1); safeSet('deld_v4_saved', JSON.stringify(list)); toast('Deleted'); renderSidebar();
+      }));
+    } else if (state.activeTab === 'truth') {
+      const tt = buildTruthTable();
+      if (tt.status !== 'ok') { body.innerHTML = `<div class="stat"><div class="stat-lbl">Truth Table</div><div style="margin-top:5px;color:var(--text-muted);">${tt.msg}</div></div>`; return; }
+      const cards = tt.lds.map(l => `<div class="stat"><div class="stat-lbl">${l.label} Minimized</div><div class="stat-val">${tt.exprs[l.id].min}</div><div style="font-size:10px;color:var(--text-dim);font-family:var(--font-mono);margin-top:2px;">${tt.exprs[l.id].sop}</div></div>`).join('');
+      const hdr = [...tt.sws.map(s=>`<th>${s.label}</th>`), ...tt.lds.map(l=>`<th>${l.label}</th>`)].join('');
+      const rows = tt.rows.map(r => `<tr class="${r.live?'live':''}">${tt.sws.map(s=>`<td class="v${r.inVals[s.id]}">${r.inVals[s.id]}</td>`).join('')}${tt.lds.map(l=>`<td class="v${r.outVals[l.id]}">${r.outVals[l.id]}</td>`).join('')}</tr>`).join('');
+      body.innerHTML = `${cards}<div class="tt-wrap" style="max-height:54vh;overflow-y:auto;"><table class="tt"><thead><tr>${hdr}</tr></thead><tbody>${rows}</tbody></table></div>`;
+    } else if (state.activeTab === 'suite') {
+      const { numVars, cells } = state.kmap;
+      const mins=[], dcs=[]; cells.forEach((v,i)=>{ if(v===1) mins.push(i); if(v===2) dcs.push(i); });
+      const expr = solveQM(numVars, mins, dcs);
+      const g=[0,1,3,2]; let rl, cl, cols, map;
+      if(numVars===2){ rl=['0','1']; cl=['0','1']; cols=2; map=(r,c)=>(r<<1)|c; }
+      else if(numVars===3){ rl=['0','1']; cl=['00','01','11','10']; cols=4; map=(r,c)=>(r<<2)|g[c]; }
+      else { rl=['00','01','11','10']; cl=['00','01','11','10']; cols=4; map=(r,c)=>(g[r]<<2)|g[c]; }
+      let grid = `<div class="khdr">${numVars===2?'A\\B':(numVars===3?'A\\BC':'AB\\CD')}</div>` + cl.map(x=>`<div class="khdr">${x}</div>`).join('');
+      rl.forEach((lbl,r)=>{ grid+=`<div class="khdr">${lbl}</div>`; for(let c=0;c<cols;c++){ const idx=map(r,c), v=cells[idx]||0; grid+=`<div class="kcell ${v===1?'on':(v===2?'dc':'')}" data-k="${idx}">${v===2?'X':v}<span class="kidx">${idx}</span></div>`; } });
+      body.innerHTML = `
+        <div style="display:flex;align-items:center;gap:6px;"><span style="font-size:11px;color:var(--text-muted);">Vars:</span>${[2,3,4].map(n=>`<button type="button" class="btn sm ${n===numVars?'active':''}" data-kv="${n}">${n}</button>`).join('')}<button type="button" class="btn sm" id="kClr" style="margin-left:auto">Clear</button></div>
+        <div class="kmap" style="grid-template-columns:40px repeat(${cols},1fr);">${grid}</div>
+        <div class="stat"><div class="stat-lbl">Simplified SOP</div><div class="stat-val">${expr}</div></div>
+        <button type="button" class="btn" id="kCopy">Copy Expression</button>
+      `;
+      body.querySelectorAll('[data-kv]').forEach(b=>b.addEventListener('click',()=>{ const n=Number(b.dataset.kv); state.kmap={numVars:n,cells:new Array(1<<n).fill(0)}; renderSidebar(); }));
+      body.querySelectorAll('[data-k]').forEach(c=>c.addEventListener('click',()=>{ const i=Number(c.dataset.k); state.kmap.cells[i]=((state.kmap.cells[i]||0)+1)%3; renderSidebar(); }));
+      document.getElementById('kClr').addEventListener('click',()=>{ state.kmap.cells=new Array(1<<numVars).fill(0); renderSidebar(); });
+      document.getElementById('kCopy').addEventListener('click',()=>copyText(expr));
+    }
+  }
+
+  // =========================================================================
+  // 8. POINTER EVENTS (WIRE, ROTATE, PAN, DRAG, CUT, ZOOM)
+  // =========================================================================
+  let drag = null;
+  const worldSvg = document.getElementById('worldSvg');
+  const toWorld = (cx, cy) => { const r = viewport.getBoundingClientRect(); return { x:(cx-r.left-state.view.x)/state.view.scale, y:(cy-r.top-state.view.y)/state.view.scale }; };
+  function setMode(m) {
+    state.mode = m; if (m !== 'wire') { state.selectedPin = null; layerPreview.innerHTML = ''; }
+    document.getElementById('btnWire').classList.toggle('active', m==='wire');
+    document.getElementById('btnPan').classList.toggle('active', m==='pan');
+    document.getElementById('btnCut').classList.toggle('active', m==='cut');
+    viewport.className = `viewport ${m==='wire'?'wire-cursor':(m==='cut'?'cut-cursor':'')}`;
+    updateStatus(); renderAll();
+  }
+
+  worldSvg.addEventListener('pointerdown', (e) => {
+    const rotEl = e.target.closest('[data-rot]');
+    if (rotEl) {
+      const n = state.nodes.find(x => x.id === rotEl.dataset.rot);
+      if (n) { n.rot = ((n.rot || 0) + 90) % 360; pushHistory(); renderAll(); }
+      return;
+    }
+    const delEl = e.target.closest('[data-del]');
+    if (delEl) {
+      const id = delEl.dataset.del;
+      state.nodes = state.nodes.filter(n => n.id !== id);
+      state.wires = state.wires.filter(w => w.from.nodeId !== id && w.to.nodeId !== id);
+      if (state.selectedPin?.nodeId === id) state.selectedPin = null;
+      pushHistory(); renderAll(); return;
+    }
+    const infoEl = e.target.closest('[data-info]');
+    if (infoEl) { openDatasheet(infoEl.dataset.info); return; }
+    const swEl = e.target.closest('[data-sw]');
+    if (swEl) { const n = state.nodes.find(x => x.id === swEl.dataset.sw); if (n) { n.value = n.value?0:1; pushHistory(); renderAll(); } return; }
+    const dspM = e.target.closest('[data-dsp-mode]');
+    if (dspM) { const n = state.nodes.find(x => x.id === dspM.dataset.dspMode); if (n) { n.mode = n.mode==='bcd'?'seg':'bcd'; pushHistory(); renderAll(); } return; }
+    const clkS = e.target.closest('[data-clk-step]');
+    if (clkS) {
+      const n = state.nodes.find(x => x.id === clkS.dataset.clkStep);
+      if (n) { if (n.hz===0){ n.value=1; renderAll(); setTimeout(()=>{ n.value=0; renderAll(); },120); } else { const cy=[0.5,1,2,5,0]; n.hz=cy[(cy.indexOf(n.hz)+1)%cy.length]; renderAll(); } }
+      return;
+    }
+    const pinEl = e.target.closest('.pin-hit');
+    if (pinEl && state.mode !== 'cut') {
+      const ep = { nodeId:pinEl.dataset.nid, pin:pinEl.dataset.pin };
+      if (!state.selectedPin) { state.selectedPin = ep; renderAll(); return; }
+      if (state.selectedPin.nodeId===ep.nodeId && state.selectedPin.pin===ep.pin) { state.selectedPin=null; layerPreview.innerHTML=''; renderAll(); return; }
+      const a = state.selectedPin, b = ep;
+      const dup = state.wires.some(w => (w.from.nodeId===a.nodeId&&w.from.pin===a.pin&&w.to.nodeId===b.nodeId&&w.to.pin===b.pin)||(w.from.nodeId===b.nodeId&&w.from.pin===b.pin&&w.to.nodeId===a.nodeId&&w.to.pin===a.pin));
+      if (!dup) { state.wires.push({ id:`w${state.seq.wire++}`, from:a, to:b, color:state.activeColor, level:0, conflict:false }); pushHistory(); }
+      state.selectedPin = null; layerPreview.innerHTML = ''; renderAll(); return;
+    }
+    const wireEl = e.target.closest('[data-wid]');
+    if (wireEl && (state.mode === 'cut' || e.shiftKey)) {
+      state.wires = state.wires.filter(w => w.id !== wireEl.dataset.wid);
+      pushHistory(); renderAll(); toast('Wire deleted'); return;
+    }
+    const dragEl = e.target.closest('[data-drag]');
+    if (dragEl) {
+      const n = state.nodes.find(x => x.id === dragEl.dataset.drag);
+      if (n) { const wp = toWorld(e.clientX, e.clientY); drag = { type:'node', node:n, ox:wp.x-n.x, oy:wp.y-n.y }; viewport.setPointerCapture(e.pointerId); return; }
+    }
+    drag = { type:'pan', sx:e.clientX, sy:e.clientY, ox:state.view.x, oy:state.view.y };
+    viewport.classList.add('grabbing'); viewport.setPointerCapture(e.pointerId);
+  });
+
+  viewport.addEventListener('pointermove', (e) => {
+    if (state.selectedPin) {
+      const p1 = PIN_XY.get(termKey(state.selectedPin));
+      if (p1) { layerPreview.innerHTML = ''; el('path', { d:wirePath(p1, toWorld(e.clientX, e.clientY)), fill:'none', stroke:state.activeColor, 'stroke-width':2.6, 'stroke-dasharray':'6 5', opacity:0.85, 'pointer-events':'none' }, layerPreview); }
+    }
+    if (!drag) return;
+    if (drag.type === 'pan') { state.view.x = drag.ox+(e.clientX-drag.sx); state.view.y = drag.oy+(e.clientY-drag.sy); applyView(); }
+    else { const wp = toWorld(e.clientX, e.clientY); drag.node.x = Math.round((wp.x-drag.ox)/10)*10; drag.node.y = Math.round((wp.y-drag.oy)/10)*10; computePins(); renderNodes(); renderWires(); }
+  });
+  const endD = () => { if (drag?.type==='node') pushHistory(); drag=null; viewport.classList.remove('grabbing'); };
+  viewport.addEventListener('pointerup', endD); viewport.addEventListener('pointercancel', endD);
+
+  viewport.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const r = viewport.getBoundingClientRect(), mx = e.clientX-r.left, my = e.clientY-r.top;
+    const prev = state.view.scale, next = Math.max(0.2, Math.min(2.5, prev*(e.deltaY<0?1.12:0.89)));
+    state.view.x = mx - (mx-state.view.x)*(next/prev); state.view.y = my - (my-state.view.y)*(next/prev);
+    state.view.scale = next; applyView();
+  }, { passive: false });
+
+  // =========================================================================
+  // 9. CLOCK, CONTROLS, CONFIRM MODAL & CLEAN START
+  // =========================================================================
+  let tick = 0;
+  setInterval(() => {
+    if (!state.power) return; tick++; let ch = false;
+    for (const n of state.nodes) {
+      if (n.type !== 'clock' || n.hz === 0) continue;
+      if (tick % Math.max(1, Math.round(5 / n.hz)) === 0) { n.value = n.value?0:1; ch = true; }
+    }
+    if (ch) { simulate(); renderNodes(); renderWires(); updateStatus(); }
+  }, 100);
+
+  let confirmCb = null;
+  function askConfirm(title, msg, cb) {
+    document.getElementById('cTitle').textContent = title;
+    document.getElementById('cMsg').textContent = msg;
+    confirmCb = cb;
+    document.getElementById('confirmModal').classList.add('open');
+  }
+  ['cCancel','cCancel2'].forEach(id => document.getElementById(id).addEventListener('click', () => document.getElementById('confirmModal').classList.remove('open')));
+  document.getElementById('cOk').addEventListener('click', () => { document.getElementById('confirmModal').classList.remove('open'); if (confirmCb) confirmCb(); });
+
+  function closeMobile(){ document.getElementById('sidebar').classList.remove('open'); document.getElementById('scrim').classList.remove('show'); }
+  document.getElementById('btnSidebar').addEventListener('click', () => {
+    const sb = document.getElementById('sidebar');
+    if (window.innerWidth <= 860) { const o = sb.classList.toggle('open'); document.getElementById('scrim').classList.toggle('show', o); }
+    else sb.classList.toggle('collapsed');
+  });
+  document.getElementById('scrim').addEventListener('click', closeMobile);
+  document.querySelectorAll('.stab').forEach(b => b.addEventListener('click', () => { state.activeTab = b.dataset.tab; renderSidebar(); }));
+  document.getElementById('btnPower').addEventListener('click', () => { state.power = !state.power; renderAll(); });
+  document.getElementById('btnWire').addEventListener('click', () => setMode('wire'));
+  document.getElementById('btnPan').addEventListener('click', () => setMode('pan'));
+  document.getElementById('btnCut').addEventListener('click', () => setMode('cut'));
+  document.getElementById('btnClearWires').addEventListener('click', () => {
+    if (!state.wires.length) { toast('No wires to delete', 'warn'); return; }
+    askConfirm('Delete All Wires?', `Remove all ${state.wires.length} wire(s) while keeping placed ICs and switches?`, () => { state.wires = []; pushHistory(); renderAll(); toast('All wires deleted'); });
+  });
+  document.getElementById('btnClear').addEventListener('click', () => {
+    if (!state.nodes.length && !state.wires.length) return;
+    askConfirm('Clear Working Area?', 'Remove all placed components and wires? (Undoable)', () => { loadData({ nodes:[], wires:[] }, true); toast('Working area cleared'); });
+  });
+  document.getElementById('btnGlow').addEventListener('click', e => { state.glow = !state.glow; e.currentTarget.classList.toggle('active', state.glow); renderWires(); });
+  document.getElementById('btnUndo').addEventListener('click', undo);
+  document.getElementById('btnRedo').addEventListener('click', redo);
+  document.getElementById('btnZoomIn').addEventListener('click', () => { state.view.scale = Math.min(2.5, state.view.scale*1.18); applyView(); });
+  document.getElementById('btnZoomOut').addEventListener('click', () => { state.view.scale = Math.max(0.2, state.view.scale*0.84); applyView(); });
+  document.getElementById('btnFit').addEventListener('click', fitAll);
+
+  ['addSwBtn','addLedBtn','addDspBtn','addClkBtn','addVccBtn','addGndBtn'].forEach((id, i) => {
+    const types = ['switch','led','dsp','clock','vcc','gnd'];
+    document.getElementById(id).addEventListener('click', () => addNode(types[i]));
+  });
+
+  const pal = document.getElementById('palette');
+  WIRE_COLORS.forEach(c => {
+    const d = document.createElement('button'); d.type='button'; d.className=`cdot ${c===state.activeColor?'active':''}`; d.style.background=c;
+    d.addEventListener('click', () => { state.activeColor=c; pal.querySelectorAll('.cdot').forEach(x=>x.classList.remove('active')); d.classList.add('active'); });
+    pal.appendChild(d);
+  });
+
+  document.getElementById('dsClose').addEventListener('click', () => document.getElementById('dsModal').classList.remove('open'));
+  document.getElementById('dsModal').addEventListener('click', e => { if(e.target.id==='dsModal') e.currentTarget.classList.remove('open'); });
+  document.getElementById('btnFile').addEventListener('click', () => document.getElementById('fileModal').classList.add('open'));
+  document.getElementById('fileClose').addEventListener('click', () => document.getElementById('fileModal').classList.remove('open'));
+  document.getElementById('fileModal').addEventListener('click', e => { if(e.target.id==='fileModal') e.currentTarget.classList.remove('open'); });
+  document.getElementById('btnExport').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify({ app:'DELD Studio Pro', version:'4.0', data:serialize() }, null, 2)], { type:'application/json' });
+    const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href=u; a.download='deld_circuit.json'; a.click(); URL.revokeObjectURL(u);
+  });
+  document.getElementById('btnImport').addEventListener('click', () => document.getElementById('importInput').click());
+  document.getElementById('importInput').addEventListener('change', e => {
+    const f = e.target.files?.[0]; if (!f) return;
+    const r = new FileReader(); r.onload = () => { try { const p=JSON.parse(String(r.result)); loadData(p.data||p,true); fitAll(); document.getElementById('fileModal').classList.remove('open'); toast('Imported'); } catch { toast('Invalid JSON','err'); } };
+    r.readAsText(f); e.target.value = '';
+  });
+  document.getElementById('btnShare').addEventListener('click', () => {
+    try { copyText(`${location.href.split('#')[0]}#circuit=${btoa(encodeURIComponent(JSON.stringify(serialize())))}`); } catch { toast('Share failed','err'); }
+  });
+
+  window.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    if (e.key === 'Escape') { state.selectedPin = null; layerPreview.innerHTML = ''; updateStatus(); renderNodes(); }
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
+  });
+
+  // Start CLEAN (unless loading a shared URL hash)
+  document.getElementById('tabIcsBtn').textContent = `ICs (${IC_IDS.length})`;
+  document.getElementById('brandMeta').textContent = `${IC_IDS.length} ICs · Power-Aware · Infinite`;
+  try {
+    if (location.hash.includes('circuit=')) {
+      loadData(JSON.parse(decodeURIComponent(atob(location.hash.split('circuit=')[1]))), true);
+      fitAll();
+    } else {
+      pushHistory();
+      renderAll();
+    }
+  } catch {
+    pushHistory();
+    renderAll();
+  }
+  renderSidebar();
+
+  // --- LIGHT / DARK THEME TOGGLE ---
+  const applyTheme = (t) => {
+    document.documentElement.setAttribute('data-theme', t);
+    const bt = document.getElementById('btnTheme');
+    if (bt) bt.textContent = t === 'light' ? '☾' : '☀';
+    safeSet('deld_v4_theme', t);
+  };
+  applyTheme(safeGet('deld_v4_theme') || 'dark');
+  const btnThemeEl = document.getElementById('btnTheme');
+  if (btnThemeEl) btnThemeEl.addEventListener('click', () => {
+    applyTheme(document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light');
+  });
+
+  // --- WORKFLOW KEYBOARD SHORTCUTS ---
+  window.addEventListener('keydown', (e) => {
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      safeSet('deld_v4_autosave', JSON.stringify(serialize()));
+      toast('Circuit autosaved locally');
+      return;
+    }
+    if (e.ctrlKey || e.metaKey) return;
+    const k = e.key.toLowerCase();
+    if (k === 'w') { const b=document.getElementById('btnWire'); if(b) b.click(); }
+    else if (k === 'm') { const b=document.getElementById('btnPan'); if(b) b.click(); }
+    else if (k === 'c') { const b=document.getElementById('btnCut'); if(b) b.click(); }
+  });
+
+})();
+</script>
+</body>
+</html>
