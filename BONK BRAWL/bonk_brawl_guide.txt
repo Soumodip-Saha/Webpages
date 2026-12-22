@@ -1,0 +1,139 @@
+================================================================================
+                         BONK BRAWL — GAMEPLAY GUIDE
+   12 Heroes | 36 Unique Skills | 60-Weapon Gacha | Low-Data 2P Online Arena
+================================================================================
+
+1. OBJECTIVE
+------------
+Control your fighter, hit your opponent using infinite-use gacha weapons and
+your hero's 3 unique skills, and score the highest total before the timer hits
+00:00. Whoever has more points when time runs out wins the match.
+
+Match Time Limits:
+  - Presets: 2 min, 5 min, 8 min, 12 min
+  - Custom:  30 to 1800 seconds
+
+
+2. GAME MODES
+-------------
+  - Solo (VS Bot):
+      Play against an AI opponent. Defaults to EASY mode, with MEDIUM and
+      HARD difficulty pills available before starting.
+  - Local 2P:
+      Two players share the same keyboard on one device.
+  - Online 2P (Max 2 Players):
+      Host creates a private room with a 4-character Room Code and scannable
+      QR code. No public/ongoing lobby list is shown. Once the match starts,
+      the lobby closes to outsiders. After each match, both players stay in
+      the same room lobby until BOTH click "Ready for Next Round".
+
+
+3. CONTROLS
+-----------
+PC (Solo & Online — desktop keycap bar shown; touch buttons hidden):
+  - Move Left / Right : Left Arrow / Right Arrow  (A / D also works)
+  - Jump / Double Jump: Up Arrow                  (W / Space also works)
+  - Drop Through Plat : Down Arrow                (S also works)
+  - Normal Attack (∞) : Enter                     (F / J also works)
+  - Swap Melee/Ranged : P                         (E / Tab also works)
+  - Skills 1 / 2 / 3  : 1 / 2 / 3
+  - Dash              : Shift
+
+Local 2P (Shared Keyboard):
+  - Player 1: A/D Move | W/Space Jump | S Drop | F/J Attack | E/Tab Swap |
+              1/2/3 Skills | Shift Dash
+  - Player 2: Left/Right Move | Up Jump | Down Drop | K/Enter Attack | P Swap |
+              U/I/O Skills | L Dash
+
+Mobile / Tablet (Strict Landscape Mode):
+  - Rotating to portrait pauses play with a "Rotate to Landscape" prompt.
+  - On-screen touch buttons appear automatically (PC keycap bar hidden).
+  - Chrome long-press menus and text selection are disabled during play.
+  - Tap the fullscreen icon (top-right HUD) for maximum arena height.
+
+
+4. FIGHTERS & SKILLS (12 HEROES — 36 UNIQUE SKILLS)
+---------------------------------------------------
+6 Male:   Kairo, Bolo, Jax, Orion, Zane, Ryker
+6 Female: Nyx, Vex, Lyra, Mira, Kira, Nova
+
+Every hero has 3 completely unique skills (no duplicates across heroes).
+All heroes share standardized skill damage and cooldowns for fair balance:
+  - Skill 1:  40 dmg |  5s cooldown
+  - Skill 2:  65 dmg | 10s cooldown  (0.15s wind-up telegraph glow)
+  - Skill 3: 105 dmg | 20s cooldown  (0.15s wind-up telegraph glow)
+
+Damage Order (always enforced):
+  Infinite Weapon (8-22 base dmg) < Skill 1 (40) < Skill 2 (65) < Skill 3 (105)
+
+Skill visual types include DASH, WAVE, BEAM, SLAM, and NOVA.
+
+
+5. 60-WEAPON GACHA LOADOUT (30 MELEE + 30 RANGED)
+-------------------------------------------------
+  - Each match gives you STRICTLY 2 GACHA ROLLS:
+      1 roll for Melee (30 weapons) + 1 roll for Ranged (30 weapons).
+  - Rolling opens an animated horizontal roulette spin with rarity glow:
+      Common (Slate) | Rare (Blue) | Epic (Purple) | Legendary (Gold)
+  - Both rolled weapons have INFINITE USAGE (zero ammo, zero reload time).
+  - Switch between Melee and Ranged anytime mid-match (P on PC / Swap button).
+  - Special Passives:
+      * Epic/Legendary Melee : Applies a brief 0.9s speed slow on hit.
+      * Boomerang/Chakram/Disc: Curves back mid-flight after 0.42s.
+      * Shuriken Fan         : Fires a 3-way spread volley.
+      * Rail Lance / Solar Cannon: High-speed projectile bolt.
+
+
+6. COMBAT MECHANICS
+-------------------
+  - Double Jump & Drop-Through: Jump twice in mid-air; press Down on any
+    one-way platform to drop through quickly.
+  - Clash / Parry: If two melee attacks connect while both fighters are
+    swinging, damage is canceled with sparks, pushback, and a CLASH! banner.
+  - Combo Streaks: Consecutive hits build combo banners (3x Triple, 5x Rampage,
+    8x+ Unstoppable). Weapon hits gain a small combo bonus (capped at +8).
+  - Telegraph Counterplay: Watch for the brief glowing ring before an opponent
+    fires Skill 2 or Skill 3 and dash or jump clear.
+
+
+7. ARENAS (8 MAPS — RANDOMLY PICKED EACH MATCH)
+-----------------------------------------------
+  1. Neon Rooftop   - Cyberpunk skyline with glowing cyan ledges.
+  2. Sunlit Temple  - Golden pillars with outer bounce pads.
+  3. Glacier Peak   - Low-friction icy ground (sliding momentum).
+  4. Volcano Forge  - Rising center updraft zone over lava glow.
+  5. Sakura Garden  - Sunset petals and stepped wood platforms.
+  6. Sky Citadel    - Floating marble islands with outer bounce pads.
+  7. Bamboo Canyon  - Tall bamboo stalks and tiered ledges.
+  8. Starship Deck  - Space catwalks with a moving top platform.
+
+
+8. PROFILES, ONLINE ROOMS & DEVICE SWITCHING
+--------------------------------------------
+  - Create & save your Display Name, Account ID (e.g. ACC-XXXX), and optional
+    4-digit PIN in the "Profile & Scores" tab. Match history, wins, losses,
+    and best score are saved locally.
+  - Joining Online:
+      Enter the Room Code or scan the inline QR code. Only 2 players may join.
+      Once the match starts, the lobby closes.
+  - Low Data Sync:
+      Uses 5-to-12-byte binary WebSocket packets with delta compression and a
+      1 Hz idle heartbeat, plus 60 FPS opponent interpolation.
+  - Single Active Device & Live Handoff:
+      Only 1 device per Account ID can be inside a match at a time. To move
+      mid-match from PC to phone (or vice versa), tap the Phone icon in the HUD
+      for the QR code and click "Switch Device Here" using the same Account ID
+      (and PIN if set). The old device is disconnected automatically.
+  - Leaving / Forfeiting:
+      Clicking "Forfeit" mid-match (or disconnecting past the 6-second
+      reconnect grace window) awards the win to the opponent.
+
+================================================================================
+                        QUICK START CHECKLIST
+================================================================================
+  1. Pick Solo (Easy/Medium/Hard), Local 2P, or Online 2P.
+  2. Choose a time limit (2 / 5 / 8 / 12 min or Custom).
+  3. Select 1 of 12 heroes (6 Male, 6 Female).
+  4. Roll your 1 Melee and 1 Ranged weapon via the Gacha roulette.
+  5. Hit START MATCH, wait out the 3-2-1-GO! countdown, and outscore your foe!
+================================================================================
