@@ -445,15 +445,22 @@
       align-items: center;
       justify-content: space-between;
       gap: 0.5rem;
+      flex-wrap: wrap;
     }
 
     .form-grid {
       display: grid;
-      grid-template-columns: 1fr 150px 160px;
+      grid-template-columns: minmax(180px, 1.3fr) 145px minmax(195px, 1fr) 145px;
       gap: 0.6rem;
     }
 
-    @media (max-width: 680px) {
+    @media (max-width: 1120px) {
+      .form-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    @media (max-width: 560px) {
       .form-grid {
         grid-template-columns: 1fr;
       }
@@ -486,6 +493,62 @@
     .input:focus {
       border-color: var(--primary);
       background: var(--surface);
+    }
+
+    /* Custom synchronized 12h / 24h time picker */
+    .time-picker {
+      display: flex;
+      align-items: center;
+      gap: 0.28rem;
+      min-height: 40px;
+    }
+
+    .time-picker select {
+      min-height: 40px;
+      padding: 0.35rem 0.35rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-size: 0.86rem;
+      font-weight: 600;
+      outline: none;
+      cursor: pointer;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .time-picker select:focus {
+      border-color: var(--primary);
+      background: var(--surface);
+    }
+
+    .time-sep {
+      font-weight: 700;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      user-select: none;
+    }
+
+    .time-clear-btn {
+      width: 30px;
+      height: 36px;
+      min-width: 30px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      font-size: 1rem;
+      line-height: 1;
+      display: grid;
+      place-items: center;
+      transition: all 0.14s;
+    }
+
+    .time-clear-btn:hover {
+      background: var(--danger-soft);
+      border-color: var(--danger);
+      color: var(--danger);
     }
 
     .form-row-2 {
@@ -792,6 +855,12 @@
       color: var(--text-muted);
     }
 
+    .tag-time {
+      background: var(--primary-soft);
+      border: 1px solid var(--border);
+      color: var(--primary-text);
+    }
+
     .tag-cat {
       background: var(--primary-soft);
       color: var(--primary-text);
@@ -857,7 +926,7 @@
     }
 
     .empty-state p {
-      margin: 0 0 1rem;
+      margin: 0;
       font-size: 0.86rem;
     }
 
@@ -910,6 +979,8 @@
       border-radius: var(--radius);
       box-shadow: var(--shadow-md);
       padding: 1.25rem;
+      max-height: 92vh;
+      overflow-y: auto;
     }
 
     .modal-header {
@@ -1093,6 +1164,109 @@
     .hidden {
       display: none !important;
     }
+
+    /* Print-only PDF report */
+    #printReport {
+      display: none;
+    }
+
+    @media print {
+      @page {
+        margin: 14mm;
+      }
+
+      html, body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        overflow: visible !important;
+      }
+
+      .topbar,
+      .container,
+      .modal-backdrop,
+      .toast-wrap {
+        display: none !important;
+      }
+
+      #printReport {
+        display: block !important;
+        width: 100%;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        color: #0f172a;
+      }
+
+      .print-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        border-bottom: 2px solid #0f172a;
+        padding-bottom: 10px;
+        margin-bottom: 14px;
+      }
+
+      .print-header h1 {
+        margin: 0;
+        font-size: 20pt;
+        letter-spacing: -0.02em;
+      }
+
+      .print-subtitle {
+        margin: 2px 0 0;
+        font-size: 10pt;
+        color: #475569;
+      }
+
+      .print-meta {
+        text-align: right;
+        font-size: 9pt;
+        color: #475569;
+      }
+
+      .print-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 9.5pt;
+      }
+
+      .print-table th,
+      .print-table td {
+        border: 1px solid #cbd5e1;
+        padding: 7px 8px;
+        text-align: left;
+        vertical-align: top;
+      }
+
+      .print-table th {
+        background: #f1f5f9 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+        font-weight: 700;
+        font-size: 8.5pt;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+      }
+
+      .print-table tr {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+
+      .print-empty {
+        padding: 18px;
+        border: 1px dashed #94a3b8;
+        text-align: center;
+        font-size: 10pt;
+        color: #475569;
+      }
+
+      .print-footer {
+        margin-top: 16px;
+        font-size: 8.5pt;
+        color: #64748b;
+        display: flex;
+        justify-content: space-between;
+      }
+    }
   </style>
 </head>
 <body>
@@ -1129,6 +1303,23 @@
             <span class="badge-count" id="binCountBadge">0</span>
           </button>
         </div>
+
+        <button type="button" class="icon-btn" id="timeFormatBtn" title="Switch between 12-hour and 24-hour clock">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <polyline points="12 6 12 12 16 14"></polyline>
+          </svg>
+          <span id="timeFormatLabel">12h</span>
+        </button>
+
+        <button type="button" class="icon-btn" id="printPdfBtn" title="Print all pending tasks as PDF">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="6 9 6 2 18 2 18 9"></polyline>
+            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+            <rect x="6" y="14" width="12" height="8"></rect>
+          </svg>
+          <span>Print PDF</span>
+        </button>
 
         <button type="button" class="icon-btn" id="remindersBtn" title="Previous-day event reminders">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1223,6 +1414,19 @@
                 <input class="input" id="taskDateInput" type="date" required />
               </div>
               <div class="field-group">
+                <label class="field-label" for="taskHourSelect">Time (optional)</label>
+                <div class="time-picker">
+                  <select id="taskHourSelect" aria-label="Task hour"></select>
+                  <span class="time-sep">:</span>
+                  <select id="taskMinuteSelect" aria-label="Task minute"></select>
+                  <select id="taskPeriodSelect" aria-label="AM or PM">
+                    <option value="AM">AM</option>
+                    <option value="PM">PM</option>
+                  </select>
+                  <button type="button" class="time-clear-btn" id="taskTimeClearBtn" title="Clear time (All day)" aria-label="Clear time">&times;</button>
+                </div>
+              </div>
+              <div class="field-group">
                 <label class="field-label" for="taskCategoryInput">Category (optional)</label>
                 <input class="input" id="taskCategoryInput" type="text" list="categorySuggestions" placeholder="e.g. Study, Work" maxlength="40" />
                 <datalist id="categorySuggestions"></datalist>
@@ -1261,8 +1465,8 @@
               </div>
 
               <select class="sort-select" id="sortSelect" aria-label="Sort tasks by date">
-                <option value="date_asc">Sort: Date (Earliest)</option>
-                <option value="date_desc">Sort: Date (Latest)</option>
+                <option value="date_asc">Sort: Date &amp; Time (Earliest)</option>
+                <option value="date_desc">Sort: Date &amp; Time (Latest)</option>
                 <option value="status_date">Sort: Pending First</option>
               </select>
 
@@ -1304,6 +1508,9 @@
     </section>
   </main>
 
+  <!-- PRINT-ONLY PDF REPORT -->
+  <section id="printReport" aria-hidden="true"></section>
+
   <!-- EDIT TASK MODAL -->
   <div class="modal-backdrop" id="editModal" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
     <div class="modal">
@@ -1322,6 +1529,19 @@
         <div class="field-group">
           <label class="field-label" for="editDateInput">Date *</label>
           <input class="input" id="editDateInput" type="date" required />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="editHourSelect">Time (optional)</label>
+          <div class="time-picker">
+            <select id="editHourSelect" aria-label="Edit task hour"></select>
+            <span class="time-sep">:</span>
+            <select id="editMinuteSelect" aria-label="Edit task minute"></select>
+            <select id="editPeriodSelect" aria-label="Edit task AM or PM">
+              <option value="AM">AM</option>
+              <option value="PM">PM</option>
+            </select>
+            <button type="button" class="time-clear-btn" id="editTimeClearBtn" title="Clear time (All day)" aria-label="Clear time">&times;</button>
+          </div>
         </div>
         <div class="field-group">
           <label class="field-label" for="editCategoryInput">Category (optional)</label>
@@ -1429,6 +1649,7 @@
       var STORAGE_KEY = "daygrid_scheduler_v1";
       var THEME_KEY = "daygrid_theme_v1";
       var NOTIFIED_KEY = "daygrid_notified_v1";
+      var TIME_FORMAT_KEY = "daygrid_time_format_v1";
       var THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
       function getTomorrowStr() {
@@ -1453,6 +1674,33 @@
       function formatDisplayDate(str) {
         var d = parseDateStr(str);
         return d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+      }
+
+      function formatTimeDisplay(timeStr) {
+        if (!timeStr || typeof timeStr !== "string" || !/^\d{2}:\d{2}$/.test(timeStr)) {
+          return "All day";
+        }
+        if (state.timeFormat === "24h") {
+          return timeStr;
+        }
+        var parts = timeStr.split(":");
+        var hour = parseInt(parts[0], 10);
+        var min = parts[1];
+        var period = hour >= 12 ? "PM" : "AM";
+        var h12 = hour % 12;
+        if (h12 === 0) h12 = 12;
+        return String(h12).padStart(2, "0") + ":" + min + " " + period;
+      }
+
+      function compareTimes(aTime, bTime, desc) {
+        var aHas = !!(aTime && /^\d{2}:\d{2}$/.test(aTime));
+        var bHas = !!(bTime && /^\d{2}:\d{2}$/.test(bTime));
+        if (aHas && bHas) {
+          return desc ? bTime.localeCompare(aTime) : aTime.localeCompare(bTime);
+        }
+        if (aHas && !bHas) return -1;
+        if (!aHas && bHas) return 1;
+        return 0;
       }
 
       function escapeHtml(str) {
@@ -1481,25 +1729,129 @@
         categoryFilter: "__all__", // "__all__" | "__none__" | category string
         sortBy: "date_asc", // "date_asc" | "date_desc" | "status_date"
         viewMode: "list", // "list" | "category"
+        timeFormat: "12h", // "12h" | "24h"
         searchQuery: "",
         bannerDismissedDate: null,
         storageAvailable: true
       };
       var notifiedMemorySet = Object.create(null);
-
       var confirmCallback = null;
+
+      /* Custom synchronized 12h / 24h time pickers */
+      function populateTimePickerOptions(hourId, minId, periodId) {
+        var hEl = document.getElementById(hourId);
+        var mEl = document.getElementById(minId);
+        var pEl = document.getElementById(periodId);
+        if (!hEl || !mEl || !pEl) return;
+
+        var prevHour = hEl.value;
+        var prevMin = mEl.value;
+        var prevPeriod = pEl.value || "AM";
+
+        hEl.innerHTML = '<option value="">--</option>';
+        if (state.timeFormat === "24h") {
+          for (var h = 0; h < 24; h++) {
+            var val24 = String(h).padStart(2, "0");
+            hEl.innerHTML += '<option value="' + val24 + '">' + val24 + '</option>';
+          }
+          pEl.classList.add("hidden");
+        } else {
+          for (var h12 = 1; h12 <= 12; h12++) {
+            var val12 = String(h12).padStart(2, "0");
+            hEl.innerHTML += '<option value="' + val12 + '">' + val12 + '</option>';
+          }
+          pEl.classList.remove("hidden");
+        }
+
+        if (mEl.options.length === 0) {
+          mEl.innerHTML = '<option value="">--</option>';
+          for (var m = 0; m < 60; m++) {
+            var mStr = String(m).padStart(2, "0");
+            mEl.innerHTML += '<option value="' + mStr + '">' + mStr + '</option>';
+          }
+        }
+
+        hEl.value = prevHour;
+        mEl.value = prevMin;
+        pEl.value = prevPeriod;
+      }
+
+      function getTimePickerValue(hourId, minId, periodId) {
+        var hVal = document.getElementById(hourId).value;
+        var mVal = document.getElementById(minId).value;
+        var pVal = document.getElementById(periodId).value;
+        if (!hVal) return "";
+        var minute = mVal || "00";
+        var hour = parseInt(hVal, 10);
+        if (isNaN(hour)) return "";
+
+        if (state.timeFormat === "12h") {
+          if (pVal === "PM" && hour < 12) hour += 12;
+          if (pVal === "AM" && hour === 12) hour = 0;
+        }
+        return String(hour).padStart(2, "0") + ":" + minute;
+      }
+
+      function setTimePickerValue(hourId, minId, periodId, timeStr) {
+        var hEl = document.getElementById(hourId);
+        var mEl = document.getElementById(minId);
+        var pEl = document.getElementById(periodId);
+        if (!hEl || !mEl || !pEl) return;
+
+        if (!timeStr || !/^\d{2}:\d{2}$/.test(timeStr)) {
+          hEl.value = "";
+          mEl.value = "";
+          pEl.value = "AM";
+          return;
+        }
+
+        var parts = timeStr.split(":");
+        var hour24 = parseInt(parts[0], 10);
+        var min = parts[1];
+
+        if (state.timeFormat === "24h") {
+          hEl.value = String(hour24).padStart(2, "0");
+          mEl.value = min;
+        } else {
+          var period = hour24 >= 12 ? "PM" : "AM";
+          var hour12 = hour24 % 12;
+          if (hour12 === 0) hour12 = 12;
+          hEl.value = String(hour12).padStart(2, "0");
+          mEl.value = min;
+          pEl.value = period;
+        }
+      }
+
+      function syncAllTimePickers(prevAddTime, prevEditTime) {
+        populateTimePickerOptions("taskHourSelect", "taskMinuteSelect", "taskPeriodSelect");
+        populateTimePickerOptions("editHourSelect", "editMinuteSelect", "editPeriodSelect");
+        setTimePickerValue("taskHourSelect", "taskMinuteSelect", "taskPeriodSelect", prevAddTime);
+        setTimePickerValue("editHourSelect", "editMinuteSelect", "editPeriodSelect", prevEditTime);
+      }
 
       function loadState() {
         try {
           var raw = window.localStorage.getItem(STORAGE_KEY);
           if (raw) {
             var parsed = JSON.parse(raw);
-            if (Array.isArray(parsed.tasks)) state.tasks = parsed.tasks;
-            if (Array.isArray(parsed.bin)) state.bin = parsed.bin;
+            if (Array.isArray(parsed.tasks)) {
+              state.tasks = parsed.tasks.map(function (t) {
+                return Object.assign({}, t, { time: typeof t.time === "string" ? t.time : "" });
+              });
+            }
+            if (Array.isArray(parsed.bin)) {
+              state.bin = parsed.bin.map(function (b) {
+                return Object.assign({}, b, { time: typeof b.time === "string" ? b.time : "" });
+              });
+            }
           }
           var savedTheme = window.localStorage.getItem(THEME_KEY);
           if (savedTheme === "dark") {
             document.documentElement.setAttribute("data-theme", "dark");
+          }
+          var savedFormat = window.localStorage.getItem(TIME_FORMAT_KEY);
+          if (savedFormat === "12h" || savedFormat === "24h") {
+            state.timeFormat = savedFormat;
           }
         } catch (err) {
           state.storageAvailable = false;
@@ -1600,23 +1952,29 @@
           if (state.categoryFilter === "__none__" && cat !== "") return false;
           if (state.categoryFilter !== "__all__" && state.categoryFilter !== "__none__" && cat !== state.categoryFilter) return false;
           if (q) {
-            var hay = (t.title + " " + (t.notes || "") + " " + cat).toLowerCase();
+            var hay = (t.title + " " + (t.notes || "") + " " + cat + " " + formatTimeDisplay(t.time)).toLowerCase();
             if (hay.indexOf(q) === -1) return false;
           }
           return true;
         }).sort(function (a, b) {
           if (state.sortBy === "date_desc") {
             if (a.date !== b.date) return b.date.localeCompare(a.date);
+            var tCmpDesc = compareTimes(a.time, b.time, true);
+            if (tCmpDesc !== 0) return tCmpDesc;
             if (a.status !== b.status) return a.status === "pending" ? -1 : 1;
             return b.createdAt - a.createdAt;
           }
           if (state.sortBy === "status_date") {
             if (a.status !== b.status) return a.status === "pending" ? -1 : 1;
             if (a.date !== b.date) return a.date.localeCompare(b.date);
+            var tCmpStat = compareTimes(a.time, b.time, false);
+            if (tCmpStat !== 0) return tCmpStat;
             return b.createdAt - a.createdAt;
           }
-          // Default: date_asc (earliest date first)
+          // Default: date_asc (earliest date & time first)
           if (a.date !== b.date) return a.date.localeCompare(b.date);
+          var tCmpAsc = compareTimes(a.time, b.time, false);
+          if (tCmpAsc !== 0) return tCmpAsc;
           if (a.status !== b.status) return a.status === "pending" ? -1 : 1;
           return b.createdAt - a.createdAt;
         });
@@ -1723,6 +2081,7 @@
 
         document.getElementById("activeCountBadge").textContent = String(state.tasks.length);
         document.getElementById("binCountBadge").textContent = String(state.bin.length);
+        document.getElementById("timeFormatLabel").textContent = state.timeFormat;
 
         var cats = getAllCategories();
         var datalist = document.getElementById("categorySuggestions");
@@ -1798,13 +2157,14 @@
           ? '<span class="tag tag-done">Done</span>'
           : '<span class="tag tag-pending">Pending</span>';
         var dateTag = '<span class="tag tag-date">' + escapeHtml(formatDisplayDate(task.date)) + '</span>';
+        var timeTag = '<span class="tag tag-time">' + escapeHtml(formatTimeDisplay(task.time)) + '</span>';
         var catTag = (task.category || "").trim()
           ? '<span class="tag tag-cat">' + escapeHtml(task.category.trim()) + '</span>'
           : "";
         var notifyTag = (task.notifyPrevDay !== false && task.status === "pending")
           ? '<span class="tag tag-notify" title="Notifies 1 day before">1d reminder</span>'
           : "";
-        meta.innerHTML = statusTag + dateTag + catTag + notifyTag;
+        meta.innerHTML = statusTag + dateTag + timeTag + catTag + notifyTag;
         body.appendChild(meta);
 
         var actions = document.createElement("div");
@@ -1862,14 +2222,6 @@
             '<h3>No tasks match this view</h3>' +
             '<p>Add a task above, pick another calendar date, or switch to All Dates.</p>';
 
-          if (state.tasks.length === 0) {
-            var sampleBtn = document.createElement("button");
-            sampleBtn.type = "button";
-            sampleBtn.className = "btn-secondary";
-            sampleBtn.textContent = "Load 3 Sample Tasks";
-            sampleBtn.addEventListener("click", loadSampleTasks);
-            empty.appendChild(sampleBtn);
-          }
           container.appendChild(empty);
           return;
         }
@@ -1973,6 +2325,7 @@
           var expLabel = daysLeft === 0 ? "Expires today" : daysLeft + (daysLeft === 1 ? " day left" : " days left");
           meta.innerHTML =
             '<span class="tag tag-date">' + escapeHtml(formatDisplayDate(item.date)) + '</span>' +
+            '<span class="tag tag-time">' + escapeHtml(formatTimeDisplay(item.time)) + '</span>' +
             catTag +
             '<span class="tag tag-expiry">' + escapeHtml(expLabel) + '</span>';
           body.appendChild(meta);
@@ -2016,6 +2369,71 @@
         });
       }
 
+      function renderPrintReport() {
+        var report = document.getElementById("printReport");
+        var pending = state.tasks.filter(function (t) {
+          return t.status === "pending";
+        }).sort(function (a, b) {
+          if (a.date !== b.date) return a.date.localeCompare(b.date);
+          var tCmp = compareTimes(a.time, b.time, false);
+          if (tCmp !== 0) return tCmp;
+          return b.createdAt - a.createdAt;
+        });
+
+        var generatedAt = new Date().toLocaleString(undefined, {
+          dateStyle: "medium",
+          timeStyle: "short"
+        });
+
+        var bodyHtml = "";
+        if (pending.length === 0) {
+          bodyHtml = '<div class="print-empty">No pending tasks scheduled.</div>';
+        } else {
+          var rowsHtml = pending.map(function (t, idx) {
+            return (
+              "<tr>" +
+                '<td style="width:36px;">' + (idx + 1) + "</td>" +
+                "<td><strong>" + escapeHtml(t.title) + "</strong></td>" +
+                '<td style="white-space:nowrap;">' + escapeHtml(formatDisplayDate(t.date)) + "</td>" +
+                '<td style="white-space:nowrap;">' + escapeHtml(formatTimeDisplay(t.time)) + "</td>" +
+                "<td>" + escapeHtml((t.category || "").trim() || "—") + "</td>" +
+                "<td>" + escapeHtml((t.notes || "").trim() || "—") + "</td>" +
+              "</tr>"
+            );
+          }).join("");
+
+          bodyHtml =
+            '<table class="print-table">' +
+              "<thead><tr>" +
+                "<th>#</th>" +
+                "<th>Task Title</th>" +
+                "<th>Date</th>" +
+                "<th>Time (" + escapeHtml(state.timeFormat) + ")</th>" +
+                "<th>Category</th>" +
+                "<th>Notes</th>" +
+              "</tr></thead>" +
+              "<tbody>" + rowsHtml + "</tbody>" +
+            "</table>";
+        }
+
+        report.innerHTML =
+          '<div class="print-header">' +
+            '<div>' +
+              '<h1>DayGrid — Pending Tasks</h1>' +
+              '<p class="print-subtitle">Printed schedule of all pending tasks and events</p>' +
+            '</div>' +
+            '<div class="print-meta">' +
+              '<div><strong>Total pending:</strong> ' + pending.length + '</div>' +
+              '<div><strong>Generated:</strong> ' + escapeHtml(generatedAt) + '</div>' +
+            '</div>' +
+          '</div>' +
+          bodyHtml +
+          '<div class="print-footer">' +
+            '<span>DayGrid Offline Task Scheduler</span>' +
+            '<span>Clock format: ' + escapeHtml(state.timeFormat) + '</span>' +
+          '</div>';
+      }
+
       function moveToBin(taskId) {
         var idx = state.tasks.findIndex(function (t) { return t.id === taskId; });
         if (idx === -1) return;
@@ -2044,6 +2462,8 @@
         document.getElementById("editTaskId").value = task.id;
         document.getElementById("editTitleInput").value = task.title;
         document.getElementById("editDateInput").value = task.date;
+        populateTimePickerOptions("editHourSelect", "editMinuteSelect", "editPeriodSelect");
+        setTimePickerValue("editHourSelect", "editMinuteSelect", "editPeriodSelect", task.time || "");
         document.getElementById("editCategoryInput").value = task.category || "";
         document.getElementById("editStatusSelect").value = task.status;
         document.getElementById("editNotesInput").value = task.notes || "";
@@ -2055,26 +2475,13 @@
         document.getElementById("editModal").classList.remove("open");
       }
 
-      function loadSampleTasks() {
-        var d1 = todayStr;
-        var tomorrow = new Date();
-        tomorrow.setDate(tomorrow.getDate() + 1);
-        var d2 = toDateStr(tomorrow);
-        state.tasks.push(
-          { id: makeId(), title: "Review DBMS normalization notes", date: d1, category: "Study", notes: "Chapters 4 & 5", status: "pending", createdAt: Date.now() },
-          { id: makeId(), title: "Buy groceries & coffee", date: d1, category: "Personal", notes: "", status: "done", createdAt: Date.now() - 1000 },
-          { id: makeId(), title: "Submit lab assignment", date: d2, category: "College", notes: "Upload PDF before 6 PM", status: "pending", createdAt: Date.now() - 2000 }
-        );
-        saveState();
-        renderAll();
-        showToast("Loaded 3 sample tasks");
-      }
-
       function getTomorrowReminders() {
         var tomorrow = getTomorrowStr();
         return state.tasks.filter(function (t) {
           return t.status === "pending" && t.notifyPrevDay !== false && t.date === tomorrow;
         }).sort(function (a, b) {
+          var tCmp = compareTimes(a.time, b.time, false);
+          if (tCmp !== 0) return tCmp;
           return b.createdAt - a.createdAt;
         });
       }
@@ -2125,8 +2532,9 @@
         if (typeof Notification !== "undefined" && Notification.permission === "granted") {
           toNotify.forEach(function (t) {
             try {
+              var timePart = t.time ? " at " + formatTimeDisplay(t.time) : " (All day)";
               new Notification("Tomorrow's Event: " + t.title, {
-                body: "Scheduled for " + tomorrowLabel + (t.category ? " (" + t.category + ")" : "")
+                body: "Scheduled for " + tomorrowLabel + timePart + (t.category ? " (" + t.category + ")" : "")
               });
             } catch (err) {}
           });
@@ -2165,7 +2573,8 @@
           banner.classList.remove("hidden");
           var listHtml = reminders.map(function (t) {
             var cat = (t.category || "").trim() ? " (" + escapeHtml(t.category.trim()) + ")" : "";
-            return "<li><strong>" + escapeHtml(t.title) + "</strong>" + cat + "</li>";
+            var timeInfo = " — " + escapeHtml(formatTimeDisplay(t.time));
+            return "<li><strong>" + escapeHtml(t.title) + "</strong>" + timeInfo + cat + "</li>";
           }).join("");
           banner.innerHTML =
             '<div class="reminder-banner-top">' +
@@ -2225,7 +2634,8 @@
         } else {
           modalList.innerHTML = reminders.map(function (t) {
             var cat = (t.category || "").trim() ? '<span class="tag tag-cat">' + escapeHtml(t.category.trim()) + '</span>' : "";
-            return '<div class="reminder-modal-item"><span style="font-weight:600;font-size:0.88rem;">' + escapeHtml(t.title) + '</span>' + cat + '</div>';
+            var timeTag = '<span class="tag tag-time">' + escapeHtml(formatTimeDisplay(t.time)) + '</span>';
+            return '<div class="reminder-modal-item"><span style="font-weight:600;font-size:0.88rem;">' + escapeHtml(t.title) + '</span><span style="display:flex;gap:0.3rem;align-items:center;">' + timeTag + cat + '</span></div>';
           }).join("");
         }
       }
@@ -2243,6 +2653,7 @@
         renderReminders();
         renderTasks();
         renderBin();
+        renderPrintReport();
       }
 
       // Event Listeners
@@ -2254,6 +2665,33 @@
       document.getElementById("tabBinBtn").addEventListener("click", function () {
         state.activeTab = "bin";
         renderAll();
+      });
+
+      document.getElementById("timeFormatBtn").addEventListener("click", function () {
+        var currentAddTime = getTimePickerValue("taskHourSelect", "taskMinuteSelect", "taskPeriodSelect");
+        var currentEditTime = getTimePickerValue("editHourSelect", "editMinuteSelect", "editPeriodSelect");
+
+        state.timeFormat = state.timeFormat === "12h" ? "24h" : "12h";
+        try {
+          window.localStorage.setItem(TIME_FORMAT_KEY, state.timeFormat);
+        } catch (err) {}
+
+        syncAllTimePickers(currentAddTime, currentEditTime);
+        renderAll();
+        showToast("Clock format switched to " + state.timeFormat);
+      });
+
+      document.getElementById("taskTimeClearBtn").addEventListener("click", function () {
+        setTimePickerValue("taskHourSelect", "taskMinuteSelect", "taskPeriodSelect", "");
+      });
+
+      document.getElementById("editTimeClearBtn").addEventListener("click", function () {
+        setTimePickerValue("editHourSelect", "editMinuteSelect", "editPeriodSelect", "");
+      });
+
+      document.getElementById("printPdfBtn").addEventListener("click", function () {
+        renderPrintReport();
+        window.print();
       });
 
       document.getElementById("calPrevBtn").addEventListener("click", function () {
@@ -2304,6 +2742,7 @@
 
         var title = titleEl.value.trim();
         var dateVal = dateEl.value || state.selectedDate;
+        var timeVal = getTimePickerValue("taskHourSelect", "taskMinuteSelect", "taskPeriodSelect");
         if (!title) return;
 
         var notifyEl = document.getElementById("taskNotifyInput");
@@ -2311,6 +2750,7 @@
           id: makeId(),
           title: title,
           date: dateVal,
+          time: timeVal,
           category: catEl.value.trim(),
           notes: notesEl.value.trim(),
           notifyPrevDay: notifyEl ? notifyEl.checked : true,
@@ -2327,10 +2767,11 @@
         state.calMonth = parsed.getMonth();
 
         titleEl.value = "";
+        setTimePickerValue("taskHourSelect", "taskMinuteSelect", "taskPeriodSelect", "");
         notesEl.value = "";
         saveState();
         renderAll();
-        showToast("Task scheduled for " + formatDisplayDate(dateVal));
+        showToast("Task scheduled for " + formatDisplayDate(dateVal) + (timeVal ? " at " + formatTimeDisplay(timeVal) : " (All day)"));
       });
 
       document.querySelectorAll("[data-status]").forEach(function (btn) {
@@ -2373,6 +2814,7 @@
         if (!newTitle) return;
         task.title = newTitle;
         task.date = document.getElementById("editDateInput").value || task.date;
+        task.time = getTimePickerValue("editHourSelect", "editMinuteSelect", "editPeriodSelect");
         task.category = document.getElementById("editCategoryInput").value.trim();
         task.status = document.getElementById("editStatusSelect").value;
         task.notes = document.getElementById("editNotesInput").value.trim();
@@ -2453,8 +2895,16 @@
         reader.onload = function () {
           try {
             var data = JSON.parse(String(reader.result));
-            if (Array.isArray(data.tasks)) state.tasks = data.tasks;
-            if (Array.isArray(data.bin)) state.bin = data.bin;
+            if (Array.isArray(data.tasks)) {
+              state.tasks = data.tasks.map(function (t) {
+                return Object.assign({}, t, { time: typeof t.time === "string" ? t.time : "" });
+              });
+            }
+            if (Array.isArray(data.bin)) {
+              state.bin = data.bin.map(function (b) {
+                return Object.assign({}, b, { time: typeof b.time === "string" ? b.time : "" });
+              });
+            }
             purgeExpiredBinItems();
             saveState();
             renderAll();
@@ -2524,6 +2974,7 @@
 
       // Initialize
       loadState();
+      syncAllTimePickers("", "");
       document.getElementById("taskDateInput").value = state.selectedDate;
       renderAll();
       checkAndTriggerPrevDayNotifications(false);
